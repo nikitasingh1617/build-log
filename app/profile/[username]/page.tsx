@@ -227,7 +227,9 @@ export default function ProfilePage() {
     if (loggingOut) return;
 
     setLoggingOut(true);
-    const { error: logoutError } = await supabase.auth.signOut();
+    const { error: logoutError } = await supabase.auth.signOut({
+  scope: "local",
+});
 
     if (logoutError) {
       setLoggingOut(false);
