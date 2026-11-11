@@ -1,14 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { getSiteUrl } from "@/lib/supabase/site-url";
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const siteUrl = (
-    process.env.SITE_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    url.origin
-  ).replace(/\/$/, "");
-
+  const siteUrl = getSiteUrl(request);
   const supabase = await createClient();
 
   // Already signed in? Don't start another OAuth round trip.
