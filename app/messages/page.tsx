@@ -1,0 +1,412 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Hash,
+  Loader2,
+  MessageCircle,
+  MessagesSquare,
+  Plus,
+  Search,
+  Send,
+  Users,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+
+type Profile = {
+  id: string;
+  username: string;
+  full_name: string | null;
+  avatar_url: string | null;
+};
+
+type Conversation = {
+  id: string;
+  type: "direct" | "project";
+  project_id: string | null;
+  created_at: string;
+};
+
+type Project = {
+  id: string;
+  title: string;
+  author_id: string;
+};
+
+type ChatMessage = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  content: string;
+  created_at: string;
+};
+
+const initials = (name: string) => (name || "?").trim().slice(0, 1).toUpperCase();
+
+export default function MessagesPage() {
+  const supabase = useMemo(() => createClient(), []);
+  const router = useRouter();
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const [user, setUser] = useState<{ id: string } | null>(null);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [members, setMembers] = useState<Record<string, Profile[]>>({});
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeConversation, setActiveConversation] = useState<Conversation | null>(null);
+  const [activeProject, setActiveProject] = useState<Project | null>(null);
+  const [tab, setTab] = useState<"direct" | "project">("direct");
+  const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const [sending, setSending] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadMessages = useCallback(async (conversationId: string) => {
+    const { data, error: messageError } = await supabase
+      .from("messages")
+      .select("id, conversation_id, sender_id, content, created_at")
+      .eq("conversation_id", conversationId)
+      .order("created_at", { ascending: true });
+
+    if (messageError) {
+      setError(messageError.message);
+      return;
+    }
+    setMessages((data || []) as ChatMessage[]);
+  }, [supabase]);
+
+  const loadData = useCallback(async (userId: string) => {
+    setLoading(true);
+    setError("");
+
+    const [memberResult, profileResult, projectResult] = await Promise.all([
+      supabase
+        .from("conversation_members")
+        .select("conversation_id, user_id")
+        .eq("user_id", userId),
+      supabase
+        .from("profiles")
+        .select("id, username, full_name, avatar_url")
+        .order("username"),
+      supabase
+        .from("projects")
+        .select("id, title, author_id")
+        .order("created_at", { ascending: false }),
+    ]);
+
+    if (memberResult.error) setError(memberResult.error.message);
+    if (profileResult.error) setError(profileResult.error.message);
+    if (projectResult.error) setError(projectResult.error.message);
+
+    const profileRows = (profileResult.data || []) as Profile[];
+    setProfiles(profileRows);
+    setProjects((projectResult.data || []) as Project[]);
+
+    const ids = [...new Set((memberResult.data || []).map((row) => row.conversation_id))];
+    if (ids.length) {
+      const { data: conversationRows, error: conversationError } = await supabase
+        .from("conversations")
+        .select("id, type, project_id, created_at")
+        .in("id", ids)
+        .order("created_at", { ascending: false });
+
+      if (conversationError) setError(conversationError.message);
+      const rows = (conversationRows || []) as Conversation[];
+      setConversations(rows);
+
+      const { data: allMembers } = await supabase
+        .from("conversation_members")
+        .select("conversation_id, user_id")
+        .in("conversation_id", ids);
+
+      const profileMap = new Map(profileRows.map((profile) => [profile.id, profile]));
+      const grouped: Record<string, Profile[]> = {};
+      (allMembers || []).forEach((member) => {
+        const profile = profileMap.get(member.user_id);
+        if (profile) grouped[member.conversation_id] = [...(grouped[member.conversation_id] || []), profile];
+      });
+      setMembers(grouped);
+    } else {
+      setConversations([]);
+      setMembers({});
+    }
+
+    setLoading(false);
+  }, [supabase]);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const { data: { user: currentUser } } = await supabase.auth.getUser();
+      if (!alive) return;
+      if (!currentUser) {
+        router.replace("/auth/login");
+        return;
+      }
+      setUser({ id: currentUser.id });
+      await loadData(currentUser.id);
+    })();
+    return () => { alive = false; };
+  }, [supabase, router, loadData]);
+
+  useEffect(() => {
+    if (activeConversation) loadMessages(activeConversation.id);
+    else setMessages([]);
+  }, [activeConversation, loadMessages]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const startDirect = async (other: Profile) => {
+    if (!user || other.id === user.id || starting) return;
+    setStarting(true);
+    setError("");
+    try {
+      const directKey = [user.id, other.id].sort().join(":");
+      const { data: existing, error: findError } = await supabase
+        .from("conversations")
+        .select("id, type, project_id, created_at")
+        .eq("type", "direct")
+        .eq("direct_key", directKey)
+        .maybeSingle();
+
+      if (findError) throw findError;
+
+      let conversation = existing as Conversation | null;
+      if (!conversation) {
+        const { data: created, error: createError } = await supabase
+          .from("conversations")
+          .insert({ type: "direct", direct_key: directKey, created_by: user.id })
+          .select("id, type, project_id, created_at")
+          .single();
+        if (createError) throw createError;
+        conversation = created as Conversation;
+
+        const { error: memberError } = await supabase
+          .from("conversation_members")
+          .insert([
+            { conversation_id: conversation.id, user_id: user.id },
+            { conversation_id: conversation.id, user_id: other.id },
+          ]);
+        if (memberError) throw memberError;
+      }
+
+      await loadData(user.id);
+      setTab("direct");
+      setActiveProject(null);
+      setActiveConversation(conversation);
+    } catch (e: any) {
+      setError(e.message || "Could not start this conversation.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const openProjectDiscussion = async (project: Project) => {
+    setError("");
+    setStarting(true);
+    try {
+      const { data: existing, error: findError } = await supabase
+        .from("conversations")
+        .select("id, type, project_id, created_at")
+        .eq("type", "project")
+        .eq("project_id", project.id)
+        .maybeSingle();
+      if (findError) throw findError;
+
+      let conversation = existing as Conversation | null;
+      if (!conversation) {
+        const { data: created, error: createError } = await supabase
+          .from("conversations")
+          .insert({ type: "project", project_id: project.id, created_by: user!.id })
+          .select("id, type, project_id, created_at")
+          .single();
+        if (createError) {
+          // Another student may have created the unique project discussion simultaneously.
+          const { data: retry } = await supabase
+            .from("conversations")
+            .select("id, type, project_id, created_at")
+            .eq("type", "project")
+            .eq("project_id", project.id)
+            .maybeSingle();
+          if (!retry) throw createError;
+          conversation = retry as Conversation;
+        } else {
+          conversation = created as Conversation;
+        }
+      }
+      setActiveConversation(conversation);
+      setActiveProject(project);
+      setTab("project");
+    } catch (e: any) {
+      setError(e.message || "Could not open this project discussion.");
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const sendMessage = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user || !activeConversation || !draft.trim() || sending) return;
+    setSending(true);
+    setError("");
+    const content = draft.trim();
+    const { error: sendError } = await supabase.from("messages").insert({
+      conversation_id: activeConversation.id,
+      sender_id: user.id,
+      content,
+    });
+    if (sendError) {
+      setError(sendError.message);
+    } else {
+      setDraft("");
+      await loadMessages(activeConversation.id);
+    }
+    setSending(false);
+  };
+
+  const visiblePeople = profiles.filter((profile) => {
+    if (profile.id === user?.id) return false;
+    const term = search.toLowerCase();
+    return !term || `${profile.full_name || ""} ${profile.username}`.toLowerCase().includes(term);
+  });
+
+  const visibleProjects = projects.filter((project) =>
+    !search || project.title.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const directConversations = conversations.filter((conversation) => conversation.type === "direct");
+  const projectConversations = conversations.filter((conversation) => conversation.type === "project");
+  const activeTitle = activeProject?.title ||
+    (activeConversation
+      ? (members[activeConversation.id] || []).find((person) => person.id !== user?.id)?.full_name ||
+        (members[activeConversation.id] || []).find((person) => person.id !== user?.id)?.username ||
+        "Conversation"
+      : "Choose a conversation");
+
+  return (
+    <main className="min-h-screen bg-[#080b16] text-slate-100">
+      <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7">
+        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <a href="/" className="text-sm font-semibold text-cyan-300 hover:text-cyan-200">← Back to Build Log</a>
+            <h1 className="mt-3 text-3xl font-black tracking-tight">Your conversations<span className="text-cyan-300">.</span></h1>
+            <p className="mt-1 text-sm text-slate-400">Meet builders, exchange ideas, and make things together.</p>
+          </div>
+          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-400">
+            <span className="h-2 w-2 rounded-full bg-emerald-400" /> Build Log community
+          </div>
+        </header>
+
+        {error && <div className="mb-4 rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-300">{error}</div>}
+
+        <section className="grid min-h-[680px] overflow-hidden rounded-3xl border border-white/10 bg-[#111626] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <aside className="border-b border-white/10 lg:border-b-0 lg:border-r">
+            <div className="border-b border-white/10 p-4">
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
+                <button onClick={() => { setTab("direct"); setActiveConversation(null); setActiveProject(null); }} className={`rounded-lg px-3 py-2 text-xs font-bold ${tab === "direct" ? "bg-violet-600 text-white" : "text-slate-400 hover:text-white"}`}>
+                  <MessageCircle className="mr-1 inline" size={14} /> Messages
+                </button>
+                <button onClick={() => { setTab("project"); setActiveConversation(null); setActiveProject(null); }} className={`rounded-lg px-3 py-2 text-xs font-bold ${tab === "project" ? "bg-cyan-600 text-white" : "text-slate-400 hover:text-white"}`}>
+                  <MessagesSquare className="mr-1 inline" size={14} /> Discussions
+                </button>
+              </div>
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3">
+                <Search size={15} className="text-slate-500" />
+                <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={tab === "direct" ? "Find a student..." : "Find a project..."} className="w-full bg-transparent py-3 text-sm outline-none placeholder:text-slate-500" />
+              </div>
+            </div>
+
+            <div className="max-h-[560px] space-y-1 overflow-y-auto p-2">
+              {loading ? (
+                <div className="p-8 text-center text-sm text-slate-400"><Loader2 className="mx-auto mb-2 animate-spin" />Loading conversations...</div>
+              ) : tab === "direct" ? (
+                <>
+                  <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Start a conversation</p>
+                  {visiblePeople.slice(0, 30).map((person) => (
+                    <button key={person.id} onClick={() => startDirect(person)} disabled={starting} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-white/[0.05] disabled:opacity-50">
+                      {person.avatar_url ? <img src={person.avatar_url} alt="" className="h-9 w-9 rounded-full object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-full bg-violet-500/20 text-sm font-bold text-violet-200">{initials(person.username)}</span>}
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{person.full_name || person.username}</span><span className="text-xs text-slate-500">@{person.username}</span></span>
+                      <Plus size={15} className="text-slate-500" />
+                    </button>
+                  ))}
+                  <div className="my-2 border-t border-white/[0.07]" />
+                  <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Your chats</p>
+                  {directConversations.map((conversation) => {
+                    const other = (members[conversation.id] || []).find((person) => person.id !== user?.id);
+                    return <button key={conversation.id} onClick={() => { setActiveConversation(conversation); setActiveProject(null); }} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${activeConversation?.id === conversation.id ? "bg-violet-500/15" : "hover:bg-white/[0.05]"}`}>
+                      <span className="grid h-9 w-9 place-items-center rounded-full bg-violet-500/15 text-violet-300">{initials(other?.username || "C")}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{other?.full_name || other?.username || "Student"}</span>
+                    </button>;
+                  })}
+                  {!directConversations.length && <p className="px-3 py-2 text-xs text-slate-500">Your conversations will appear here.</p>}
+                </>
+              ) : (
+                <>
+                  <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Project spaces</p>
+                  {visibleProjects.slice(0, 50).map((project) => {
+                    const conversation = projectConversations.find((item) => item.project_id === project.id);
+                    return <button key={project.id} onClick={() => openProjectDiscussion(project)} disabled={starting} className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${activeProject?.id === project.id ? "bg-cyan-500/10" : "hover:bg-white/[0.05]"}`}>
+                      <span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-500/10 text-cyan-300"><Hash size={17} /></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{project.title}</span><span className="text-xs text-slate-500">{conversation ? "Open discussion" : "Start discussion"}</span></span>
+                      <ArrowUpRight size={14} className="text-slate-500" />
+                    </button>;
+                  })}
+                  {!visibleProjects.length && <p className="px-3 py-2 text-xs text-slate-500">No projects found.</p>}
+                </>
+              )}
+            </div>
+          </aside>
+
+          <div className="flex min-h-[560px] flex-col">
+            <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500/20 to-cyan-500/20 text-cyan-300">{activeProject ? <Hash size={19} /> : <MessageCircle size={19} />}</span>
+              <div className="min-w-0"><h2 className="truncate text-sm font-bold">{activeTitle}</h2><p className="text-xs text-slate-500">{activeProject ? "Public project discussion" : activeConversation ? "Private conversation" : "Select a student or project to get started"}</p></div>
+              {activeProject && <a href={`/project/${activeProject.id}`} className="ml-auto text-xs font-semibold text-cyan-300 hover:text-cyan-200">View project ↗</a>}
+            </div>
+
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              {!activeConversation ? (
+                <div className="flex h-full min-h-[380px] flex-col items-center justify-center text-center">
+                  <div className="grid h-16 w-16 place-items-center rounded-2xl bg-violet-500/10 text-violet-300"><MessagesSquare size={28} /></div>
+                  <h3 className="mt-5 text-lg font-bold">Good ideas start with a conversation.</h3>
+                  <p className="mt-2 max-w-sm text-sm leading-6 text-slate-400">Choose a student to send a private message, or open a project discussion to talk with the community.</p>
+                </div>
+              ) : messages.length ? messages.map((message) => {
+                const mine = message.sender_id === user?.id;
+                const sender = profiles.find((profile) => profile.id === message.sender_id);
+                return <div key={message.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[ min(80%,560px)] rounded-2xl px-4 py-3 ${mine ? "bg-violet-600 text-white" : "border border-white/10 bg-white/[0.05] text-slate-100"}`}>
+                    {!mine && activeProject && <p className="mb-1 text-[10px] font-bold text-cyan-300">{sender?.full_name || sender?.username || "Builder"}</p>}
+                    <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p>
+                    <p className={`mt-1 text-right text-[10px] ${mine ? "text-white/60" : "text-slate-500"}`}>{new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                  </div>
+                </div>;
+              }) : (
+                <div className="flex h-full min-h-[380px] items-center justify-center text-center text-sm text-slate-500">No messages yet. Say hello! 👋</div>
+              )}
+              <div ref={bottomRef} />
+            </div>
+
+            <form onSubmit={sendMessage} className="border-t border-white/10 p-4">
+              <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-black/20 p-2">
+                <textarea value={draft} onChange={(e) => setDraft(e.target.value)} disabled={!activeConversation} rows={2} maxLength={5000} placeholder={activeConversation ? "Write a message..." : "Choose a conversation first"} className="max-h-32 min-h-12 flex-1 resize-y bg-transparent px-3 py-2 text-sm outline-none placeholder:text-slate-600 disabled:cursor-not-allowed" />
+                <button type="submit" disabled={!activeConversation || !draft.trim() || sending} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send message">
+                  {sending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
+                </button>
+              </div>
+              <p className="mt-2 text-[10px] text-slate-600">Be kind. Keep it constructive. Messages are limited to 5,000 characters.</p>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
