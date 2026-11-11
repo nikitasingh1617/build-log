@@ -260,10 +260,24 @@ export default function Home() {
       if (!currentUser) {
         setProfile(null);
         setUserVotes([]);
-        loadData();
-      } else {
-        loadData(currentUser.id);
       }
+
+      // Never run Supabase queries directly inside this callback (it can
+      // deadlock the auth lock). Defer them to the next tick.
+      setTimeout(() => {
+        if (!active) return;
+        if (currentUser) {
+          supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", currentUser.id)
+            .maybeSingle()
+            .then(({ data }) => {
+              if (active) setProfile(data);
+            });
+        }
+        loadData(currentUser?.id);
+      }, 0);
     });
 
     return () => {

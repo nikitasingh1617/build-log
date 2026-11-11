@@ -83,6 +83,7 @@ export default function ProfilePage() {
   const [saveError, setSaveError] = useState("");
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
 
   const [editName, setEditName] = useState("");
   const [editBio, setEditBio] = useState("");
@@ -227,20 +228,37 @@ export default function ProfilePage() {
     if (loggingOut) return;
 
     setLoggingOut(true);
-    const { error: logoutError } = await supabase.auth.signOut({
-  scope: "local",
-});
+    setLogoutError("");
 
-    if (logoutError) {
+    try {
+      // Clears the Supabase session and the sb-*-auth-token cookies in the browser.
+      const { error: signOutError } = await supabase.auth.signOut({
+        scope: "local",
+      });
+
+      if (signOutError) throw signOutError;
+
+      // Verify the session is really gone before leaving the page.
+      const {
+        data: { session: leftoverSession },
+      } = await supabase.auth.getSession();
+
+      if (leftoverSession) {
+        throw new Error("Session is still active after sign out.");
+      }
+
+      setCurrentUserId(null);
+      setAuthChecked(true);
+      setEditOpen(false);
+
+      // IMPORTANT: go to the homepage, NOT /auth/login.
+      // /auth/login starts GitHub OAuth, which silently signs you back in.
+      window.location.replace("/");
+    } catch (err: any) {
+      console.error("Logout failed:", err);
       setLoggingOut(false);
-      setSaveError(logoutError.message || "Could not log out. Please try again.");
-      return;
+      setLogoutError(err?.message || "Could not log out. Please try again.");
     }
-
-    setCurrentUserId(null);
-    setAuthChecked(true);
-    setEditOpen(false);
-    window.location.replace("/auth/login");
   };
 
   const toggleTheme = () => {
@@ -569,6 +587,12 @@ export default function ProfilePage() {
                   <LogOut size={16} />
                   {loggingOut ? "Logging out..." : "Log out"}
                 </button>
+              )}
+
+              {logoutError && (
+                <p role="alert" className="w-full rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300">
+                  {logoutError}
+                </p>
               )}
             </div>
           </div>
