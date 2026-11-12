@@ -2,39 +2,87 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/supabase/site-url";
 
-// Auth routes must never be cached or shared between visitors.
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-function noStore(res: NextResponse) {
-  res.headers.set("Cache-Control", "private, no-store, max-age=0");
-  return res;
+function noStore(response: NextResponse) {
+  response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  return response;
+}
+
+function safeNextPath(value: string | null, siteUrl: string): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/";
+  try {
+    const target = new URL(value, siteUrl);
+    if (target.origin !== siteUrl) return "/";
+    return `${target.pathname}${target.search}${target.hash}`;
+  } catch {
+    return "/";
+  }
 }
 
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const siteUrl = getSiteUrl(request);
-  const code = url.searchParams.get("code");
+  const requestUrl = new URL(request.url);
+  const siteUrl = new URL(getSiteUrl(request)).origin;
+  const code = requestUrl.searchParams.get("code");
+  const nextPath = safeNextPath(requestUrl.searchParams.get("next"), siteUrl);
 
   if (!code) {
     return noStore(NextResponse.redirect(new URL("/?auth=error", siteUrl)));
   }
 
   const supabase = await createClient();
+  const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
 
-  const { error } = await supabase.auth.exchangeCodeForSession(code);
+  if (exchangeError) {
+    console.error("GitHub authentication error:", exchangeError.message);
+    return noStore(NextResponse.redirect(new URL("/?auth=error", siteUrl)));
+  }
 
-  if (error) {
-    console.error("GitHub authentication error:", error.message);
+  // The provider token is issued by GitHub, not the Supabase access token.
+  // It is used server-side only to inspect the authenticated GitHub account.
+  const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+  const providerToken = session?.provider_token;
 
+  if (sessionError || !providerToken) {
+    console.error("GitHub provider token was unavailable after OAuth.");
+    await supabase.auth.signOut({ scope: "local" });
     return noStore(NextResponse.redirect(
-      new URL(
-        `/?auth=error&reason=${encodeURIComponent(error.message)}`,
-        siteUrl
-      )
+      new URL("/auth/mfa?reason=verification_unavailable", siteUrl)
     ));
   }
 
-  // Every login must pass the authenticator-app check before entering the site.
-  return noStore(NextResponse.redirect(new URL("/auth/mfa", siteUrl)));
+  let twoFactorEnabled = false;
+  try {
+    const githubResponse = await fetch("https://api.github.com/user", {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${providerToken}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+      cache: "no-store",
+    });
+
+    if (!githubResponse.ok) {
+      throw new Error(`GitHub user API returned ${githubResponse.status}`);
+    }
+
+    const githubUser = await githubResponse.json();
+    twoFactorEnabled = githubUser.two_factor_authentication === true;
+  } catch (error) {
+    console.error("Could not verify GitHub 2FA status:", error);
+    await supabase.auth.signOut({ scope: "local" });
+    return noStore(NextResponse.redirect(
+      new URL("/auth/mfa?reason=verification_unavailable", siteUrl)
+    ));
+  }
+
+  if (!twoFactorEnabled) {
+    await supabase.auth.signOut({ scope: "local" });
+    return noStore(NextResponse.redirect(
+      new URL("/auth/mfa?reason=two_factor_disabled", siteUrl)
+    ));
+  }
+
+  return noStore(NextResponse.redirect(new URL(nextPath, siteUrl)));
 }
