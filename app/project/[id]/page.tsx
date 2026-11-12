@@ -79,6 +79,7 @@ export default function ProjectDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [voting, setVoting] = useState(false);
+  const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [dark, setDark] = useState(true);
 
   useEffect(() => {
@@ -171,7 +172,7 @@ export default function ProjectDetailsPage() {
   const handleVote = async () => {
     if (!project) return;
     if (!user) {
-      window.location.href = "/auth/login";
+      setShowSignInPrompt(true);
       return;
     }
     if (voting) return;
@@ -315,6 +316,30 @@ export default function ProjectDetailsPage() {
                         </a>
                       )}
                     </div>
+
+                    {showSignInPrompt && !user && (
+                      <div className={`mt-4 rounded-2xl border ${border} ${soft} p-4`}>
+                        <p className="text-sm font-bold">Sign in to support this project</p>
+                        <p className={`mt-1 text-xs leading-5 ${muted}`}>
+                          Upvotes are for signed-in NIAT students so each person can vote once.
+                        </p>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <a
+                            href={`/auth/login?next=${encodeURIComponent(`/project/${project.id}`)}`}
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:brightness-110"
+                          >
+                            <Github size={15} /> Sign in with GitHub
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setShowSignInPrompt(false)}
+                            className={`rounded-xl border ${border} px-4 py-2.5 text-xs font-semibold ${muted} transition hover:text-white`}
+                          >
+                            Maybe later
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="mt-8">
                       <div className="mb-3 flex items-center gap-2">
