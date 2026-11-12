@@ -1,10 +1,12 @@
+
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ShieldCheck, Github, ArrowLeft } from "lucide-react";
 
-export default function GitHubTwoFactorPage() {
+function GitHubTwoFactorContent() {
   const searchParams = useSearchParams();
   const reason = searchParams.get("reason");
 
@@ -18,7 +20,9 @@ export default function GitHubTwoFactorPage() {
         </div>
 
         <h1 className="mt-5 text-2xl font-black">
-          {unavailable ? "We couldn't verify your account" : "Enable GitHub two-factor authentication"}
+          {unavailable
+            ? "We couldn't verify your account"
+            : "Enable GitHub two-factor authentication"}
         </h1>
 
         <p className="mt-3 text-sm leading-6 text-slate-400">
@@ -31,7 +35,7 @@ export default function GitHubTwoFactorPage() {
           <a
             href="https://github.com/settings/security"
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-violet-500"
           >
             <Github size={18} />
@@ -48,5 +52,21 @@ export default function GitHubTwoFactorPage() {
         </Link>
       </section>
     </main>
+  );
+}
+
+export default function GitHubTwoFactorPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="flex min-h-screen items-center justify-center bg-[#080b16] text-slate-100">
+          <p className="text-sm text-slate-400">
+            Loading verification...
+          </p>
+        </main>
+      }
+    >
+      <GitHubTwoFactorContent />
+    </Suspense>
   );
 }
