@@ -472,9 +472,20 @@ export default function Home() {
                   )}
                 </a>
               ) : (
-                <a href="/auth/login" className={`px-2 text-sm font-semibold ${muted} hover:text-white`}>
-                  Sign in
-                </a>
+                <div className="flex items-center gap-2">
+                  <a
+                    href="/auth"
+                    className={`rounded-xl px-3 py-2 text-sm font-semibold ${muted} hover:text-white transition`}
+                  >
+                    Log in
+                  </a>
+                  <a
+                    href="/auth?mode=signup"
+                    className={`rounded-xl px-3.5 py-2 text-sm font-bold text-white shadow-lg shadow-violet-700/20 transition ${buttonGradient}`}
+                  >
+                    Sign up
+                  </a>
+                </div>
               )}
 
               <a
