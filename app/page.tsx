@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -27,8 +26,11 @@ import {
   Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import Sidebar from "./components/Sidebar";
+import ProjectCard from "./components/ProjectCard";
 
-type Project = {
+// Types and helpers can stay in this file or be moved to a types file
+export type Project = {
   id: string;
   author_id: string;
   title: string;
@@ -51,7 +53,7 @@ type Project = {
   avatar: string | null;
 };
 
-type Profile = {
+export type Profile = {
   id: string;
   username: string;
   full_name: string | null;
@@ -461,7 +463,6 @@ export default function Home() {
   const muted = dark ? "text-slate-400" : "text-slate-500";
   const soft = dark ? "bg-white/[0.04]" : "bg-slate-50";
   const border = dark ? "border-white/[0.09]" : "border-slate-200";
-  const accent = "text-cyan-300";
   const buttonGradient =
     "bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:via-purple-500 hover:to-blue-500";
 
@@ -899,248 +900,22 @@ export default function Home() {
               </div>
             ) : (
               <div className="grid gap-5 xl:grid-cols-2">
-                {sortedProjects.map((p, index) => {
-                  const voted = userVotes.includes(p.id);
-                  const isOpenSource = p.sharing_mode === "open_source";
-                  const accentGradient = accents[index % accents.length];
-
-                  return (
-                    <article
-                      key={p.id}
-                      className={`project-card group relative overflow-hidden rounded-[22px] border ${panel} shadow-lg shadow-black/[0.06] transition duration-300 hover:-translate-y-1 hover:border-violet-400/40 hover:shadow-2xl hover:shadow-violet-950/20`}
-                      style={{ "--card-index": index } as React.CSSProperties}
-                    >
-                      {/* Project preview */}
-                      <div className={`relative h-48 overflow-hidden bg-gradient-to-br ${accentGradient}`}>
-                        <img
-                          src={p.thumbnail_url || projectArtwork(p)}
-                          alt={`${p.title} project artwork`}
-                          loading="lazy"
-                          decoding="async"
-                          onError={(event) => {
-                            event.currentTarget.onerror = null;
-                            event.currentTarget.src = projectArtwork(p);
-                          }}
-                          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
-                        />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080b16]/70 via-transparent to-black/10" />
-
-                        <div className="absolute left-4 top-4 flex flex-wrap gap-2">
-                          <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-md">
-                            PUBLIC REPO
-                          </span>
-                          {isOpenSource && (
-                            <span className="rounded-full border border-emerald-300/30 bg-emerald-500/80 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-md">
-                              OPEN SOURCE
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="absolute bottom-4 right-4 rounded-full border border-white/20 bg-black/40 px-3 py-1.5 text-[10px] font-bold text-white backdrop-blur-md">
-                          {p.github_language || "PROJECT"}
-                        </div>
-                      </div>
-
-                      <div className="p-5">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0">
-                            <a
-                              href={`/project/${p.id}`}
-                              className="text-lg font-black tracking-tight transition group-hover:text-cyan-300"
-                            >
-                              {p.title}
-                              <ArrowUpRight className="ml-1 inline-block opacity-0 transition group-hover:opacity-100" size={15} />
-                            </a>
-                            <p className={`mt-1 text-xs ${muted}`}>
-                              by <span className="font-semibold">{p.maker}</span>
-                              <span className="mx-1.5">·</span>
-                              @{p.username}
-                            </p>
-                          </div>
-
-                          <button
-                            onClick={() => handleUpvote(p.id)}
-                            disabled={voting === p.id}
-                            aria-label={`Upvote ${p.title}`}
-                            className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                              voted
-                                ? "border-violet-400/40 bg-violet-500/15 text-violet-300"
-                                : `${border} ${muted} hover:border-violet-400/40 hover:text-violet-300`
-                            }`}
-                          >
-                            <ArrowUp size={14} />
-                            {voting === p.id ? "..." : p.votes}
-                          </button>
-                        </div>
-
-                        <p className={`mt-3 line-clamp-2 min-h-10 text-sm leading-5 ${muted}`}>
-                          {p.tagline || p.description || "A new project from the NIAT community."}
-                        </p>
-
-                        {p.tags && p.tags.length > 0 && (
-                          <div className="mt-4 flex flex-wrap gap-1.5">
-                            {p.tags.slice(0, 4).map((tag, tagIndex) => {
-                              const tagStyles = [
-                                "border-violet-400/20 bg-violet-500/10 text-violet-300",
-                                "border-cyan-400/20 bg-cyan-500/10 text-cyan-300",
-                                "border-emerald-400/20 bg-emerald-500/10 text-emerald-300",
-                                "border-orange-400/20 bg-orange-500/10 text-orange-300",
-                              ];
-                              return (
-                                <span
-                                  key={tag}
-                                  className={`rounded-lg border px-2.5 py-1 text-[10px] font-semibold ${tagStyles[tagIndex % tagStyles.length]}`}
-                                >
-                                  {tag}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        <div className={`mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t ${border} pt-4`}>
-                          {p.github_language && (
-                            <span className={`inline-flex items-center gap-1.5 text-[11px] ${muted}`}>
-                              <span
-                                className="h-2.5 w-2.5 rounded-full"
-                                style={{
-                                  backgroundColor:
-                                    languageColors[p.github_language] || "#8b949e",
-                                }}
-                              />
-                              {p.github_language}
-                            </span>
-                          )}
-
-                          {p.github_license_spdx_id && (
-                            <span className={`inline-flex items-center gap-1 text-[11px] ${muted}`}>
-                              <Check size={12} className="text-emerald-400" />
-                              {p.github_license_spdx_id}
-                            </span>
-                          )}
-
-                          {p.collab_status === "open" && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                              <Users size={12} /> Open to collaborators
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-4">
-                            <a
-                              href={`/project/${p.id}`}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-300 transition hover:text-violet-200"
-                            >
-                              Project details <ArrowUpRight size={13} />
-                            </a>
-                            {p.github_repo_url && (
-                              <a
-                                href={p.github_repo_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className={`inline-flex items-center gap-1.5 text-xs font-bold ${muted} transition hover:text-white`}
-                              >
-                                <Github size={14} /> Code
-                              </a>
-                            )}
-                            {p.live_demo_url && (
-                              <a
-                                href={p.live_demo_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-300 transition hover:text-cyan-200"
-                              >
-                                <ExternalLink size={13} /> Live demo
-                              </a>
-                            )}
-                          </div>
-                          <span className={`text-[10px] ${muted}`}>
-                            {new Date(p.created_at).toLocaleDateString()}
-                          </span>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                {sortedProjects.map((p, index) => (
+                  <ProjectCard
+                    key={p.id}
+                    project={p}
+                    index={index}
+                    voted={userVotes.includes(p.id)}
+                    voting={voting === p.id}
+                    onUpvote={() => handleUpvote(p.id)}
+                  />
+                ))}
               </div>
             )}
           </div>
 
           {/* Sidebar */}
-          <aside className="space-y-5">
-            {/* Collaboration card */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-600 via-blue-700 to-indigo-800 p-5 text-white shadow-xl shadow-blue-950/20">
-              <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full border-[20px] border-white/10" />
-              <div className="relative">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-white/15">
-                  <Users size={20} />
-                </div>
-                <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-100">
-                  Build together
-                </p>
-                <h3 className="mt-2 text-xl font-black leading-tight">
-                  Great projects don't happen alone.
-                </h3>
-                <p className="mt-2 text-xs leading-5 text-blue-100">
-                  Find teammates, explore ideas and connect with builders across NIAT.
-                </p>
-                <p className="mt-5 text-3xl font-black">{collaboratorCount}</p>
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-blue-100">
-                  Projects open to collaborators
-                </p>
-                <a
-                  href="#discover"
-                  className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-black text-blue-800 transition hover:bg-cyan-100"
-                >
-                  Find a project <ArrowUpRight size={14} />
-                </a>
-              </div>
-            </div>
-
-            {/* Project sharing guide */}
-            <div className={`rounded-2xl border ${panel} p-5`}>
-              <div className="flex items-center gap-2">
-                <BookOpen size={17} className="text-cyan-300" />
-                <h3 className="text-sm font-black">Sharing on Build Log</h3>
-              </div>
-              <div className="mt-5 space-y-4">
-                <div className="flex gap-3">
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-300">
-                    <BookOpen size={16} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold">Showcase</p>
-                    <p className={`mt-1 text-[11px] leading-5 ${muted}`}>
-                      Display your public project and let others explore it.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-3">
-                  <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300">
-                    <GitBranch size={16} />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold">Open source</p>
-                    <p className={`mt-1 text-[11px] leading-5 ${muted}`}>
-                      Share code under the actual license attached to your GitHub repository.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Small callout */}
-            <div className={`rounded-2xl border ${border} ${soft} p-4`}>
-              <div className="flex items-center gap-2 text-amber-300">
-                <Star size={15} />
-                <span className="text-xs font-bold">A little reminder</span>
-              </div>
-              <p className={`mt-2 text-xs leading-5 ${muted}`}>
-                Every great product started as an idea someone decided to build.
-              </p>
-            </div>
-          </aside>
+          <Sidebar collaboratorCount={collaboratorCount} />
         </section>
 
         {/* Full-width builder leaderboard */}
@@ -1306,8 +1081,6 @@ export default function Home() {
                 </div>
               </div>
             </div>
-
-          
           </div>
         </section>
 
