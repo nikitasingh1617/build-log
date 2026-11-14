@@ -15,6 +15,7 @@ import {
   Github,
   GitBranch,
   MessageCircle,
+  Moon,
   Plus,
   RefreshCw,
   Search,
@@ -84,6 +85,43 @@ const accents = [
   "from-orange-500/20 via-rose-500/10 to-transparent",
 ];
 
+// Generates a lightweight, relevant-looking cover locally for projects without
+// an uploaded thumbnail. No third-party image requests or slow remote placeholders.
+function projectArtwork(project: Pick<Project, "title" | "tagline" | "github_language" | "tags">): string {
+  const palettes = [
+    ["#6d4aff", "#11b8c7", "#17112f"],
+    ["#e05b9b", "#7655f5", "#21132f"],
+    ["#12a889", "#4e78ed", "#0d2430"],
+    ["#f08a45", "#d64e75", "#29182a"],
+    ["#438be8", "#24c4b5", "#10243b"],
+  ];
+  const seedText = `${project.title}${project.github_language || ""}${(project.tags || []).join("")}`;
+  let hash = 0;
+  for (let i = 0; i < seedText.length; i++) hash = (hash * 31 + seedText.charCodeAt(i)) | 0;
+  const [a, b, base] = palettes[Math.abs(hash) % palettes.length];
+  const title = project.title.replace(/[&<>"']/g, " ").slice(0, 34);
+  const label = (project.github_language || project.tags?.[0] || "NIAT BUILDER PROJECT")
+    .replace(/[&<>"']/g, " ").slice(0, 26);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480" width="900" height="480">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${base}"/><stop offset="1" stop-color="#090d1d"/></linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="1"/></pattern>
+    <filter id="blur"><feGaussianBlur stdDeviation="38"/></filter>
+  </defs>
+  <rect width="900" height="480" fill="url(#bg)"/><rect width="900" height="480" fill="url(#grid)"/>
+  <circle cx="700" cy="120" r="170" fill="${a}" opacity=".35" filter="url(#blur)"/><circle cx="250" cy="390" r="150" fill="${b}" opacity=".28" filter="url(#blur)"/>
+  <path d="M560 35L830 175L700 420L430 280Z" fill="url(#glow)" opacity=".17" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M600 85L770 175L680 340L510 250Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+  <circle cx="675" cy="215" r="86" fill="none" stroke="url(#glow)" stroke-width="3"/><circle cx="675" cy="215" r="58" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>
+  <path d="M625 215h100M675 165v100M640 180l70 70M710 180l-70 70" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+  <rect x="58" y="58" width="8" height="8" rx="4" fill="${b}"/><text x="82" y="66" fill="#fff" fill-opacity=".72" font-family="Arial,sans-serif" font-size="16" letter-spacing="5">${label.toUpperCase()}</text>
+  <text x="58" y="360" fill="#fff" font-family="Arial,sans-serif" font-size="46" font-weight="700">${title}</text>
+  <text x="60" y="397" fill="#fff" fill-opacity=".62" font-family="Arial,sans-serif" font-size="17" letter-spacing="3">BUILT AT NIAT  /  BUILD LOG</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
 export default function Home() {
   const supabase = useMemo(() => createClient(), []);
 
@@ -99,11 +137,51 @@ export default function Home() {
   const [voting, setVoting] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [dark, setDark] = useState(true);
+  const [showIntro, setShowIntro] = useState(false);
 
   // Dark mode is the default. A saved light preference is still respected.
   useEffect(() => {
     const saved = localStorage.getItem("build-log-theme");
     setDark(saved !== "light");
+  }, []);
+
+  // Short Build Log identity intro: once per browser tab, never blocks the app.
+  useEffect(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const alreadySeen = sessionStorage.getItem("build-log-intro-seen");
+    if (reduceMotion || alreadySeen) return;
+
+    setShowIntro(true);
+    sessionStorage.setItem("build-log-intro-seen", "1");
+    const timer = window.setTimeout(() => setShowIntro(false), 1450);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Reveal real content as it enters the viewport; gracefully fall back if unsupported.
+  useEffect(() => {
+    const root = document.querySelector(".buildlog-home");
+    if (!root) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || !("IntersectionObserver" in window)) return;
+
+    root.classList.add("bl-motion-ready");
+    const targets = root.querySelectorAll(
+      ".community-ribbon, #discover > div, #discover article, #leaderboard, #activity"
+    );
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("bl-in-view");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -35px 0px" });
+
+    targets.forEach((target) => {
+      target.classList.add("bl-reveal");
+      observer.observe(target);
+    });
+    return () => observer.disconnect();
   }, []);
 
   const toggleTheme = () => {
@@ -388,7 +466,23 @@ export default function Home() {
     "bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:via-purple-500 hover:to-blue-500";
 
   return (
-    <main className={`${bg} relative min-h-screen overflow-hidden transition-colors duration-300`}>
+    <main data-theme={dark ? "dark" : "light"} className={`buildlog-home ${bg} relative min-h-screen overflow-hidden transition-colors duration-300`}>
+      {showIntro && (
+        <div className="bl-intro" aria-label="Welcome to Build Log">
+          <div className="bl-intro-mark">B<span>.</span></div>
+          <div className="bl-intro-word">BUILD<span>LOG</span></div>
+          <div className="bl-intro-rule"><i /></div>
+          <div className="bl-intro-tag">THE NIAT BUILDER COMMUNITY</div>
+        </div>
+      )}
+      {/* Animated neon atmosphere: decorative only, never blocks interaction */}
+      <div className="party-ambient pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+        <span className="party-orb party-orb--violet" />
+        <span className="party-orb party-orb--cyan" />
+        <span className="party-orb party-orb--pink" />
+        <span className="party-scanline" />
+      </div>
+
       {/* Background atmosphere */}
       {dark && (
         <div className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -449,7 +543,7 @@ export default function Home() {
                 title={dark ? "Switch to light mode" : "Switch to dark mode"}
                 aria-label="Toggle theme"
               >
-                <Sun size={17} />
+                {dark ? <Sun size={17} /> : <Moon size={17} />}
               </button>
 
               {user ? (
@@ -472,20 +566,12 @@ export default function Home() {
                   )}
                 </a>
               ) : (
-                <div className="flex items-center gap-2">
-                  <a
-                    href="/auth"
-                    className={`rounded-xl px-3 py-2 text-sm font-semibold ${muted} hover:text-white transition`}
-                  >
-                    Log in
-                  </a>
-                  <a
-                    href="/auth?mode=signup"
-                    className={`rounded-xl px-3.5 py-2 text-sm font-bold text-white shadow-lg shadow-violet-700/20 transition ${buttonGradient}`}
-                  >
-                    Sign up
-                  </a>
-                </div>
+                <a
+                  href="/auth"
+                  className={`signup-cta rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-700/20 transition hover:-translate-y-0.5 ${buttonGradient}`}
+                >
+                  Sign up
+                </a>
               )}
 
               <a
@@ -501,10 +587,10 @@ export default function Home() {
         </header>
 
         {/* Hero */}
-        <section className="mx-auto max-w-[1440px] px-4 pb-8 pt-12 sm:px-7 sm:pt-16">
+        <section className="hero-stage mx-auto max-w-[1440px] px-4 pb-8 pt-12 sm:px-7 sm:pt-16">
           <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
             <div>
-              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-300">
+              <div className="hero-kicker mb-6 inline-flex items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-300">
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -513,7 +599,11 @@ export default function Home() {
                 <Sparkles size={13} />
               </div>
 
-              <h1 className="max-w-3xl text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
+              <div className="hero-overline mb-4 flex items-center gap-3 text-[10px] font-black uppercase tracking-[.34em] text-fuchsia-300 sm:text-xs">
+                <span className="hero-equalizer" aria-hidden="true"><i /><i /><i /><i /><i /></span>
+                THE INTERNET IS YOUR PLAYGROUND
+              </div>
+              <h1 className="hero-headline max-w-3xl text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
                 Don't just learn.
                 <br />
                 <span className="bg-gradient-to-r from-violet-400 via-fuchsia-300 to-cyan-300 bg-clip-text text-transparent">
@@ -530,6 +620,10 @@ export default function Home() {
                 next collaborator, share what you're shipping, and celebrate
                 the people who make things happen.
               </p>
+
+              <div className="hero-pills mt-5 flex flex-wrap gap-2">
+                <span>✦ Build in public</span><span>↗ Find your people</span><span>⚡ Get discovered</span>
+              </div>
 
               <div className="mt-8 flex flex-wrap gap-3">
                 <a
@@ -563,8 +657,12 @@ export default function Home() {
             </div>
 
             {/* Colourful community feature panel */}
-            <div className="relative mx-auto w-full max-w-xl">
-              <div className="absolute -inset-5 rounded-[36px] bg-gradient-to-br from-violet-600/20 via-fuchsia-500/10 to-cyan-400/20 blur-2xl" />
+            <div className="hero-visual relative mx-auto w-full max-w-xl">
+              <div className="disco-orbit disco-orbit--one" aria-hidden="true" />
+              <div className="disco-orbit disco-orbit--two" aria-hidden="true" />
+              <div className="disco-spark disco-spark--one" aria-hidden="true">✦</div>
+              <div className="disco-spark disco-spark--two" aria-hidden="true">✧</div>
+              <div className="absolute -inset-5 rounded-[36px] bg-gradient-to-br from-violet-600/30 via-fuchsia-500/20 to-cyan-400/25 blur-2xl" />
               <div className={`relative overflow-hidden rounded-[28px] border ${border} ${dark ? "bg-[#111626]" : "bg-white"} p-5 shadow-2xl`}>
                 <div className="mb-5 flex items-center justify-between">
                   <div>
@@ -578,7 +676,7 @@ export default function Home() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="hero-stat-grid grid grid-cols-2 gap-3">
                   <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-800 p-4 text-white">
                     <div className="absolute -right-5 -top-5 h-24 w-24 rounded-full border-[12px] border-white/10" />
                     <Sparkles size={19} />
@@ -637,7 +735,7 @@ export default function Home() {
         </section>
 
         {/* Community ticker */}
-        <div className={`border-y ${border} ${dark ? "bg-white/[0.025]" : "bg-white"}`}>
+        <div className={`community-ribbon border-y ${border} ${dark ? "bg-white/[0.025]" : "bg-white"}`}>
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs sm:px-7">
             <span className={`font-bold uppercase tracking-[0.16em] ${muted}`}>
               Built at NIAT
@@ -683,8 +781,19 @@ export default function Home() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search projects, tech, or builders..."
+                    aria-label="Search projects, technologies, or builders"
                     className="w-full bg-transparent py-3 text-sm outline-none placeholder:text-slate-500"
                   />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch("")}
+                      aria-label="Clear search"
+                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${muted} transition hover:bg-violet-500/10 hover:text-violet-500`}
+                    >
+                      ×
+                    </button>
+                  )}
                   <span className={`hidden rounded-md border ${border} px-2 py-1 text-[10px] ${muted} sm:block`}>
                     SEARCH
                   </span>
@@ -756,9 +865,10 @@ export default function Home() {
 
             {/* Loading state */}
             {loading ? (
-              <div className={`rounded-2xl border ${panel} py-20 text-center`}>
-                <RefreshCw className="mx-auto animate-spin text-cyan-300" size={27} />
-                <p className={`mt-4 text-sm ${muted}`}>Finding the latest builds...</p>
+              <div className={`feed-loading rounded-2xl border ${panel} py-20 text-center`}>
+                <div className="loading-reactor mx-auto" aria-hidden="true"><RefreshCw className="animate-spin text-cyan-300" size={25} /></div>
+                <p className="mt-4 text-sm font-semibold">Tuning into the builder frequency...</p>
+                <p className={`mt-1 text-[11px] ${muted}`}>Pulling in fresh projects and community activity</p>
               </div>
             ) : error ? (
               <div className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-6 text-sm text-rose-300">
@@ -797,28 +907,23 @@ export default function Home() {
                   return (
                     <article
                       key={p.id}
-                      className={`group relative overflow-hidden rounded-2xl border ${panel} transition duration-300 hover:-translate-y-1 hover:border-violet-400/40 hover:shadow-2xl hover:shadow-violet-950/20`}
+                      className={`project-card group relative overflow-hidden rounded-[22px] border ${panel} shadow-lg shadow-black/[0.06] transition duration-300 hover:-translate-y-1 hover:border-violet-400/40 hover:shadow-2xl hover:shadow-violet-950/20`}
+                      style={{ "--card-index": index } as React.CSSProperties}
                     >
                       {/* Project preview */}
-                      <div className={`relative h-40 overflow-hidden bg-gradient-to-br ${accentGradient}`}>
-                        {p.thumbnail_url ? (
-                          <img
-                            src={p.thumbnail_url}
-                            alt={`${p.title} preview`}
-                            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                          />
-                        ) : (
-                          <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="absolute h-36 w-36 rounded-full border border-white/10" />
-                            <div className="absolute h-24 w-24 rounded-full border border-white/10" />
-                            <div className="relative grid h-16 w-16 place-items-center rounded-2xl border border-white/20 bg-black/20 text-white shadow-2xl backdrop-blur-md">
-                              <Code2 size={30} />
-                            </div>
-                            <span className="absolute bottom-4 left-5 text-[10px] font-bold uppercase tracking-[0.25em] text-white/60">
-                              NIAT BUILDER PROJECT
-                            </span>
-                          </div>
-                        )}
+                      <div className={`relative h-48 overflow-hidden bg-gradient-to-br ${accentGradient}`}>
+                        <img
+                          src={p.thumbnail_url || projectArtwork(p)}
+                          alt={`${p.title} project artwork`}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(event) => {
+                            event.currentTarget.onerror = null;
+                            event.currentTarget.src = projectArtwork(p);
+                          }}
+                          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080b16]/70 via-transparent to-black/10" />
 
                         <div className="absolute left-4 top-4 flex flex-wrap gap-2">
                           <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-1 text-[10px] font-bold text-white backdrop-blur-md">
