@@ -67,6 +67,7 @@ export default function MessagesPage() {
   const [starting, setStarting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [realtimeStatus, setRealtimeStatus] = useState("idle");
 
   const loadMessages = useCallback(
     async (conversationId: string) => {
@@ -217,10 +218,12 @@ export default function MessagesPage() {
 
     if (!conversationId) {
       setMessages([]);
+      setRealtimeStatus("idle");
       return;
     }
 
     let active = true;
+    setRealtimeStatus("connecting");
 
     const channel = supabase
       .channel(`messages-${conversationId}`)
@@ -258,9 +261,11 @@ export default function MessagesPage() {
           });
         }
       )
-      .subscribe((status) => {
+      .subscribe((status, err) => {
+        console.info("[Build Log] Messages Realtime:", status, err || "");
+        if (active) setRealtimeStatus(status);
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error("Messages realtime subscription status:", status);
+          console.error("[Build Log] Messages Realtime error:", err || status);
         }
       });
 
@@ -325,9 +330,10 @@ export default function MessagesPage() {
           void loadData(user.id);
         }
       )
-      .subscribe((status) => {
+      .subscribe((status, err) => {
+        console.info("[Build Log] Conversation-list Realtime:", status, err || "");
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error("Conversation list realtime status:", status);
+          console.error("[Build Log] Conversation-list Realtime error:", err || status);
         }
       });
 
@@ -813,6 +819,11 @@ export default function MessagesPage() {
                       ? "Private conversation"
                       : "Select a student or project to get started"}
                 </p>
+                {activeConversation && (
+                  <p className="mt-1 text-[10px] text-slate-500" aria-live="polite">
+                    Realtime: <span className={realtimeStatus === "SUBSCRIBED" ? "text-emerald-400" : realtimeStatus === "CHANNEL_ERROR" || realtimeStatus === "TIMED_OUT" ? "text-rose-400" : "text-amber-300"}>{realtimeStatus}</span>
+                  </p>
+                )}
               </div>
 
               {activeProject && (
