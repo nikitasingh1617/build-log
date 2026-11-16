@@ -173,11 +173,16 @@ export default function SubmitProjectPage() {
         return;
       }
 
-      const { data: profile } = await supabase
+      const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("campus")
         .eq("id", user.id)
         .maybeSingle();
+
+      if (profileError) {
+        console.error("Profile lookup failed:", profileError);
+        throw profileError;
+      }
 
       const { error: insertError } = await supabase
         .from("projects")
@@ -205,10 +210,26 @@ export default function SubmitProjectPage() {
     } catch (err) {
       console.error("Project submission error:", err);
 
+      const publishError = err as {
+        message?: string;
+        details?: string;
+        hint?: string;
+        code?: string;
+        status?: number;
+      };
+
+      const errorParts = [
+        publishError?.message || (err instanceof Error ? err.message : null),
+        publishError?.details,
+        publishError?.hint,
+        publishError?.code ? `Code: ${publishError.code}` : null,
+        publishError?.status ? `HTTP: ${publishError.status}` : null,
+      ].filter(Boolean);
+
       setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong while publishing."
+        errorParts.length
+          ? `Could not publish project: ${errorParts.join(" — ")}`
+          : "Could not publish project. Check the browser console for details."
       );
     } finally {
       setLoading(false);
