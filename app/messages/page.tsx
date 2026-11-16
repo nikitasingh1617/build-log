@@ -81,7 +81,23 @@ export default function MessagesPage() {
         return;
       }
 
-      setMessages((data || []) as ChatMessage[]);
+      const fetched = (data || []) as ChatMessage[];
+      setMessages((current) => {
+        const currentForConversation = current.filter(
+          (message) => message.conversation_id === conversationId
+        );
+        const byId = new Map<string, ChatMessage>();
+
+        [...fetched, ...currentForConversation].forEach((message) => {
+          byId.set(message.id, message);
+        });
+
+        return [...byId.values()].sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() -
+            new Date(b.created_at).getTime()
+        );
+      });
     },
     [supabase]
   );
@@ -193,13 +209,132 @@ export default function MessagesPage() {
     };
   }, [supabase, router, loadData]);
 
+  // Subscribe to messages in the currently open conversation.
+  // The initial fetch runs after the subscription is created so new messages
+  // arriving during the fetch are not missed.
   useEffect(() => {
-    if (activeConversation) {
-      loadMessages(activeConversation.id);
-    } else {
+    const conversationId = activeConversation?.id;
+
+    if (!conversationId) {
       setMessages([]);
+      return;
     }
-  }, [activeConversation, loadMessages]);
+
+    let active = true;
+
+    const channel = supabase
+      .channel(`messages-${conversationId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "messages",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          if (!active) return;
+
+          const incoming = payload.new as ChatMessage;
+
+          setMessages((current) => {
+            const currentForConversation = current.filter(
+              (message) => message.conversation_id === conversationId
+            );
+
+            if (
+              currentForConversation.some(
+                (message) => message.id === incoming.id
+              )
+            ) {
+              return currentForConversation;
+            }
+
+            return [...currentForConversation, incoming].sort(
+              (a, b) =>
+                new Date(a.created_at).getTime() -
+                new Date(b.created_at).getTime()
+            );
+          });
+        }
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Messages realtime subscription status:", status);
+        }
+      });
+
+    const fetchInitialMessages = async () => {
+      const { data, error: messageError } = await supabase
+        .from("messages")
+        .select("id, conversation_id, sender_id, content, created_at")
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: true });
+
+      if (!active) return;
+
+      if (messageError) {
+        setError(messageError.message);
+        return;
+      }
+
+      const fetched = (data || []) as ChatMessage[];
+
+      setMessages((current) => {
+        const currentForConversation = current.filter(
+          (message) => message.conversation_id === conversationId
+        );
+        const byId = new Map<string, ChatMessage>();
+
+        [...fetched, ...currentForConversation].forEach((message) => {
+          byId.set(message.id, message);
+        });
+
+        return [...byId.values()].sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() -
+            new Date(b.created_at).getTime()
+        );
+      });
+    };
+
+    void fetchInitialMessages();
+
+    return () => {
+      active = false;
+      void supabase.removeChannel(channel);
+    };
+  }, [activeConversation?.id, supabase]);
+
+  // When another student adds this user to a conversation, refresh the
+  // conversation list so the new chat appears without a page refresh.
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const channel = supabase
+      .channel(`conversation-members-${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "conversation_members",
+          filter: `user_id=eq.${user.id}`,
+        },
+        () => {
+          void loadData(user.id);
+        }
+      )
+      .subscribe((status) => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.error("Conversation list realtime status:", status);
+        }
+      });
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [user?.id, supabase, loadData]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
