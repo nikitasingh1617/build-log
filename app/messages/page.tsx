@@ -917,8 +917,19 @@ export default function MessagesPage() {
             >
               <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-black/20 p-2">
                 <textarea
+                  aria-label="Write a message. Press Enter to send, Shift plus Enter for a new line."
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.shiftKey &&
+                      !e.nativeEvent.isComposing
+                    ) {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   disabled={!activeConversation}
                   rows={2}
                   maxLength={5000}
