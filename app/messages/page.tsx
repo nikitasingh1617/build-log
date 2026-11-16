@@ -212,7 +212,6 @@ export default function MessagesPage() {
     setError("");
 
     try {
-      // Verify the current Supabase session before creating the conversation.
       const {
         data: { user: authenticatedUser },
         error: authError,
@@ -225,7 +224,6 @@ export default function MessagesPage() {
       const currentUserId = authenticatedUser.id;
       const directKey = [currentUserId, other.id].sort().join(":");
 
-      // Check whether this direct conversation already exists.
       const { data: existing, error: findError } = await supabase
         .from("conversations")
         .select("id, type, project_id, created_at")
@@ -238,7 +236,6 @@ export default function MessagesPage() {
       let conversation = existing as Conversation | null;
 
       if (!conversation) {
-        // Explicitly set project_id to NULL for the direct-chat RLS policy.
         const { data: created, error: createError } = await supabase
           .from("conversations")
           .insert({
@@ -254,7 +251,6 @@ export default function MessagesPage() {
 
         conversation = created as Conversation;
 
-        // Add both participants.
         const { error: memberError } = await supabase
           .from("conversation_members")
           .insert([
@@ -270,10 +266,24 @@ export default function MessagesPage() {
       setActiveProject(null);
       setActiveConversation(conversation);
     } catch (e: unknown) {
+      console.error("Start conversation failed:", e);
+
+      const error = e as {
+        message?: string;
+        details?: string;
+        hint?: string;
+        code?: string;
+      };
+
       setError(
-        e instanceof Error
-          ? e.message
-          : "Could not start this conversation."
+        [
+          error.message || "Unknown error",
+          error.details,
+          error.hint,
+          error.code ? `Code: ${error.code}` : null,
+        ]
+          .filter(Boolean)
+          .join(" — ")
       );
     } finally {
       setStarting(false);
@@ -313,7 +323,6 @@ export default function MessagesPage() {
           .single();
 
         if (createError) {
-          // Another student may have created the discussion simultaneously.
           const { data: retry } = await supabase
             .from("conversations")
             .select("id, type, project_id, created_at")
@@ -333,10 +342,13 @@ export default function MessagesPage() {
       setActiveProject(project);
       setTab("project");
     } catch (e: unknown) {
+      console.error("Open project discussion failed:", e);
+      const error = e as { message?: string; code?: string };
+
       setError(
-        e instanceof Error
-          ? e.message
-          : "Could not open this project discussion."
+        [error.message || "Could not open this project discussion.", error.code]
+          .filter(Boolean)
+          .join(" — ")
       );
     } finally {
       setStarting(false);
@@ -753,7 +765,10 @@ export default function MessagesPage() {
               <div ref={bottomRef} />
             </div>
 
-            <form onSubmit={sendMessage} className="border-t border-white/10 p-4">
+            <form
+              onSubmit={sendMessage}
+              className="border-t border-white/10 p-4"
+            >
               <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-black/20 p-2">
                 <textarea
                   value={draft}
