@@ -212,8 +212,20 @@ export default function MessagesPage() {
     setError("");
 
     try {
-      const directKey = [user.id, other.id].sort().join(":");
+      // Verify the current Supabase session before creating the conversation.
+      const {
+        data: { user: authenticatedUser },
+        error: authError,
+      } = await supabase.auth.getUser();
 
+      if (authError || !authenticatedUser) {
+        throw new Error("Your session has expired. Please sign in again.");
+      }
+
+      const currentUserId = authenticatedUser.id;
+      const directKey = [currentUserId, other.id].sort().join(":");
+
+      // Check whether this direct conversation already exists.
       const { data: existing, error: findError } = await supabase
         .from("conversations")
         .select("id, type, project_id, created_at")
@@ -226,12 +238,14 @@ export default function MessagesPage() {
       let conversation = existing as Conversation | null;
 
       if (!conversation) {
+        // Explicitly set project_id to NULL for the direct-chat RLS policy.
         const { data: created, error: createError } = await supabase
           .from("conversations")
           .insert({
             type: "direct",
+            project_id: null,
             direct_key: directKey,
-            created_by: user.id,
+            created_by: currentUserId,
           })
           .select("id, type, project_id, created_at")
           .single();
@@ -240,28 +254,38 @@ export default function MessagesPage() {
 
         conversation = created as Conversation;
 
+        // Add both participants.
         const { error: memberError } = await supabase
           .from("conversation_members")
           .insert([
-            { conversation_id: conversation.id, user_id: user.id },
+            { conversation_id: conversation.id, user_id: currentUserId },
             { conversation_id: conversation.id, user_id: other.id },
           ]);
 
         if (memberError) throw memberError;
       }
 
-      await loadData(user.id);
+      await loadData(currentUserId);
       setTab("direct");
       setActiveProject(null);
       setActiveConversation(conversation);
-    } catch (e: any) {
-      setError(e.message || "Could not start this conversation.");
+    } catch (e: unknown) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Could not start this conversation."
+      );
     } finally {
       setStarting(false);
     }
   };
 
   const openProjectDiscussion = async (project: Project) => {
+    if (!user) {
+      setError("Please sign in to open a project discussion.");
+      return;
+    }
+
     setError("");
     setStarting(true);
 
@@ -283,7 +307,7 @@ export default function MessagesPage() {
           .insert({
             type: "project",
             project_id: project.id,
-            created_by: user!.id,
+            created_by: user.id,
           })
           .select("id, type, project_id, created_at")
           .single();
@@ -308,8 +332,12 @@ export default function MessagesPage() {
       setActiveConversation(conversation);
       setActiveProject(project);
       setTab("project");
-    } catch (e: any) {
-      setError(e.message || "Could not open this project discussion.");
+    } catch (e: unknown) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Could not open this project discussion."
+      );
     } finally {
       setStarting(false);
     }
