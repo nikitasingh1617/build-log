@@ -51,6 +51,17 @@ type Maker = {
   rep_points?: number | null;
 };
 
+
+function projectFallbackImage(project: Project) {
+  const text = `${project.title} ${(project.tags || []).join(" ")} ${project.github_language || ""}`.toLowerCase();
+  if (/ai|ml|machine|model|neural|chatbot|llm/.test(text)) return "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1800&q=90";
+  if (/data|analytics|dashboard|chart|finance/.test(text)) return "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1800&q=90";
+  if (/game|gaming|unity|unreal/.test(text)) return "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1800&q=90";
+  if (/hardware|robot|iot|embedded/.test(text)) return "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1800&q=90";
+  if (/shop|store|commerce|payment/.test(text)) return "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1800&q=90";
+  return "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1800&q=90";
+}
+
 function getRepoCoordinates(url: string | null) {
   if (!url) return null;
   try {
@@ -204,8 +215,8 @@ export default function ProjectDetailsPage() {
     }
   };
 
-  const bg = dark ? "bg-[#080b16] text-slate-100" : "bg-[#f6f5fb] text-slate-900";
-  const panel = dark ? "border-white/[0.09] bg-[#111626]" : "border-slate-200 bg-white";
+  const bg = dark ? "bg-[#100b0c] text-slate-100" : "bg-[#fffaf4] text-slate-900";
+  const panel = dark ? "border-white/[0.09] bg-[#1b1113]" : "border-slate-200 bg-white";
   const muted = dark ? "text-slate-400" : "text-slate-500";
   const border = dark ? "border-white/[0.09]" : "border-slate-200";
   const soft = dark ? "bg-white/[0.04]" : "bg-slate-50";
@@ -215,8 +226,8 @@ export default function ProjectDetailsPage() {
     <main className={`${bg} relative min-h-screen overflow-hidden transition-colors duration-300`}>
       {dark && (
         <div className="pointer-events-none fixed inset-0 overflow-hidden">
-          <div className="absolute -left-40 top-20 h-96 w-96 rounded-full bg-violet-700/[0.10] blur-[130px]" />
-          <div className="absolute -right-40 top-96 h-96 w-96 rounded-full bg-cyan-500/[0.08] blur-[140px]" />
+          <div className="absolute -left-40 top-20 h-96 w-96 rounded-full bg-red-700/[0.10] blur-[130px]" />
+          <div className="absolute -right-40 top-96 h-96 w-96 rounded-full bg-orange-500/[0.08] blur-[140px]" />
           <div
             className="absolute inset-0 opacity-[0.025]"
             style={{
@@ -229,16 +240,16 @@ export default function ProjectDetailsPage() {
       )}
 
       <div className="relative z-10">
-        <header className={`sticky top-0 z-30 border-b ${border} ${dark ? "bg-[#080b16]/85" : "bg-white/85"} backdrop-blur-xl`}>
+        <header className={`sticky top-0 z-30 border-b ${border} ${dark ? "bg-[#100b0c]/85" : "bg-white/85"} backdrop-blur-xl`}>
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-7">
             <a href="/" className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-cyan-400 text-xl font-black text-white">B</span>
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500 via-amber-600 to-orange-400 text-xl font-black text-white">P</span>
               <span className="text-xl font-black tracking-tight">
-                build<span className="bg-gradient-to-r from-violet-400 to-cyan-300 bg-clip-text text-transparent">log</span>
+                Phoenix <span className="bg-gradient-to-r from-red-400 to-amber-300 bg-clip-text text-transparent">Innovation Hub</span>
                 <span className={`ml-2 hidden rounded-md border ${border} px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>NIAT</span>
               </span>
             </a>
-            <a href="/" className={`inline-flex items-center gap-2 text-sm font-semibold ${muted} transition hover:text-cyan-300`}>
+            <a href="/" className={`inline-flex items-center gap-2 text-sm font-semibold ${muted} transition hover:text-orange-300`}>
               <ArrowLeft size={16} /> Back to projects
             </a>
           </div>
@@ -247,44 +258,38 @@ export default function ProjectDetailsPage() {
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-7 sm:py-12">
           {loading ? (
             <div className={`rounded-3xl border ${panel} py-24 text-center`}>
-              <Loader2 className="mx-auto animate-spin text-cyan-300" size={30} />
+              <Loader2 className="mx-auto animate-spin text-orange-300" size={30} />
               <p className={`mt-4 text-sm ${muted}`}>Opening this build...</p>
             </div>
           ) : error || !project ? (
             <div className={`rounded-3xl border ${panel} px-6 py-20 text-center`}>
-              <Code2 className="mx-auto text-violet-300" size={34} />
+              <Code2 className="mx-auto text-red-300" size={34} />
               <h1 className="mt-5 text-2xl font-black">Project not found</h1>
               <p className={`mx-auto mt-2 max-w-md text-sm ${muted}`}>{error || "This project is not available."}</p>
-              <a href="/" className="mt-6 inline-flex rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white">Back to Build Log</a>
+              <a href="/" className="mt-6 inline-flex rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white">Back to Phoenix Innovation Hub</a>
             </div>
           ) : (
             <>
               <div className="mb-6 flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <span className="rounded-full border border-violet-400/25 bg-violet-500/10 px-3 py-1.5 text-violet-300">PROJECT SHOWCASE</span>
+                <span className="rounded-full border border-red-400/25 bg-red-500/10 px-3 py-1.5 text-red-300">PROJECT SHOWCASE</span>
                 {project.sharing_mode === "open_source" && (
                   <span className="rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1.5 text-emerald-300">OPEN SOURCE</span>
                 )}
                 {project.collab_status === "open" && (
-                  <span className="rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3 py-1.5 text-cyan-300">OPEN TO COLLABORATORS</span>
+                  <span className="rounded-full border border-orange-400/25 bg-orange-500/10 px-3 py-1.5 text-orange-300">OPEN TO COLLABORATORS</span>
                 )}
               </div>
 
               <section className={`overflow-hidden rounded-3xl border ${panel}`}>
-                <div className="relative min-h-56 overflow-hidden bg-gradient-to-br from-violet-700/40 via-purple-600/20 to-cyan-500/20 sm:min-h-80">
+                <div className="relative min-h-56 overflow-hidden bg-gradient-to-br from-red-700/40 via-amber-600/20 to-orange-500/20 sm:min-h-80">
                   {project.thumbnail_url ? (
                     <img src={project.thumbnail_url} alt={`${project.title} preview`} className="absolute inset-0 h-full w-full object-cover" />
                   ) : (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="absolute h-64 w-64 rounded-full border border-white/10" />
-                      <div className="absolute h-44 w-44 rounded-full border border-white/10" />
-                      <div className="grid h-24 w-24 place-items-center rounded-3xl border border-white/20 bg-black/20 text-white shadow-2xl backdrop-blur">
-                        <Code2 size={42} />
-                      </div>
-                    </div>
+                    <img src={projectFallbackImage(project)} alt={`${project.title} project preview`} className="absolute inset-0 h-full w-full object-cover" />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#080b16]/80 via-transparent to-black/10" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#100b0c]/80 via-transparent to-black/10" />
                   <div className="absolute bottom-5 left-5 right-5 sm:bottom-8 sm:left-8">
-                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-200">A NIAT student build</p>
+                    <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-200">A NIAT student build</p>
                     <h1 className="mt-2 max-w-4xl text-3xl font-black tracking-tight text-white sm:text-5xl">{project.title}</h1>
                     {project.tagline && <p className="mt-3 max-w-2xl text-sm leading-6 text-white/80 sm:text-base">{project.tagline}</p>}
                   </div>
@@ -298,20 +303,20 @@ export default function ProjectDetailsPage() {
                         disabled={voting}
                         className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition ${
                           hasVoted
-                            ? "border-violet-400/40 bg-violet-500/15 text-violet-300"
-                            : `${border} ${muted} hover:border-violet-400/40 hover:text-violet-300`
+                            ? "border-red-400/40 bg-red-500/15 text-red-300"
+                            : `${border} ${muted} hover:border-red-400/40 hover:text-red-300`
                         }`}
                       >
                         {voting ? <Loader2 size={16} className="animate-spin" /> : <ArrowUp size={16} />}
                         {hasVoted ? "Upvoted" : "Upvote"} · {voteCount}
                       </button>
                       {project.github_repo_url && (
-                        <a href={project.github_repo_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110">
+                        <a href={project.github_repo_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110">
                           <Github size={16} /> View source <ArrowUpRight size={15} />
                         </a>
                       )}
                       {project.live_demo_url && (
-                        <a href={project.live_demo_url} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-2 rounded-xl border ${border} px-4 py-2.5 text-sm font-bold transition hover:border-cyan-400/40 hover:text-cyan-300`}>
+                        <a href={project.live_demo_url} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-2 rounded-xl border ${border} px-4 py-2.5 text-sm font-bold transition hover:border-orange-400/40 hover:text-orange-300`}>
                           <Globe size={16} /> Live demo <ExternalLink size={14} />
                         </a>
                       )}
@@ -326,7 +331,7 @@ export default function ProjectDetailsPage() {
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                           <a
                             href={`/auth/login?next=${encodeURIComponent(`/project/${project.id}`)}`}
-                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:brightness-110"
+                            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 px-4 py-2.5 text-xs font-bold text-white transition hover:brightness-110"
                           >
                             <Github size={15} /> Sign in with GitHub
                           </a>
@@ -343,7 +348,7 @@ export default function ProjectDetailsPage() {
 
                     <div className="mt-8">
                       <div className="mb-3 flex items-center gap-2">
-                        <BookOpen size={17} className="text-violet-300" />
+                        <BookOpen size={17} className="text-red-300" />
                         <h2 className="text-lg font-black">About this project</h2>
                       </div>
                       <p className={`whitespace-pre-wrap text-sm leading-7 ${muted}`}>
@@ -358,9 +363,9 @@ export default function ProjectDetailsPage() {
                           {project.tags.map((tag, i) => (
                             <span key={`${tag}-${i}`} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${
                               i % 3 === 0
-                                ? "border-violet-400/20 bg-violet-500/10 text-violet-300"
+                                ? "border-red-400/20 bg-red-500/10 text-red-300"
                                 : i % 3 === 1
-                                  ? "border-cyan-400/20 bg-cyan-500/10 text-cyan-300"
+                                  ? "border-orange-400/20 bg-orange-500/10 text-orange-300"
                                   : "border-emerald-400/20 bg-emerald-500/10 text-emerald-300"
                             }`}>{tag}</span>
                           ))}
@@ -370,7 +375,7 @@ export default function ProjectDetailsPage() {
 
                     <div className="mt-9">
                       <div className="mb-3 flex items-center gap-2">
-                        <BookOpen size={17} className="text-cyan-300" />
+                        <BookOpen size={17} className="text-orange-300" />
                         <h2 className="text-lg font-black">Repository README</h2>
                       </div>
                       <div className={`rounded-2xl border ${border} ${soft} p-5`}>
@@ -395,10 +400,10 @@ export default function ProjectDetailsPage() {
                           {maker.avatar_url ? (
                             <img src={maker.avatar_url} alt="" className="h-12 w-12 rounded-full border border-white/10 object-cover" />
                           ) : (
-                            <span className="grid h-12 w-12 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-500 text-lg font-black text-white">{(maker.username || "?").slice(0, 1).toUpperCase()}</span>
+                            <span className="grid h-12 w-12 place-items-center rounded-full bg-gradient-to-br from-red-500 to-orange-500 text-lg font-black text-white">{(maker.username || "?").slice(0, 1).toUpperCase()}</span>
                           )}
                           <span className="min-w-0">
-                            <span className="block truncate text-sm font-black group-hover:text-cyan-300">{maker.full_name || maker.username}</span>
+                            <span className="block truncate text-sm font-black group-hover:text-orange-300">{maker.full_name || maker.username}</span>
                             <span className={`mt-1 block truncate text-xs ${muted}`}>@{maker.username}</span>
                           </span>
                         </a>
@@ -407,7 +412,7 @@ export default function ProjectDetailsPage() {
                       )}
                       {maker?.bio && <p className={`mt-4 text-xs leading-5 ${muted}`}>{maker.bio}</p>}
                       {maker?.campus && <p className={`mt-3 text-xs ${muted}`}>{maker.campus}</p>}
-                      {maker && <p className="mt-4 text-xs font-bold text-cyan-300">{maker.rep_points || 0} reputation points</p>}
+                      {maker && <p className="mt-4 text-xs font-bold text-orange-300">{maker.rep_points || 0} reputation points</p>}
                     </div>
 
                     <div className={`rounded-2xl border ${border} ${panel} p-5`}>
@@ -425,7 +430,7 @@ export default function ProjectDetailsPage() {
                         )}
                         <div className="flex items-center justify-between gap-3 text-xs">
                           <span className={muted}>Sharing</span>
-                          <span className={`font-bold ${project.sharing_mode === "open_source" ? "text-emerald-300" : "text-violet-300"}`}>
+                          <span className={`font-bold ${project.sharing_mode === "open_source" ? "text-emerald-300" : "text-red-300"}`}>
                             {project.sharing_mode === "open_source" ? "Open source" : "Showcase"}
                           </span>
                         </div>
@@ -445,10 +450,10 @@ export default function ProjectDetailsPage() {
                     </div>
 
                     {project.collab_status === "open" && (
-                      <div className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-5">
-                        <div className="flex items-center gap-2 text-cyan-300"><Users size={17} /><h2 className="text-sm font-black">Want to collaborate?</h2></div>
-                        <p className="mt-2 text-xs leading-5 text-cyan-100/70">This builder is open to connecting with potential teammates.</p>
-                        {maker && <a href={`/profile/${encodeURIComponent(maker.username)}`} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-cyan-200 hover:text-white">View builder profile <ArrowUpRight size={14} /></a>}
+                      <div className="rounded-2xl border border-orange-400/20 bg-orange-500/10 p-5">
+                        <div className="flex items-center gap-2 text-orange-300"><Users size={17} /><h2 className="text-sm font-black">Want to collaborate?</h2></div>
+                        <p className="mt-2 text-xs leading-5 text-orange-100/70">This builder is open to connecting with potential teammates.</p>
+                        {maker && <a href={`/profile/${encodeURIComponent(maker.username)}`} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-orange-200 hover:text-white">View builder profile <ArrowUpRight size={14} /></a>}
                       </div>
                     )}
                   </aside>

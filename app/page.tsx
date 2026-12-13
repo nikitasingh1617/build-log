@@ -2,31 +2,23 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowDownRight,
-  ArrowUp,
   ArrowUpRight,
-  BookOpen,
-  Check,
   Code2,
   Compass,
-  ExternalLink,
   Flame,
   Github,
-  GitBranch,
   MessageCircle,
   Moon,
   Plus,
   RefreshCw,
   Search,
   Sparkles,
-  Star,
   Sun,
   Trophy,
   Users,
   Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import Sidebar from "./components/Sidebar";
 import ProjectCard from "./components/ProjectCard";
 
 // Types and helpers can stay in this file or be moved to a types file
@@ -70,7 +62,7 @@ const languageColors: Record<string, string> = {
   Python: "#3572A5",
   Java: "#b07219",
   HTML: "#e34c26",
-  CSS: "#8b5cf6",
+  CSS: "#dc2626",
   Rust: "#dea584",
   Go: "#00ADD8",
   C: "#8b949e",
@@ -81,10 +73,10 @@ const languageColors: Record<string, string> = {
 };
 
 const accents = [
-  "from-violet-600/25 via-purple-500/10 to-transparent",
-  "from-cyan-500/20 via-blue-500/10 to-transparent",
-  "from-emerald-500/20 via-teal-500/10 to-transparent",
-  "from-orange-500/20 via-rose-500/10 to-transparent",
+  "from-red-600/25 via-amber-500/10 to-transparent",
+  "from-orange-500/20 via-amber-500/10 to-transparent",
+  "from-emerald-500/20 via-orange-500/10 to-transparent",
+  "from-orange-500/20 via-red-500/10 to-transparent",
 ];
 
 // Generates a lightweight, relevant-looking cover locally for projects without
@@ -147,7 +139,7 @@ export default function Home() {
     setDark(saved !== "light");
   }, []);
 
-  // Short Build Log identity intro: once per browser tab, never blocks the app.
+  // Short Phoenix Innovation Hub identity intro: once per browser tab, never blocks the app.
   useEffect(() => {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const alreadySeen = sessionStorage.getItem("build-log-intro-seen");
@@ -295,7 +287,7 @@ export default function Home() {
         setUserVotes([]);
       }
     } catch (err: any) {
-      console.error("Build Log loading error:", err);
+      console.error("Phoenix Innovation Hub loading error:", err);
       setError(err.message || "Could not load projects.");
     } finally {
       setLoading(false);
@@ -456,658 +448,268 @@ export default function Home() {
     (p) => p.collab_status === "open"
   ).length;
 
-  const bg = dark ? "bg-[#080b16] text-slate-100" : "bg-[#f6f5fb] text-slate-900";
-  const panel = dark
-    ? "border-white/[0.09] bg-[#111626]"
-    : "border-slate-200 bg-white";
-  const muted = dark ? "text-slate-400" : "text-slate-500";
-  const soft = dark ? "bg-white/[0.04]" : "bg-slate-50";
-  const border = dark ? "border-white/[0.09]" : "border-slate-200";
-  const buttonGradient =
-    "bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:via-purple-500 hover:to-blue-500";
-
+  const bg = dark ? "bg-[#100b0c] text-slate-100" : "bg-[#fffaf4] text-slate-900";
   return (
-    <main data-theme={dark ? "dark" : "light"} className={`buildlog-home ${bg} relative min-h-screen overflow-hidden transition-colors duration-300`}>
+    <main
+      data-theme={dark ? "dark" : "light"}
+      className={`buildlog-home bl-dashboard ${bg} min-h-screen transition-colors duration-300`}
+    >
       {showIntro && (
-        <div className="bl-intro" aria-label="Welcome to Build Log">
-          <div className="bl-intro-mark">B<span>.</span></div>
-          <div className="bl-intro-word">BUILD<span>LOG</span></div>
+        <div className="bl-intro" aria-label="Welcome to Phoenix Innovation Hub">
+          <div className="bl-intro-mark">PIN</div>
+          <div className="bl-intro-word">PHOENIX<span> INNOVATION HUB</span></div>
           <div className="bl-intro-rule"><i /></div>
           <div className="bl-intro-tag">THE NIAT BUILDER COMMUNITY</div>
         </div>
       )}
-      {/* Animated neon atmosphere: decorative only, never blocks interaction */}
-      <div className="party-ambient pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-        <span className="party-orb party-orb--violet" />
-        <span className="party-orb party-orb--cyan" />
-        <span className="party-orb party-orb--pink" />
-        <span className="party-scanline" />
-      </div>
 
-      {/* Background atmosphere */}
-      {dark && (
-        <div className="pointer-events-none fixed inset-0 overflow-hidden">
-          <div className="absolute -left-40 top-24 h-[440px] w-[440px] rounded-full bg-violet-700/[0.12] blur-[130px]" />
-          <div className="absolute -right-40 top-80 h-[480px] w-[480px] rounded-full bg-cyan-500/[0.09] blur-[140px]" />
-          <div
-            className="absolute inset-0 opacity-[0.035]"
-            style={{
-              backgroundImage:
-                "linear-gradient(rgba(255,255,255,.5) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.5) 1px, transparent 1px)",
-              backgroundSize: "44px 44px",
-            }}
-          />
-        </div>
-      )}
+      <div className="bl-dashboard-shell">
+        {/* Left workspace navigation */}
+        <aside className="bl-sidebar">
+          <a href="/" className="bl-brand">
+            <span className="bl-brand-mark bl-brand-image"><img src="/phoenix-mark.webp" alt="Phoenix Innovation Hub phoenix emblem" /></span>
+            <span className="bl-brand-name">Phoenix <span>Innovation Hub</span><small>PART OF PIN NETWORK</small></span>
+          </a>
 
-      <div className="relative z-10">
-        {/* Navigation */}
-        <header className={`sticky top-0 z-40 border-b ${border} ${dark ? "bg-[#080b16]/85" : "bg-white/85"} backdrop-blur-xl`}>
-          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
-            <a href="/" className="group flex shrink-0 items-center gap-3">
-              <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-cyan-400 text-xl font-black text-white shadow-lg shadow-violet-600/20">
-                B
-                <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-cyan-300 blur-[5px]" />
-              </span>
-              <span className="text-xl font-black tracking-tight">
-                build<span className="bg-gradient-to-r from-violet-400 to-cyan-300 bg-clip-text text-transparent">log</span>
-                <span className={`ml-2 hidden rounded-md border ${border} px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>
-                  NIAT
+          <div className="bl-nav-label">WORKSPACE</div>
+          <nav className="bl-nav">
+            <a className="active" href="/"><Compass size={17} />Home</a>
+            <a href="/explore"><Search size={17} />Explore</a>
+            <a href="/messages"><MessageCircle size={17} />Messages</a>
+            <a href="#leaderboard"><Trophy size={17} />Leaderboard</a>
+            <a href="#activity"><Zap size={17} />Build stream</a>
+          </nav>
+
+          <div className="bl-sidebar-divider" />
+          <div className="bl-nav-label">CREATE</div>
+          <a href="/submit" className="bl-sidebar-submit"><Plus size={17} />Submit a project</a>
+
+          <div className="bl-sidebar-bottom">
+            <div className="bl-sidebar-note">
+              <span className="bl-note-icon"><Sparkles size={15} /></span>
+              <p>Have an idea?<br /><b>Make it real.</b></p>
+              <a href="/submit" aria-label="Submit a project"><ArrowUpRight size={16} /></a>
+            </div>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="bl-theme-switch"
+              title={dark ? "Switch to light mode" : "Switch to dark mode"}
+            >
+              {dark ? <Sun size={16} /> : <Moon size={16} />}
+              {dark ? "Light appearance" : "Dark appearance"}
+            </button>
+            {user ? (
+              <a
+                href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`}
+                className="bl-account"
+              >
+                <span className="bl-account-avatar">
+                  {profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : (profile?.username || user.user_metadata?.user_name || "B").slice(0, 1).toUpperCase()}
                 </span>
-              </span>
-            </a>
-
-            <nav className={`hidden items-center gap-7 text-sm font-medium md:flex ${muted}`}>
-              <a href="#discover" className="text-cyan-300 transition hover:text-cyan-200">Discover</a>
-              <a href="#activity" className="transition hover:text-white">Activity</a>
-              <a href="#leaderboard" className="transition hover:text-white">Leaderboard</a>
-              <a
-                href="/explore"
-                className="inline-flex items-center gap-1.5 transition hover:text-cyan-300"
-              >
-                <Compass size={15} />
-                Explore
+                <span><b>{profile?.full_name || profile?.username || "Your account"}</b><small>View profile</small></span>
+                <ArrowUpRight size={14} />
               </a>
-              <a
-                href="/messages"
-                className="inline-flex items-center gap-1.5 transition hover:text-cyan-300"
-              >
-                <MessageCircle size={15} />
-                Messages
+            ) : (
+              <a href="/auth" className="bl-account bl-account-guest">
+                <span className="bl-account-avatar">PIN</span>
+                <span><b>Join Phoenix Innovation Hub</b><small>Sign in with GitHub</small></span>
+                <ArrowUpRight size={14} />
               </a>
-            </nav>
+            )}
+          </div>
+        </aside>
 
-            <div className="flex items-center gap-2 sm:gap-3">
-              <button
-                onClick={toggleTheme}
-                className={`rounded-xl border ${border} p-2.5 ${muted} transition hover:border-violet-400/50 hover:text-violet-300`}
-                title={dark ? "Switch to light mode" : "Switch to dark mode"}
-                aria-label="Toggle theme"
-              >
-                {dark ? <Sun size={17} /> : <Moon size={17} />}
-              </button>
-
+        {/* Main workspace */}
+        <div className="bl-main-column">
+          <header className="bl-topbar">
+            <div className="bl-topbar-search">
+              <Search size={17} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search projects, tech, or builders..."
+                aria-label="Search projects, technologies, or builders"
+              />
+              {search && <button onClick={() => setSearch("")} aria-label="Clear search">×</button>}
+              <kbd>⌘ K</kbd>
+            </div>
+            <div className="bl-topbar-actions">
+              <a href="/explore">Explore</a>
               {user ? (
-                <a
-                  href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`}
-                  aria-label="Open your profile"
-                  title="My profile"
-                  className={`grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border ${border} bg-gradient-to-br from-violet-500/20 to-cyan-500/20 text-sm font-black text-violet-200 transition hover:border-violet-400/60 hover:ring-2 hover:ring-violet-400/20`}
-                >
-                  {profile?.avatar_url ? (
-                    <img
-                      src={profile.avatar_url}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    (profile?.username || user.user_metadata?.user_name || "B")
-                      .slice(0, 1)
-                      .toUpperCase()
-                  )}
+                <a href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`} className="bl-topbar-profile">
+                  {profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : (profile?.username || "B").slice(0, 1).toUpperCase()}
                 </a>
               ) : (
-                <a
-                  href="/auth"
-                  className={`signup-cta rounded-xl px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-700/20 transition hover:-translate-y-0.5 ${buttonGradient}`}
-                >
-                  Sign up
-                </a>
+                <>
+                  <a href="/auth/login" className="bl-login-link">Log in</a>
+                  <a href="/auth" className="bl-topbar-signup">Sign up</a>
+                </>
+              )}
+              <a href="/submit" className="bl-topbar-ship"><Plus size={16} /> Ship a project</a>
+            </div>
+          </header>
+
+          <div className="bl-content">
+            {/* Compact hero */}
+            <section className="bl-welcome">
+              <div className="bl-welcome-copy">
+                <div className="bl-eyebrow"><span /> THE NIAT BUILDER COMMUNITY</div>
+                <h1>Discover what we're <span>building.</span></h1>
+                <p>Projects, experiments and ideas from the people building at NIAT.</p>
+              </div>
+              <div className="bl-welcome-metrics">
+                <div><b>{projects.length}</b><span>Projects</span></div>
+                <div><b>{totalVotes}</b><span>Upvotes</span></div>
+                <div><b>{leaderboard.length}</b><span>Builders</span></div>
+              </div>
+            </section>
+
+            {/* Discovery feed */}
+            <section id="discover" className="bl-discover-section">
+              <div className="bl-section-heading bl-discover-heading">
+                <div><span className="bl-section-kicker">OPEN PROJECTS</span><h2>Explore the community</h2></div>
+                <div className="bl-sort-tabs">
+                  <button onClick={() => setSort("newest")} className={sort === "newest" ? "selected" : ""}>Latest</button>
+                  <button onClick={() => setSort("trending")} className={sort === "trending" ? "selected" : ""}><Flame size={13} /> Trending</button>
+                </div>
+              </div>
+
+              <div className="bl-feed-tools">
+                <div className="bl-filter-tabs">
+                  {[
+                    { value: "all", label: "All builds" },
+                    { value: "open_source", label: "Open source" },
+                    { value: "showcase", label: "Showcase" },
+                  ].map((item) => (
+                    <button
+                      key={item.value}
+                      onClick={() => setFilter(item.value as typeof filter)}
+                      className={filter === item.value ? "selected" : ""}
+                    >{item.label}</button>
+                  ))}
+                </div>
+                <button className="bl-refresh-button" onClick={() => loadData(user?.id)} title="Refresh projects"><RefreshCw size={15} /></button>
+              </div>
+
+              {error && (
+                <div className="bl-feed-error">
+                  <b>Could not load the project feed.</b><span>{error}</span>
+                  <button onClick={() => loadData(user?.id)}>Try again</button>
+                </div>
               )}
 
-              <a
-                href="/submit"
-                className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white shadow-lg shadow-violet-700/20 transition ${buttonGradient}`}
-              >
-                <Plus size={16} />
-                <span className="hidden sm:inline">Ship a project</span>
-                <span className="sm:hidden">Ship</span>
-              </a>
-            </div>
-          </div>
-        </header>
-
-        {/* Hero */}
-        <section className="hero-stage mx-auto max-w-[1440px] px-4 pb-8 pt-12 sm:px-7 sm:pt-16">
-          <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
-            <div>
-              <div className="hero-kicker mb-6 inline-flex items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-300">
-                <span className="relative flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
-                </span>
-                THE NIAT BUILDER COMMUNITY
-                <Sparkles size={13} />
-              </div>
-
-              <div className="hero-overline mb-4 flex items-center gap-3 text-[10px] font-black uppercase tracking-[.34em] text-fuchsia-300 sm:text-xs">
-                <span className="hero-equalizer" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-                THE INTERNET IS YOUR PLAYGROUND
-              </div>
-              <h1 className="hero-headline max-w-3xl text-4xl font-black leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl">
-                Don't just learn.
-                <br />
-                <span className="bg-gradient-to-r from-violet-400 via-fuchsia-300 to-cyan-300 bg-clip-text text-transparent">
-                  Build something.
-                </span>
-                <br />
-                <span className={dark ? "text-white" : "text-slate-900"}>
-                  Show the world.
-                </span>
-              </h1>
-
-              <p className={`mt-6 max-w-xl text-base leading-7 sm:text-lg ${muted}`}>
-                A home for NIAT builders. Discover student projects, find your
-                next collaborator, share what you're shipping, and celebrate
-                the people who make things happen.
-              </p>
-
-              <div className="hero-pills mt-5 flex flex-wrap gap-2">
-                <span>✦ Build in public</span><span>↗ Find your people</span><span>⚡ Get discovered</span>
-              </div>
-
-              <div className="mt-8 flex flex-wrap gap-3">
-                <a
-                  href="/submit"
-                  className={`inline-flex items-center gap-2 rounded-xl px-5 py-3.5 text-sm font-bold text-white shadow-xl shadow-violet-700/20 transition hover:-translate-y-0.5 ${buttonGradient}`}
-                >
-                  <Zap size={17} />
-                  Share your build
-                  <ArrowUpRight size={16} />
-                </a>
-                <a
-                  href="#discover"
-                  className={`inline-flex items-center gap-2 rounded-xl border ${border} px-5 py-3.5 text-sm font-bold transition hover:border-cyan-400/40 hover:text-cyan-300`}
-                >
-                  Explore projects
-                  <ArrowDownRight size={16} />
-                </a>
-              </div>
-
-              <div className={`mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs ${muted}`}>
-                <span className="inline-flex items-center gap-2">
-                  <Github size={15} /> GitHub connected
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <Users size={15} /> Made for NIAT students
-                </span>
-                <span className="inline-flex items-center gap-2">
-                  <Sparkles size={15} /> Build in public
-                </span>
-              </div>
-            </div>
-
-            {/* Colourful community feature panel */}
-            <div className="hero-visual relative mx-auto w-full max-w-xl">
-              <div className="disco-orbit disco-orbit--one" aria-hidden="true" />
-              <div className="disco-orbit disco-orbit--two" aria-hidden="true" />
-              <div className="disco-spark disco-spark--one" aria-hidden="true">✦</div>
-              <div className="disco-spark disco-spark--two" aria-hidden="true">✧</div>
-              <div className="absolute -inset-5 rounded-[36px] bg-gradient-to-br from-violet-600/30 via-fuchsia-500/20 to-cyan-400/25 blur-2xl" />
-              <div className={`relative overflow-hidden rounded-[28px] border ${border} ${dark ? "bg-[#111626]" : "bg-white"} p-5 shadow-2xl`}>
-                <div className="mb-5 flex items-center justify-between">
-                  <div>
-                    <p className={`text-[10px] font-bold uppercase tracking-[0.2em] ${muted}`}>
-                      The builder space
-                    </p>
-                    <h2 className="mt-1 text-lg font-bold">Your next big thing starts here.</h2>
+              {loading ? (
+                <div className="bl-feed-loading"><RefreshCw className="animate-spin" size={22} /><span>Finding the latest builds…</span></div>
+              ) : sortedProjects.length ? (
+                <>
+                  <div className="bl-feed-meta">{search ? "SEARCH RESULTS" : "LATEST FROM THE COMMUNITY"} <span>{sortedProjects.length} PROJECTS</span></div>
+                  <div className="bl-project-grid">
+                    {sortedProjects.map((project, index) => (
+                      <ProjectCard
+                        key={project.id}
+                        project={project}
+                        index={index}
+                        voted={userVotes.includes(project.id)}
+                        voting={voting === project.id}
+                        onUpvote={() => handleUpvote(project.id)}
+                      />
+                    ))}
                   </div>
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500/15 text-violet-300">
-                    <Code2 size={20} />
-                  </span>
+                </>
+              ) : (
+                <div className="bl-empty-state">
+                  <div className="bl-empty-symbol"><Code2 size={26} /></div>
+                  <h3>{search ? "No matching builds" : "The community starts with you."}</h3>
+                  <p>{search ? "Try another keyword or adjust the filters." : "Share your first project and give other builders something to discover."}</p>
+                  <a href="/submit"><Plus size={15} /> Publish a project</a>
                 </div>
+              )}
+            </section>
 
-                <div className="hero-stat-grid grid grid-cols-2 gap-3">
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-600 to-purple-800 p-4 text-white">
-                    <div className="absolute -right-5 -top-5 h-24 w-24 rounded-full border-[12px] border-white/10" />
-                    <Sparkles size={19} />
-                    <p className="mt-6 text-xs font-semibold text-white/70">PROJECTS SHARED</p>
-                    <p className="mt-1 text-3xl font-black tabular-nums">{projects.length}</p>
-                    <p className="mt-1 text-[10px] text-white/70">Ideas made real</p>
-                  </div>
-
-                  <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-700 p-4 text-white">
-                    <div className="absolute -bottom-8 -right-5 h-28 w-28 rounded-full border-[16px] border-white/10" />
-                    <Users size={19} />
-                    <p className="mt-6 text-xs font-semibold text-white/70">BUILDERS RANKED</p>
-                    <p className="mt-1 text-3xl font-black tabular-nums">{leaderboard.length}</p>
-                    <p className="mt-1 text-[10px] text-white/70">Community leaders</p>
-                  </div>
-
-                  <div className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 p-4 text-white">
-                    <GitBranch size={19} />
-                    <p className="mt-6 text-xs font-semibold text-white/70">OPEN SOURCE</p>
-                    <p className="mt-1 text-3xl font-black tabular-nums">{openSourceCount}</p>
-                    <p className="mt-1 text-[10px] text-white/70">Licensed projects</p>
-                  </div>
-
-                  <div className="rounded-2xl bg-gradient-to-br from-orange-500 to-rose-600 p-4 text-white">
-                    <Flame size={19} />
-                    <p className="mt-6 text-xs font-semibold text-white/70">COMMUNITY VOTES</p>
-                    <p className="mt-1 text-3xl font-black tabular-nums">{totalVotes}</p>
-                    <p className="mt-1 text-[10px] text-white/70">Support the builders</p>
-                  </div>
+            {/* Recognition */}
+            <section id="leaderboard" className="bl-leaderboard-section">
+              <div className="bl-section-heading">
+                <div><span className="bl-section-kicker">RECOGNITION</span><h2>Builders making moves</h2></div>
+                <span className="bl-ranked-count">{leaderboard.length} ranked</span>
+              </div>
+              {leaderboard.length ? (
+                <div className="bl-leaderboard-list">
+                  {leaderboard.map((builder, index) => (
+                    <a key={builder.id} href={`/profile/${encodeURIComponent(builder.username)}`} className="bl-leader-row">
+                      <span className={`bl-rank-number ${index === 0 ? "top" : ""}`}>#{index + 1}</span>
+                      <span className="bl-leader-avatar">
+                        {builder.avatar_url ? <img src={builder.avatar_url} alt="" /> : (builder.username || "?").slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="bl-leader-person"><b>{builder.full_name || builder.username}</b><small>@{builder.username}</small></span>
+                      <span className="bl-leader-projects">{builder.projectCount || 0}<small>projects</small></span>
+                      <span className="bl-leader-xp">{builder.rep_points || 0} XP</span>
+                    </a>
+                  ))}
                 </div>
+              ) : (
+                <div className="bl-empty-leaderboard"><Trophy size={22} /><span>The leaderboard is waiting for its first champions.</span></div>
+              )}
+            </section>
 
-                <div className={`mt-3 flex items-center justify-between rounded-2xl border ${border} ${soft} px-4 py-3`}>
-                  <div className="flex items-center gap-3">
-                    <div className="grid h-9 w-9 place-items-center rounded-xl bg-lime-400/15 text-lime-300">
-                      <Zap size={17} />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold">Have an idea?</p>
-                      <p className={`text-[10px] ${muted}`}>Turn it into your next project.</p>
-                    </div>
-                  </div>
-                  <a href="/submit" className="text-xs font-bold text-cyan-300 hover:text-cyan-200">
-                    Let's go →
-                  </a>
-                </div>
+            {/* Activity */}
+            <section id="activity" className="bl-activity-section">
+              <div className="bl-section-heading">
+                <div><span className="bl-section-kicker">COMMUNITY STREAM</span><h2>What's happening</h2></div>
+                <Github size={19} />
               </div>
+              <div className="bl-activity-card">
+                <span className="bl-activity-icon"><Zap size={18} /></span>
+                <div><b>GitHub activity</b><p>Push and release events will appear here when webhook ingestion is connected.</p></div>
+                <span className="bl-in-progress">IN PROGRESS</span>
+              </div>
+            </section>
 
-              <div className="absolute -right-3 -top-5 hidden rotate-6 rounded-xl border border-fuchsia-300/20 bg-[#281442] px-3 py-2 text-xs font-bold text-fuchsia-200 shadow-xl sm:block">
-                MAKE. SHIP. REPEAT.
-              </div>
-              <div className="absolute -bottom-4 -left-4 hidden -rotate-3 rounded-xl border border-cyan-300/20 bg-[#102a3b] px-3 py-2 text-xs font-bold text-cyan-200 shadow-xl sm:block">
-                YOUR CAMPUS. YOUR BUILDS.
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Community ticker */}
-        <div className={`community-ribbon border-y ${border} ${dark ? "bg-white/[0.025]" : "bg-white"}`}>
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-4 text-xs sm:px-7">
-            <span className={`font-bold uppercase tracking-[0.16em] ${muted}`}>
-              Built at NIAT
-            </span>
-            <div className={`flex flex-wrap items-center gap-x-6 gap-y-2 ${muted}`}>
-              <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-violet-400" /> Discover ideas</span>
-              <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-cyan-400" /> Find collaborators</span>
-              <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-lime-400" /> Ship projects</span>
-              <span className="inline-flex items-center gap-2"><span className="h-2 w-2 rounded-full bg-rose-400" /> Earn recognition</span>
-            </div>
+            <footer className="bl-dashboard-footer">
+              <span>Phoenix <span>Innovation Hub</span> · Made for NIAT builders</span>
+              <span>Ship it. Show it. Grow together.</span>
+              <a href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Back to top ↑</a>
+            </footer>
           </div>
         </div>
 
-        {/* Main discovery area */}
-        <section
-          id="discover"
-          className="mx-auto grid max-w-[1440px] gap-7 px-4 py-12 sm:px-7 lg:grid-cols-[minmax(0,1fr)_310px]"
-        >
-          <div className="min-w-0">
-            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-violet-400">
-                  <Sparkles size={14} /> Explore the community
-                </div>
-                <h2 className="text-2xl font-black tracking-tight sm:text-3xl">
-                  Projects worth a look<span className="text-cyan-300">.</span>
-                </h2>
-                <p className={`mt-2 text-sm ${muted}`}>
-                  Real ideas, real code, built by students like you.
-                </p>
-              </div>
-              <a href="/submit" className="inline-flex items-center gap-2 text-sm font-bold text-cyan-300 transition hover:text-cyan-200">
-                Publish your project <ArrowUpRight size={16} />
+        {/* Right community rail */}
+        <aside className="bl-right-rail">
+          {!user && (
+            <div className="bl-join-card">
+              <div className="bl-join-mark">PIN</div>
+              <h3>Join the builders</h3>
+              <p>Sign in with GitHub to share projects and support other students.</p>
+              <a href="/auth">Join Phoenix Innovation Hub</a>
+            </div>
+          )}
+          <div className="bl-rail-card">
+            <div className="bl-rail-heading"><b>Community stats</b><Sparkles size={15} /></div>
+            <div className="bl-stat-row"><span>Projects shared</span><b>{projects.length}</b></div>
+            <div className="bl-stat-row"><span>Community upvotes</span><b>{totalVotes}</b></div>
+            <div className="bl-stat-row"><span>Open-source builds</span><b>{openSourceCount}</b></div>
+            <div className="bl-stat-row"><span>Open to collaborators</span><b>{collaboratorCount}</b></div>
+          </div>
+          <div className="bl-rail-card">
+            <div className="bl-rail-heading"><b>Top builders</b><Trophy size={15} /></div>
+            {leaderboard.slice(0, 4).map((builder, index) => (
+              <a key={builder.id} href={`/profile/${encodeURIComponent(builder.username)}`} className="bl-mini-builder">
+                <span className="bl-mini-rank">{index + 1}</span>
+                <span className="bl-mini-avatar">{builder.avatar_url ? <img src={builder.avatar_url} alt="" /> : (builder.username || "?").slice(0, 1).toUpperCase()}</span>
+                <span><b>{builder.full_name || builder.username}</b><small>@{builder.username}</small></span>
+                <strong>{builder.rep_points || 0}</strong>
               </a>
-            </div>
-
-            {/* Search and filters */}
-            <div className={`rounded-2xl border ${panel} p-3 shadow-xl shadow-black/5`}>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <div className={`flex flex-1 items-center gap-3 rounded-xl border ${border} ${soft} px-4`}>
-                  <Search size={17} className={muted} />
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search projects, tech, or builders..."
-                    aria-label="Search projects, technologies, or builders"
-                    className="w-full bg-transparent py-3 text-sm outline-none placeholder:text-slate-500"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => setSearch("")}
-                      aria-label="Clear search"
-                      className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${muted} transition hover:bg-violet-500/10 hover:text-violet-500`}
-                    >
-                      ×
-                    </button>
-                  )}
-                  <span className={`hidden rounded-md border ${border} px-2 py-1 text-[10px] ${muted} sm:block`}>
-                    SEARCH
-                  </span>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setSort("newest")}
-                    className={`rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                      sort === "newest"
-                        ? "bg-violet-600 text-white shadow-lg shadow-violet-600/20"
-                        : `${soft} ${muted} hover:text-white`
-                    }`}
-                  >
-                    Latest
-                  </button>
-                  <button
-                    onClick={() => setSort("trending")}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                      sort === "trending"
-                        ? "bg-orange-500 text-white shadow-lg shadow-orange-500/20"
-                        : `${soft} ${muted} hover:text-white`
-                    }`}
-                  >
-                    <Flame size={14} /> Trending
-                  </button>
-                </div>
-              </div>
-
-              <div className={`mt-3 flex flex-wrap items-center gap-2 border-t ${border} pt-3`}>
-                <span className={`mr-1 text-[10px] font-bold uppercase tracking-widest ${muted}`}>
-                  Filter
-                </span>
-                {[
-                  { value: "all", label: "Everything" },
-                  { value: "open_source", label: "Open source" },
-                  { value: "showcase", label: "Showcase" },
-                ].map((item) => (
-                  <button
-                    key={item.value}
-                    onClick={() => setFilter(item.value as typeof filter)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                      filter === item.value
-                        ? "border-cyan-400/40 bg-cyan-400/10 text-cyan-300"
-                        : `${border} ${muted} hover:border-white/20`
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-                <button
-                  onClick={() => loadData(user?.id)}
-                  className={`ml-auto rounded-lg p-2 ${muted} transition hover:bg-white/5 hover:text-cyan-300`}
-                  title="Refresh projects"
-                >
-                  <RefreshCw size={15} />
-                </button>
-              </div>
-            </div>
-
-            <div className="mb-4 mt-7 flex items-center justify-between">
-              <h3 className="text-sm font-bold">
-                {search ? "Search results" : "Fresh from the community"}
-                <span className={`ml-2 font-medium ${muted}`}>{sortedProjects.length}</span>
-              </h3>
-              <span className={`text-[10px] font-semibold uppercase tracking-widest ${muted}`}>
-                {sort === "newest" ? "Recently published" : "Most upvoted"}
-              </span>
-            </div>
-
-            {/* Loading state */}
-            {loading ? (
-              <div className={`feed-loading rounded-2xl border ${panel} py-20 text-center`}>
-                <div className="loading-reactor mx-auto" aria-hidden="true"><RefreshCw className="animate-spin text-cyan-300" size={25} /></div>
-                <p className="mt-4 text-sm font-semibold">Tuning into the builder frequency...</p>
-                <p className={`mt-1 text-[11px] ${muted}`}>Pulling in fresh projects and community activity</p>
-              </div>
-            ) : error ? (
-              <div className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-6 text-sm text-rose-300">
-                <b>Could not load the project feed.</b>
-                <p className="mt-2">{error}</p>
-                <button onClick={() => loadData(user?.id)} className="mt-4 underline">
-                  Try again
-                </button>
-              </div>
-            ) : sortedProjects.length === 0 ? (
-              <div className={`relative overflow-hidden rounded-3xl border border-dashed ${border} ${panel} px-6 py-16 text-center`}>
-                <div className="absolute left-1/2 top-0 h-32 w-64 -translate-x-1/2 rounded-full bg-violet-500/10 blur-3xl" />
-                <div className="relative mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-violet-500/20 to-cyan-500/20 text-violet-300">
-                  <Code2 size={29} />
-                </div>
-                <h3 className="relative mt-5 text-xl font-black">Your next discovery starts here.</h3>
-                <p className={`relative mx-auto mt-2 max-w-md text-sm leading-6 ${muted}`}>
-                  {search
-                    ? "No projects match that search. Try another keyword or change the filters."
-                    : "No projects have been shared yet. Be the first NIAT builder to put something out there."}
-                </p>
-                <a
-                  href="/submit"
-                  className={`relative mt-6 inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white ${buttonGradient}`}
-                >
-                  <Plus size={16} /> Publish the first project
-                </a>
-              </div>
-            ) : (
-              <div className="grid gap-5 xl:grid-cols-2">
-                {sortedProjects.map((p, index) => (
-                  <ProjectCard
-                    key={p.id}
-                    project={p}
-                    index={index}
-                    voted={userVotes.includes(p.id)}
-                    voting={voting === p.id}
-                    onUpvote={() => handleUpvote(p.id)}
-                  />
-                ))}
-              </div>
-            )}
+            ))}
+            {!leaderboard.length && <p className="bl-rail-empty">Builder rankings will appear here.</p>}
+            <a href="#leaderboard" className="bl-rail-link">View leaderboard <ArrowUpRight size={13} /></a>
           </div>
-
-          {/* Sidebar */}
-          <Sidebar collaboratorCount={collaboratorCount} />
-        </section>
-
-        {/* Full-width builder leaderboard */}
-        <section
-          id="leaderboard"
-          className={`border-y ${border} ${dark ? "bg-[#0d1220]/75" : "bg-white"}`}
-        >
-          <div className="mx-auto max-w-[1440px] px-4 py-14 sm:px-7 lg:py-16">
-            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-amber-300">
-                  <Trophy size={15} /> Recognition
-                </div>
-                <h2 className="text-3xl font-black tracking-tight sm:text-4xl">
-                  The builders' arena<span className="text-cyan-300">.</span>
-                </h2>
-                <p className={`mt-2 max-w-2xl text-sm leading-6 ${muted}`}>
-                  The people shipping ideas, earning community love and raising the bar at NIAT.
-                </p>
-              </div>
-              <div className={`rounded-xl border ${border} ${panel} px-4 py-3`}>
-                <p className={`text-[10px] font-bold uppercase tracking-widest ${muted}`}>Builders ranked</p>
-                <p className="mt-1 text-2xl font-black tabular-nums">{leaderboard.length}</p>
-              </div>
-            </div>
-
-            {leaderboard.length === 0 ? (
-              <div className={`rounded-2xl border ${border} ${panel} px-6 py-12 text-center`}>
-                <Trophy className="mx-auto text-amber-300" size={30} />
-                <p className="mt-4 text-base font-bold">The leaderboard is waiting for its first champions.</p>
-                <p className={`mt-2 text-sm ${muted}`}>Ship a project and start earning recognition.</p>
-              </div>
-            ) : (
-              <>
-                <div className="mb-7 grid items-end gap-3 sm:grid-cols-3">
-                  {[1, 0, 2].map((rank) => {
-                    const builder = leaderboard[rank];
-                    if (!builder) return <div key={rank} />;
-                    const podiumStyle =
-                      rank === 0
-                        ? "border-amber-400/30 bg-gradient-to-b from-amber-400/15 to-amber-400/[0.03] sm:-translate-y-3"
-                        : rank === 1
-                          ? "border-slate-400/20 bg-gradient-to-b from-slate-400/10 to-transparent"
-                          : "border-orange-400/20 bg-gradient-to-b from-orange-400/10 to-transparent";
-                    const medal = rank === 0 ? "🥇" : rank === 1 ? "🥈" : "🥉";
-                    return (
-                      <a
-                        key={builder.id}
-                        href={`/profile/${encodeURIComponent(builder.username)}`}
-                        className={`flex min-w-0 flex-col items-center rounded-2xl border ${podiumStyle} px-4 py-6 text-center transition hover:-translate-y-1`}
-                      >
-                        <span className="text-3xl">{medal}</span>
-                        {builder.avatar_url ? (
-                          <img src={builder.avatar_url} alt="" className="mt-3 h-16 w-16 rounded-full border-2 border-white/20 object-cover" />
-                        ) : (
-                          <span className="mt-3 grid h-16 w-16 place-items-center rounded-full bg-gradient-to-br from-violet-500 to-cyan-500 text-xl font-black text-white">
-                            {(builder.username || "?").slice(0, 1).toUpperCase()}
-                          </span>
-                        )}
-                        <span className="mt-3 max-w-full truncate text-base font-black">
-                          {builder.full_name || builder.username}
-                        </span>
-                        <span className={`mt-1 text-xs ${muted}`}>@{builder.username}</span>
-                        <span className="mt-3 text-xl font-black text-cyan-300">{builder.rep_points || 0} XP</span>
-                        <span className={`mt-1 text-xs ${muted}`}>
-                          {builder.projectCount || 0} projects · {builder.totalUpvotes || 0} upvotes
-                        </span>
-                      </a>
-                    );
-                  })}
-                </div>
-
-                <div className={`overflow-hidden rounded-2xl border ${border} ${panel}`}>
-                  <div className={`hidden grid-cols-[72px_minmax(0,1fr)_120px_120px_120px] gap-4 border-b ${border} px-5 py-3 text-[10px] font-bold uppercase tracking-widest ${muted} sm:grid`}>
-                    <span>Rank</span><span>Builder</span><span>Projects</span><span>Upvotes</span><span className="text-right">Reputation</span>
-                  </div>
-                  <div className="divide-y divide-white/[0.06]">
-                    {leaderboard.map((builder, index) => {
-                      const badges = builder.achievementBadges || [];
-                      return (
-                        <a
-                          key={builder.id}
-                          href={`/profile/${encodeURIComponent(builder.username)}`}
-                          className={`grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 transition hover:bg-white/[0.035] sm:grid-cols-[72px_minmax(0,1fr)_120px_120px_120px] sm:gap-4 sm:px-5`}
-                        >
-                          <span className={`text-sm font-black ${index === 0 ? "text-amber-300" : muted}`}>
-                            #{index + 1}
-                          </span>
-                          <span className="flex min-w-0 items-center gap-3">
-                            {builder.avatar_url ? (
-                              <img src={builder.avatar_url} alt="" className="h-10 w-10 shrink-0 rounded-xl border border-white/10 object-cover" />
-                            ) : (
-                              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 text-sm font-black text-white">
-                                {(builder.username || "?").slice(0, 1).toUpperCase()}
-                              </span>
-                            )}
-                            <span className="min-w-0">
-                              <span className="block truncate text-sm font-bold">{builder.full_name || builder.username}</span>
-                              <span className={`mt-0.5 block truncate text-xs ${muted}`}>@{builder.username}</span>
-                              {badges.length > 0 && (
-                                <span className="mt-1.5 flex flex-wrap gap-1">
-                                  {badges.map((badge) => (
-                                    <span key={badge} className={`rounded-md border px-1.5 py-0.5 text-[9px] font-semibold ${
-                                      badge === "First Launch"
-                                        ? "border-violet-400/20 bg-violet-500/10 text-violet-300"
-                                        : badge === "Community Love"
-                                          ? "border-amber-400/20 bg-amber-500/10 text-amber-300"
-                                          : "border-emerald-400/20 bg-emerald-500/10 text-emerald-300"
-                                    }`}>
-                                      {badge === "First Launch" ? "🚀" : badge === "Community Love" ? "⭐" : "💻"} {badge}
-                                    </span>
-                                  ))}
-                                </span>
-                              )}
-                            </span>
-                          </span>
-                          <span className={`hidden text-sm sm:block`}>{builder.projectCount || 0}</span>
-                          <span className={`hidden text-sm sm:block`}>{builder.totalUpvotes || 0}</span>
-                          <span className="text-right text-sm font-black text-cyan-300">{builder.rep_points || 0} XP</span>
-                        </a>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            )}
+          <div className="bl-rail-promo">
+            <span><Users size={17} /></span>
+            <b>Build better, together.</b>
+            <p>{collaboratorCount} projects are open to collaborators. Find your next teammate.</p>
+            <a href="/explore">Find a project <ArrowUpRight size={13} /></a>
           </div>
-        </section>
-
-        {/* Activity section */}
-        <section id="activity" className={`border-y ${border} ${dark ? "bg-[#0d1220]/80" : "bg-white"}`}>
-          <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-7">
-            <div>
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-500/15 text-cyan-300">
-                  <Github size={19} />
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-300">
-                    The build stream
-                  </p>
-                  <h2 className="text-lg font-black">Shipping in public</h2>
-                </div>
-              </div>
-              <p className={`mt-4 max-w-lg text-sm leading-6 ${muted}`}>
-                Follow the work happening behind the projects. GitHub push and
-                release events will appear here when webhook ingestion is connected.
-              </p>
-              <div className={`mt-5 rounded-2xl border ${border} ${panel} p-5`}>
-                <div className="flex items-center gap-3">
-                  <div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500/15 text-violet-300">
-                    <Zap size={18} />
-                  </div>
-                  <div>
-                    <p className="text-sm font-bold">Live GitHub activity</p>
-                    <p className={`mt-1 text-xs ${muted}`}>
-                      Integration is coming next.
-                    </p>
-                  </div>
-                  <span className="ml-auto rounded-full border border-amber-400/20 bg-amber-400/10 px-2.5 py-1 text-[9px] font-bold text-amber-300">
-                    IN PROGRESS
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Footer */}
-        <footer className={`border-t ${border} px-4 py-7 sm:px-7`}>
-          <div className="mx-auto flex max-w-[1440px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-violet-500 to-cyan-500 text-sm font-black text-white">
-                B
-              </span>
-              <div>
-                <p className="text-sm font-black">
-                  build<span className="text-cyan-300">log</span>
-                </p>
-                <p className={`text-[10px] ${muted}`}>
-                  Made for NIAT builders.
-                </p>
-              </div>
-            </div>
-            <p className={`text-xs ${muted}`}>
-              Ship it. Show it. Grow together.
-            </p>
-            <a href="#discover" className={`text-xs font-bold ${muted} transition hover:text-cyan-300`}>
-              Back to top ↑
-            </a>
-          </div>
-        </footer>
+        </aside>
       </div>
     </main>
   );

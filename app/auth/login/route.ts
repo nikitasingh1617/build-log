@@ -14,8 +14,14 @@ function safeNextPath(value: string | null, siteUrl: string): string {
 }
 
 export async function GET(request: Request) {
-  const siteUrl = new URL(getSiteUrl(request)).origin;
   const requestUrl = new URL(request.url);
+
+const siteUrl =
+  requestUrl.hostname === "localhost" ||
+  requestUrl.hostname === "127.0.0.1"
+    ? requestUrl.origin
+    : new URL(getSiteUrl(request)).origin;
+  
   const nextPath = safeNextPath(requestUrl.searchParams.get("next"), siteUrl);
   const supabase = await createClient();
 

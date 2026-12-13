@@ -55,6 +55,8 @@ export default function SubmitProjectPage() {
   const [tagline, setTagline] = useState("");
   const [description, setDescription] = useState("");
   const [liveUrl, setLiveUrl] = useState("");
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [thumbnailPreview, setThumbnailPreview] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [collabStatus, setCollabStatus] = useState("open");
@@ -184,6 +186,18 @@ export default function SubmitProjectPage() {
         throw profileError;
       }
 
+      let thumbnailUrl: string | null = null;
+      if (thumbnailFile) {
+        const extension = thumbnailFile.name.split(".").pop()?.toLowerCase() || "jpg";
+        const objectPath = `${user.id}/${crypto.randomUUID()}.${extension}`;
+        const { error: uploadError } = await supabase.storage
+          .from("project-images")
+          .upload(objectPath, thumbnailFile, { upsert: false, contentType: thumbnailFile.type });
+        if (uploadError) throw new Error(`Image upload failed: ${uploadError.message}. Check that the public "project-images" storage bucket exists.`);
+        const { data: publicUrl } = supabase.storage.from("project-images").getPublicUrl(objectPath);
+        thumbnailUrl = publicUrl.publicUrl;
+      }
+
       const { error: insertError } = await supabase
         .from("projects")
         .insert({
@@ -198,6 +212,7 @@ export default function SubmitProjectPage() {
           github_license_spdx_id: selectedRepo.license?.spdx_id || null,
           sharing_mode: sharingMode,
           live_demo_url: liveUrl.trim() || null,
+          thumbnail_url: thumbnailUrl,
           tags,
           collab_status: collabStatus,
           campus: profile?.campus || null,
@@ -237,11 +252,11 @@ export default function SubmitProjectPage() {
   }
 
   const page = dark
-    ? "min-h-screen bg-[#080b16] text-slate-100"
-    : "min-h-screen bg-[#f6f5fb] text-slate-900";
+    ? "min-h-screen bg-[#100b0c] text-slate-100"
+    : "min-h-screen bg-[#fffaf4] text-slate-900";
 
   const panel = dark
-    ? "border-white/[0.09] bg-[#111626]"
+    ? "border-white/[0.09] bg-[#1b1113]"
     : "border-slate-200 bg-white";
 
   const heading = dark ? "text-slate-100" : "text-slate-900";
@@ -253,18 +268,18 @@ export default function SubmitProjectPage() {
     dark
       ? "bg-[#0c1120] text-slate-100 placeholder:text-slate-600"
       : "bg-white text-slate-900 placeholder:text-slate-400"
-  } px-4 py-3.5 text-sm outline-none transition focus:border-violet-400 focus:ring-4 focus:ring-violet-500/10`;
+  } px-4 py-3.5 text-sm outline-none transition focus:border-red-400 focus:ring-4 focus:ring-red-500/10`;
 
   const gradientButton =
-    "bg-gradient-to-r from-violet-600 via-purple-600 to-blue-600 hover:from-violet-500 hover:via-purple-500 hover:to-blue-500";
+    "bg-gradient-to-r from-red-600 via-amber-600 to-amber-600 hover:from-red-500 hover:via-amber-500 hover:to-amber-500";
 
   return (
     <main className={`${page} relative min-h-screen overflow-hidden transition-colors duration-300`}>
       {/* Ambient background */}
       {dark && (
         <div className="pointer-events-none fixed inset-0 overflow-hidden">
-          <div className="absolute -left-40 top-20 h-[420px] w-[420px] rounded-full bg-violet-700/10 blur-[130px]" />
-          <div className="absolute -right-40 top-[500px] h-[460px] w-[460px] rounded-full bg-cyan-500/[0.08] blur-[140px]" />
+          <div className="absolute -left-40 top-20 h-[420px] w-[420px] rounded-full bg-red-700/10 blur-[130px]" />
+          <div className="absolute -right-40 top-[500px] h-[460px] w-[460px] rounded-full bg-orange-500/[0.08] blur-[140px]" />
           <div
             className="absolute inset-0 opacity-[0.025]"
             style={{
@@ -278,15 +293,15 @@ export default function SubmitProjectPage() {
 
       <div className="relative z-10">
         {/* Navigation */}
-        <header className={`sticky top-0 z-40 border-b ${border} ${dark ? "bg-[#080b16]/85" : "bg-white/85"} backdrop-blur-xl`}>
+        <header className={`sticky top-0 z-40 border-b ${border} ${dark ? "bg-[#100b0c]/85" : "bg-white/85"} backdrop-blur-xl`}>
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
             <Link href="/" className="flex items-center gap-3">
-              <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-cyan-400 text-xl font-black text-white shadow-lg shadow-violet-600/20">
+              <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-red-500 via-amber-600 to-orange-400 text-xl font-black text-white shadow-lg shadow-red-600/20">
                 B
-                <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-cyan-300 blur-[5px]" />
+                <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-orange-300 blur-[5px]" />
               </span>
               <span className="text-xl font-black tracking-tight">
-                build<span className="bg-gradient-to-r from-violet-400 to-cyan-300 bg-clip-text text-transparent">log</span>
+                Phoenix <span className="bg-gradient-to-r from-red-400 to-amber-300 bg-clip-text text-transparent">Innovation Hub</span>
                 <span className={`ml-2 hidden rounded-md border ${border} px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>
                   NIAT
                 </span>
@@ -296,7 +311,7 @@ export default function SubmitProjectPage() {
             <div className="flex items-center gap-2 sm:gap-3">
               <Link
                 href="/"
-                className={`hidden items-center gap-2 text-sm font-medium transition hover:text-cyan-300 sm:inline-flex ${muted}`}
+                className={`hidden items-center gap-2 text-sm font-medium transition hover:text-orange-300 sm:inline-flex ${muted}`}
               >
                 <ArrowLeft size={16} />
                 Back to Discover
@@ -305,7 +320,7 @@ export default function SubmitProjectPage() {
               <button
                 type="button"
                 onClick={toggleTheme}
-                className={`rounded-xl border ${border} p-2.5 ${muted} transition hover:border-violet-400/50 hover:text-violet-300`}
+                className={`rounded-xl border ${border} p-2.5 ${muted} transition hover:border-red-400/50 hover:text-red-300`}
                 title={dark ? "Switch to light mode" : "Switch to dark mode"}
                 aria-label="Toggle theme"
               >
@@ -314,7 +329,7 @@ export default function SubmitProjectPage() {
 
               <a
                 href="/auth/login"
-                className={`rounded-xl border ${border} px-3 py-2.5 text-xs font-semibold ${muted} transition hover:text-cyan-300`}
+                className={`rounded-xl border ${border} px-3 py-2.5 text-xs font-semibold ${muted} transition hover:text-orange-300`}
               >
                 Account
               </a>
@@ -325,14 +340,14 @@ export default function SubmitProjectPage() {
         <div className="mx-auto max-w-[1100px] px-4 py-9 sm:px-7 sm:py-12">
           {/* Page intro */}
           <div className="mb-9">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-violet-400/25 bg-violet-500/10 px-3.5 py-2 text-xs font-semibold text-violet-300">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-red-400/25 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-300">
               <Sparkles size={14} />
               YOUR NEXT BUILD STARTS HERE
             </div>
 
             <div className="grid gap-7 lg:grid-cols-[1fr_auto] lg:items-end">
               <div>
-                <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">
+                <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-orange-300">
                   <Code2 size={14} />
                   BUILD LOG / NEW PROJECT
                 </div>
@@ -340,7 +355,7 @@ export default function SubmitProjectPage() {
                 <h1 className="text-4xl font-black leading-tight tracking-tight sm:text-5xl">
                   Put your work
                   <br />
-                  <span className="bg-gradient-to-r from-violet-400 via-fuchsia-300 to-cyan-300 bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-red-400 via-amber-300 to-orange-300 bg-clip-text text-transparent">
                     out into the world.
                   </span>
                 </h1>
@@ -353,7 +368,7 @@ export default function SubmitProjectPage() {
 
               <div className={`hidden rounded-2xl border ${border} ${panel} p-4 lg:block`}>
                 <div className="flex items-center gap-3">
-                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-violet-500/20 to-cyan-500/20 text-violet-300">
+                  <div className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-red-300">
                     <Rocket size={22} />
                   </div>
                   <div>
@@ -367,8 +382,8 @@ export default function SubmitProjectPage() {
             {/* Steps */}
             <div className={`mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 border-y ${border} py-4`}>
               {[
-                { n: "01", label: "Choose a repo", color: "text-violet-300" },
-                { n: "02", label: "Tell your story", color: "text-cyan-300" },
+                { n: "01", label: "Choose a repo", color: "text-red-300" },
+                { n: "02", label: "Tell your story", color: "text-orange-300" },
                 { n: "03", label: "Publish your build", color: "text-emerald-300" },
               ].map((step, i) => (
                 <div key={step.n} className="flex items-center gap-2.5">
@@ -382,12 +397,12 @@ export default function SubmitProjectPage() {
 
           {/* Repository picker */}
           <section className={`mb-6 overflow-hidden rounded-3xl border ${panel} shadow-xl shadow-black/5`}>
-            <div className="relative overflow-hidden border-b border-white/[0.07] bg-gradient-to-r from-violet-600/15 via-purple-500/[0.07] to-cyan-500/10 p-5 sm:p-6">
-              <div className="absolute -right-8 -top-16 h-44 w-44 rounded-full border-[22px] border-violet-300/[0.06]" />
+            <div className="relative overflow-hidden border-b border-white/[0.07] bg-gradient-to-r from-red-600/15 via-amber-500/[0.07] to-orange-500/10 p-5 sm:p-6">
+              <div className="absolute -right-8 -top-16 h-44 w-44 rounded-full border-[22px] border-red-300/[0.06]" />
               <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Github size={20} className="text-violet-300" />
+                    <Github size={20} className="text-red-300" />
                     <h2 className="text-lg font-black">Connect your build</h2>
                   </div>
                   <p className={`mt-2 text-sm ${muted}`}>
@@ -399,7 +414,7 @@ export default function SubmitProjectPage() {
                   type="button"
                   onClick={fetchRepositories}
                   disabled={loadingRepos}
-                  className={`inline-flex items-center justify-center gap-2 rounded-xl border ${border} ${subtle} px-4 py-2.5 text-sm font-semibold transition hover:border-cyan-400/40 hover:text-cyan-300 disabled:opacity-50`}
+                  className={`inline-flex items-center justify-center gap-2 rounded-xl border ${border} ${subtle} px-4 py-2.5 text-sm font-semibold transition hover:border-orange-400/40 hover:text-orange-300 disabled:opacity-50`}
                 >
                   <RefreshCw size={15} className={loadingRepos ? "animate-spin" : ""} />
                   Refresh repositories
@@ -410,12 +425,12 @@ export default function SubmitProjectPage() {
             <div className="p-4 sm:p-6">
               {loadingRepos ? (
                 <div className="py-14 text-center">
-                  <RefreshCw size={27} className="mx-auto animate-spin text-cyan-300" />
+                  <RefreshCw size={27} className="mx-auto animate-spin text-orange-300" />
                   <p className={`mt-4 text-sm ${muted}`}>Finding your public repositories...</p>
                 </div>
               ) : repositories.length === 0 ? (
                 <div className={`rounded-2xl border border-dashed ${border} ${subtle} px-5 py-12 text-center`}>
-                  <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-500/10 text-violet-300">
+                  <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-red-500/10 text-red-300">
                     <Github size={27} />
                   </div>
                   <p className="mt-4 font-bold">No public repositories found</p>
@@ -425,7 +440,7 @@ export default function SubmitProjectPage() {
                   <button
                     type="button"
                     onClick={fetchRepositories}
-                    className="mt-4 text-sm font-bold text-cyan-300 hover:text-cyan-200"
+                    className="mt-4 text-sm font-bold text-orange-300 hover:text-orange-200"
                   >
                     Try again →
                   </button>
@@ -443,10 +458,10 @@ export default function SubmitProjectPage() {
                     {repositories.map((repo, index) => {
                       const selected = selectedRepo?.id === repo.id;
                       const colors = [
-                        "from-violet-500/15 to-purple-500/[0.03]",
-                        "from-cyan-500/15 to-blue-500/[0.03]",
-                        "from-emerald-500/15 to-teal-500/[0.03]",
-                        "from-orange-500/15 to-rose-500/[0.03]",
+                        "from-red-500/15 to-amber-500/[0.03]",
+                        "from-orange-500/15 to-amber-500/[0.03]",
+                        "from-emerald-500/15 to-orange-500/[0.03]",
+                        "from-orange-500/15 to-red-500/[0.03]",
                       ];
 
                       return (
@@ -456,19 +471,19 @@ export default function SubmitProjectPage() {
                           onClick={() => chooseRepository(repo)}
                           className={`group relative overflow-hidden rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 ${
                             selected
-                              ? "border-cyan-400/60 bg-cyan-500/[0.08] ring-2 ring-cyan-400/10"
-                              : `${border} bg-gradient-to-br ${colors[index % colors.length]} hover:border-violet-400/40`
+                              ? "border-orange-400/60 bg-orange-500/[0.08] ring-2 ring-orange-400/10"
+                              : `${border} bg-gradient-to-br ${colors[index % colors.length]} hover:border-red-400/40`
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div className="flex min-w-0 items-center gap-3">
                               <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
-                                selected ? "bg-cyan-400/15 text-cyan-300" : "bg-white/[0.06] text-violet-300"
+                                selected ? "bg-orange-400/15 text-orange-300" : "bg-white/[0.06] text-red-300"
                               }`}>
                                 <Github size={19} />
                               </div>
                               <div className="min-w-0">
-                                <p className={`truncate font-bold ${selected ? "text-cyan-300" : heading}`}>
+                                <p className={`truncate font-bold ${selected ? "text-orange-300" : heading}`}>
                                   {repo.name}
                                 </p>
                                 <p className={`mt-0.5 truncate text-[10px] ${muted}`}>
@@ -479,7 +494,7 @@ export default function SubmitProjectPage() {
 
                             <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${
                               selected
-                                ? "bg-cyan-400/15 text-cyan-300"
+                                ? "bg-orange-400/15 text-orange-300"
                                 : `${subtle} ${muted}`
                             }`}>
                               {selected ? "✓ SELECTED" : "SELECT"}
@@ -524,14 +539,14 @@ export default function SubmitProjectPage() {
 
           {/* Selected repository summary */}
           {selectedRepo && (
-            <div className="mb-6 overflow-hidden rounded-2xl border border-cyan-400/25 bg-gradient-to-r from-cyan-500/10 via-blue-500/[0.06] to-violet-500/10 p-4 sm:p-5">
+            <div className="mb-6 overflow-hidden rounded-2xl border border-orange-400/25 bg-gradient-to-r from-orange-500/10 via-amber-500/[0.06] to-red-500/10 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-cyan-400/15 text-cyan-300">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-400/15 text-orange-300">
                     <Check size={20} />
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-cyan-300">REPOSITORY SELECTED</p>
+                    <p className="text-xs font-bold text-orange-300">REPOSITORY SELECTED</p>
                     <p className="mt-1 truncate text-sm font-bold">{selectedRepo.full_name}</p>
                   </div>
                 </div>
@@ -539,7 +554,7 @@ export default function SubmitProjectPage() {
                   href={selectedRepo.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-300 hover:text-cyan-200"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-orange-300 hover:text-orange-200"
                 >
                   View on GitHub <ExternalLink size={13} />
                 </a>
@@ -549,9 +564,9 @@ export default function SubmitProjectPage() {
 
           {/* Project details */}
           <form onSubmit={handleSubmit} className={`overflow-hidden rounded-3xl border ${panel} shadow-xl shadow-black/5`}>
-            <div className="border-b border-white/[0.07] bg-gradient-to-r from-violet-600/10 to-transparent p-5 sm:p-6">
+            <div className="border-b border-white/[0.07] bg-gradient-to-r from-red-600/10 to-transparent p-5 sm:p-6">
               <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-violet-500/15 text-violet-300">
+                <div className="grid h-10 w-10 place-items-center rounded-xl bg-red-500/15 text-red-300">
                   <Rocket size={20} />
                 </div>
                 <div>
@@ -564,11 +579,11 @@ export default function SubmitProjectPage() {
             <div className="space-y-7 p-5 sm:p-7">
               {!selectedRepo && (
                 <div className={`flex items-start gap-3 rounded-2xl border ${border} ${subtle} p-4`}>
-                  <BookOpen size={19} className="mt-0.5 shrink-0 text-violet-300" />
+                  <BookOpen size={19} className="mt-0.5 shrink-0 text-red-300" />
                   <div>
                     <p className="text-sm font-bold">Choose a repository first</p>
                     <p className={`mt-1 text-xs leading-5 ${muted}`}>
-                      Your selected GitHub repository will be linked to your Build Log project.
+                      Your selected GitHub repository will be linked to your Phoenix Innovation Hub project.
                     </p>
                   </div>
                 </div>
@@ -577,7 +592,7 @@ export default function SubmitProjectPage() {
               {/* Project name */}
               <div>
                 <label className="mb-2 block text-sm font-bold">
-                  Project name <span className="text-rose-400">*</span>
+                  Project name <span className="text-red-400">*</span>
                 </label>
                 <input
                   required
@@ -593,7 +608,7 @@ export default function SubmitProjectPage() {
               {/* Tagline */}
               <div>
                 <label className="mb-2 block text-sm font-bold">
-                  One-line description <span className="text-rose-400">*</span>
+                  One-line description <span className="text-red-400">*</span>
                 </label>
                 <input
                   required
@@ -609,7 +624,7 @@ export default function SubmitProjectPage() {
               {/* Description */}
               <div>
                 <label className="mb-2 block text-sm font-bold">
-                  About your project <span className="text-rose-400">*</span>
+                  About your project <span className="text-red-400">*</span>
                 </label>
                 <textarea
                   required
@@ -621,6 +636,36 @@ export default function SubmitProjectPage() {
                   className={`${inputStyle} resize-y`}
                 />
                 <p className={`mt-1.5 text-right text-[10px] ${muted}`}>{description.length}/3000</p>
+              </div>
+
+              {/* Project cover image */}
+              <div>
+                <label className="mb-2 block text-sm font-bold">
+                  Project cover image <span className={`font-normal ${muted}`}>(optional)</span>
+                </label>
+                <div className="rounded-2xl border border-dashed border-amber-500/30 bg-amber-500/[0.035] p-4">
+                  {thumbnailPreview ? (
+                    <div className="relative overflow-hidden rounded-xl">
+                      <img src={thumbnailPreview} alt="Project cover preview" className="h-48 w-full object-cover" />
+                      <button type="button" onClick={() => { setThumbnailFile(null); setThumbnailPreview(""); }} className="absolute right-3 top-3 rounded-lg bg-black/75 px-3 py-2 text-xs font-bold text-white">Remove image</button>
+                    </div>
+                  ) : (
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl px-4 py-8 text-center transition hover:bg-white/[0.04]">
+                      <span className="grid h-11 w-11 place-items-center rounded-xl bg-amber-500/10 text-amber-300"><Plus size={21} /></span>
+                      <span className="text-sm font-bold">Upload a project image</span>
+                      <span className={`text-xs ${muted}`}>PNG, JPG or WebP · up to 5 MB</span>
+                      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 5 * 1024 * 1024) { setError("Please choose an image smaller than 5 MB."); return; }
+                        setError("");
+                        setThumbnailFile(file);
+                        setThumbnailPreview(URL.createObjectURL(file));
+                      }} />
+                    </label>
+                  )}
+                  <p className={`mt-3 text-[11px] leading-5 ${muted}`}>No image? We'll automatically show a relevant project preview until you upload your own.</p>
+                </div>
               </div>
 
               {/* Demo URL */}
@@ -664,7 +709,7 @@ export default function SubmitProjectPage() {
                     type="button"
                     onClick={addTag}
                     disabled={tags.length >= 5}
-                    className={`shrink-0 rounded-xl border ${border} px-4 ${muted} transition hover:border-violet-400/50 hover:text-violet-300 disabled:opacity-40`}
+                    className={`shrink-0 rounded-xl border ${border} px-4 ${muted} transition hover:border-red-400/50 hover:text-red-300 disabled:opacity-40`}
                     aria-label="Add tag"
                   >
                     <Plus size={20} />
@@ -674,11 +719,11 @@ export default function SubmitProjectPage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   {tags.map((tag, index) => {
                     const tagColors = [
-                      "border-violet-400/20 bg-violet-500/10 text-violet-300",
-                      "border-cyan-400/20 bg-cyan-500/10 text-cyan-300",
+                      "border-red-400/20 bg-red-500/10 text-red-300",
+                      "border-orange-400/20 bg-orange-500/10 text-orange-300",
                       "border-emerald-400/20 bg-emerald-500/10 text-emerald-300",
                       "border-orange-400/20 bg-orange-500/10 text-orange-300",
-                      "border-rose-400/20 bg-rose-500/10 text-rose-300",
+                      "border-red-400/20 bg-red-500/10 text-red-300",
                     ];
 
                     return (
@@ -711,8 +756,8 @@ export default function SubmitProjectPage() {
                   <label
                     className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${
                       sharingMode === "showcase"
-                        ? "border-violet-400/50 bg-violet-500/[0.08] ring-2 ring-violet-400/10"
-                        : `${border} ${subtle} hover:border-violet-400/30`
+                        ? "border-red-400/50 bg-red-500/[0.08] ring-2 ring-red-400/10"
+                        : `${border} ${subtle} hover:border-red-400/30`
                     }`}
                   >
                     <input
@@ -721,18 +766,18 @@ export default function SubmitProjectPage() {
                       value="showcase"
                       checked={sharingMode === "showcase"}
                       onChange={() => setSharingMode("showcase")}
-                      className="mt-1 accent-violet-500"
+                      className="mt-1 accent-red-500"
                     />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 font-bold">
                         Showcase only
-                        {sharingMode === "showcase" && <Check size={14} className="text-violet-300" />}
+                        {sharingMode === "showcase" && <Check size={14} className="text-red-300" />}
                       </span>
                       <span className={`mt-2 block text-xs leading-5 ${muted}`}>
                         Everyone can view your project. No open-source reuse permission is implied.
                       </span>
                     </span>
-                    <BookOpen size={19} className="shrink-0 text-violet-300" />
+                    <BookOpen size={19} className="shrink-0 text-red-300" />
                   </label>
 
                   <label
@@ -776,7 +821,7 @@ export default function SubmitProjectPage() {
                 </div>
 
                 <div className={`mt-3 flex items-start gap-2 rounded-xl ${subtle} p-3`}>
-                  <ShieldCheck size={15} className="mt-0.5 shrink-0 text-cyan-300" />
+                  <ShieldCheck size={15} className="mt-0.5 shrink-0 text-orange-300" />
                   <p className={`text-[11px] leading-5 ${muted}`}>
                     Your repository's actual GitHub license determines the permissions.
                     Selecting a sharing option does not change its license.
@@ -805,7 +850,7 @@ export default function SubmitProjectPage() {
 
               {/* Error */}
               {error && (
-                <div className="flex items-start gap-3 rounded-xl border border-rose-400/25 bg-rose-500/10 p-4 text-sm text-rose-300">
+                <div className="flex items-start gap-3 rounded-xl border border-red-400/25 bg-red-500/10 p-4 text-sm text-red-300">
                   <span className="font-black">!</span>
                   <p>{error}</p>
                 </div>
@@ -816,7 +861,7 @@ export default function SubmitProjectPage() {
                 <button
                   type="submit"
                   disabled={loading || !selectedRepo || loadingRepos}
-                  className={`flex w-full items-center justify-center gap-2 rounded-xl px-5 py-4 text-sm font-black text-white shadow-xl shadow-violet-700/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${gradientButton}`}
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl px-5 py-4 text-sm font-black text-white shadow-xl shadow-red-700/20 transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${gradientButton}`}
                 >
                   {loading ? (
                     <>
@@ -842,7 +887,7 @@ export default function SubmitProjectPage() {
           {/* Footer */}
           <div className={`mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs ${muted}`}>
             <span className="inline-flex items-center gap-2">
-              <Sparkles size={13} className="text-violet-300" />
+              <Sparkles size={13} className="text-red-300" />
               Made for NIAT builders
             </span>
             <span className="hidden sm:inline">·</span>

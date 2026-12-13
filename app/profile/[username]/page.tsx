@@ -357,7 +357,7 @@ export default function ProfilePage() {
     return (
       <main className={`flex min-h-screen items-center justify-center ${page}`}>
         <div className="text-center">
-          <Loader2 className="mx-auto h-8 w-8 animate-spin text-violet-400" />
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-red-400" />
           <p className={`mt-4 text-sm ${muted}`}>Loading builder profile...</p>
         </div>
       </main>
@@ -368,18 +368,18 @@ export default function ProfilePage() {
     return (
       <main className={`flex min-h-screen items-center justify-center p-6 ${page}`}>
         <div className="max-w-md text-center">
-          <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-violet-500/10 text-violet-400">
+          <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl bg-red-500/10 text-red-400">
             <Users size={30} />
           </div>
           <h1 className="text-3xl font-black">
             {error ? "Something went wrong" : "Builder not found"}
           </h1>
           <p className={`mb-7 mt-3 text-sm ${muted}`}>
-            {error || "This builder hasn't joined Build Log yet."}
+            {error || "This builder hasn't joined Phoenix Innovation Hub yet."}
           </p>
           <Link
             href="/"
-            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white hover:bg-violet-500"
+            className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-500"
           >
             <ArrowLeft size={16} /> Back to home
           </Link>
@@ -388,7 +388,7 @@ export default function ProfilePage() {
     );
   }
 
-  // Build a 52-week calendar from real Build Log events:
+  // Build a 52-week calendar from real Phoenix Innovation Hub events:
   // project publication dates and upvotes received on this builder's projects.
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -427,8 +427,8 @@ export default function ProfilePage() {
       label: "Projects shipped",
       value: projects.length,
       icon: Rocket,
-      color: "text-violet-400",
-      bg: "bg-violet-500/10",
+      color: "text-red-400",
+      bg: "bg-red-500/10",
     },
     {
       label: "Total upvotes",
@@ -441,8 +441,8 @@ export default function ProfilePage() {
       label: "Reputation",
       value: profile.rep_points || 0,
       icon: Trophy,
-      color: "text-cyan-400",
-      bg: "bg-cyan-500/10",
+      color: "text-orange-400",
+      bg: "bg-orange-500/10",
     },
   ];
 
@@ -452,14 +452,14 @@ export default function ProfilePage() {
       <header className={`sticky top-0 z-40 border-b ${border} ${dark ? "bg-[#090d18]/95" : "bg-white/95"} backdrop-blur-lg`}>
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
           <Link href="/" className="flex shrink-0 items-center gap-3">
-            <span className="relative grid h-11 w-11 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-cyan-400 text-xl font-black text-white shadow-lg shadow-violet-600/20">
+            <span className="relative grid h-11 w-11 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-red-500 via-amber-600 to-orange-400 text-xl font-black text-white shadow-lg shadow-red-600/20">
               B
-              <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-cyan-300 blur-[5px]" />
+              <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-orange-300 blur-[5px]" />
             </span>
 
             <span className="text-xl font-black tracking-tight">
               <span className={dark ? "text-white" : "text-slate-900"}>build</span>
-              <span className="bg-gradient-to-r from-violet-400 to-cyan-300 bg-clip-text text-transparent">log</span>
+              <span className="bg-gradient-to-r from-red-400 to-amber-300 bg-clip-text text-transparent">Innovation Hub</span>
             </span>
 
             <span className={`hidden rounded-md border ${border} px-1.5 py-1 text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>
@@ -472,12 +472,12 @@ export default function ProfilePage() {
               onClick={toggleTheme}
               title={dark ? "Switch to light mode" : "Switch to dark mode"}
               aria-label="Toggle theme"
-              className={`rounded-xl border ${border} p-2.5 transition hover:border-violet-400/50`}
+              className={`rounded-xl border ${border} p-2.5 transition hover:border-red-400/50`}
             >
               {dark ? (
                 <Sun size={17} className="text-amber-300" />
               ) : (
-                <Moon size={17} className="text-violet-500" />
+                <Moon size={17} className="text-red-500" />
               )}
             </button>
 
@@ -503,10 +503,10 @@ export default function ProfilePage() {
                   <img
                     src={profile.avatar_url}
                     alt={displayName}
-                    className="h-24 w-24 rounded-2xl border border-violet-400/30 object-cover"
+                    className="h-24 w-24 rounded-2xl border border-red-400/30 object-cover"
                   />
                 ) : (
-                  <div className="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-violet-600 to-cyan-500 text-3xl font-black text-white">
+                  <div className="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 text-3xl font-black text-white">
                     {displayName.charAt(0).toUpperCase()}
                   </div>
                 )}
@@ -517,8 +517,8 @@ export default function ProfilePage() {
 
               <div>
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-violet-400/20 bg-violet-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-violet-400">
-                    Build Log Builder
+                  <span className="rounded-full border border-red-400/20 bg-red-500/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-red-400">
+                    Phoenix Innovation Hub Builder
                   </span>
                   <span className={`text-xs ${muted}`}>
                     Member since{" "}
@@ -532,7 +532,7 @@ export default function ProfilePage() {
                 <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
                   {displayName}
                 </h1>
-                <p className="mt-1 text-sm text-violet-400">
+                <p className="mt-1 text-sm text-red-400">
                   @{profile.username}
                 </p>
 
@@ -553,7 +553,7 @@ export default function ProfilePage() {
               {isOwner && (
                 <button
                   onClick={openEditor}
-                  className={`inline-flex items-center gap-2 rounded-xl border ${border} ${soft} px-4 py-3 text-sm font-semibold ${secondary} transition hover:border-violet-400/40 hover:text-violet-400`}
+                  className={`inline-flex items-center gap-2 rounded-xl border ${border} ${soft} px-4 py-3 text-sm font-semibold ${secondary} transition hover:border-red-400/40 hover:text-red-400`}
                 >
                   <Pencil size={15} /> Edit profile
                 </button>
@@ -571,7 +571,7 @@ export default function ProfilePage() {
               {isOwner && (
                 <Link
                   href="/submit"
-                  className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-violet-500"
+                  className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-red-500"
                 >
                   <Rocket size={16} /> Ship a project
                 </Link>
@@ -582,7 +582,7 @@ export default function ProfilePage() {
                   type="button"
                   onClick={handleLogout}
                   disabled={loggingOut}
-                  className="inline-flex items-center gap-2 rounded-xl border border-rose-400/20 px-4 py-3 text-sm font-semibold text-rose-400 transition hover:border-rose-400/40 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex items-center gap-2 rounded-xl border border-red-400/20 px-4 py-3 text-sm font-semibold text-red-400 transition hover:border-red-400/40 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <LogOut size={16} />
                   {loggingOut ? "Logging out..." : "Log out"}
@@ -590,7 +590,7 @@ export default function ProfilePage() {
               )}
 
               {logoutError && (
-                <p role="alert" className="w-full rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-300">
+                <p role="alert" className="w-full rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-300">
                   {logoutError}
                 </p>
               )}
@@ -612,7 +612,7 @@ export default function ProfilePage() {
             return (
               <div
                 key={stat.label}
-                className={`rounded-2xl border ${panel} p-5 transition hover:border-violet-400/30`}
+                className={`rounded-2xl border ${panel} p-5 transition hover:border-red-400/30`}
               >
                 <div className="flex items-center justify-between">
                   <div className={`rounded-xl p-3 ${stat.bg} ${stat.color}`}>
@@ -639,7 +639,7 @@ export default function ProfilePage() {
               </p>
               <h2 className="text-2xl font-black">Contribution activity</h2>
               <p className={`mt-1 text-sm ${muted}`}>
-                Projects published and upvotes received on Build Log.
+                Projects published and upvotes received on Phoenix Innovation Hub.
               </p>
             </div>
             <div className="flex gap-5 text-sm">
@@ -690,13 +690,13 @@ export default function ProfilePage() {
             <h3 className="mb-3 text-sm font-bold">Recent activity</h3>
             {activityEvents.length === 0 ? (
               <p className={`text-sm ${muted}`}>
-                No Build Log activity yet. Publish a project or receive an upvote to start your history.
+                No Phoenix Innovation Hub activity yet. Publish a project or receive an upvote to start your history.
               </p>
             ) : (
               <div className="space-y-3">
                 {activityEvents.slice(0, 5).map((event) => (
                   <div key={event.id} className="flex items-center gap-3">
-                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${event.type === "project" ? "bg-violet-500/10 text-violet-400" : "bg-amber-500/10 text-amber-400"}`}>
+                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${event.type === "project" ? "bg-red-500/10 text-red-400" : "bg-amber-500/10 text-amber-400"}`}>
                       {event.type === "project" ? <Rocket size={15} /> : <Star size={15} />}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -715,7 +715,7 @@ export default function ProfilePage() {
         {/* Achievements */}
         <section className="mb-12">
           <div className="mb-6">
-            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-violet-400">
+            <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-red-400">
               BUILDER MILESTONES
             </p>
             <h2 className="text-2xl font-black sm:text-3xl">Achievements</h2>
@@ -739,7 +739,7 @@ export default function ProfilePage() {
                 current: projects.length,
                 target: 1,
                 unlocked: projects.length >= 1,
-                color: "violet",
+                color: "red",
               },
               {
                 title: "Community Love",
@@ -766,15 +766,15 @@ export default function ProfilePage() {
                 current: activeDays,
                 target: 7,
                 unlocked: activeDays >= 7,
-                color: "cyan",
+                color: "orange",
               },
             ];
 
             const colorClasses: Record<string, { icon: string; badge: string; bar: string }> = {
-              violet: {
-                icon: "bg-violet-500/10 text-violet-400",
-                badge: "border-violet-400/20 bg-violet-500/10 text-violet-400",
-                bar: "bg-violet-500",
+              red: {
+                icon: "bg-red-500/10 text-red-400",
+                badge: "border-red-400/20 bg-red-500/10 text-red-400",
+                bar: "bg-red-500",
               },
               amber: {
                 icon: "bg-amber-500/10 text-amber-400",
@@ -786,10 +786,10 @@ export default function ProfilePage() {
                 badge: "border-emerald-400/20 bg-emerald-500/10 text-emerald-400",
                 bar: "bg-emerald-500",
               },
-              cyan: {
-                icon: "bg-cyan-500/10 text-cyan-400",
-                badge: "border-cyan-400/20 bg-cyan-500/10 text-cyan-400",
-                bar: "bg-cyan-500",
+              orange: {
+                icon: "bg-orange-500/10 text-orange-400",
+                badge: "border-orange-400/20 bg-orange-500/10 text-orange-400",
+                bar: "bg-orange-500",
               },
             };
 
@@ -806,7 +806,7 @@ export default function ProfilePage() {
                   return (
                     <article
                       key={achievement.title}
-                      className={`rounded-2xl border ${panel} p-5 transition hover:border-violet-400/30`}
+                      className={`rounded-2xl border ${panel} p-5 transition hover:border-red-400/30`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl ${colors.icon}`}>
@@ -848,7 +848,7 @@ export default function ProfilePage() {
         <section className="mb-12">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
-              <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-cyan-500">
+              <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-orange-500">
                 <FolderGit2 size={15} /> The portfolio
               </div>
               <h2 className="text-2xl font-black sm:text-3xl">
@@ -866,7 +866,7 @@ export default function ProfilePage() {
 
           {projects.length === 0 ? (
             <div className={`rounded-2xl border border-dashed ${border} ${panel} px-6 py-16 text-center`}>
-              <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-violet-500/10 text-violet-400">
+              <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-red-500/10 text-red-400">
                 <Rocket size={26} />
               </div>
               <h3 className="text-xl font-bold">The next big thing starts here.</h3>
@@ -876,7 +876,7 @@ export default function ProfilePage() {
               {isOwner && (
                 <Link
                   href="/submit"
-                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-3 text-sm font-bold text-white hover:bg-violet-500"
+                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-500"
                 >
                   <Rocket size={16} /> Publish your first project
                 </Link>
@@ -887,10 +887,10 @@ export default function ProfilePage() {
               {projects.map((project, index) => (
                 <article
                   key={project.id}
-                  className={`overflow-hidden rounded-2xl border ${panel} transition hover:-translate-y-0.5 hover:border-violet-400/30`}
+                  className={`overflow-hidden rounded-2xl border ${panel} transition hover:-translate-y-0.5 hover:border-red-400/30`}
                 >
-                  <div className="relative flex h-36 items-center justify-center overflow-hidden bg-gradient-to-br from-violet-500/15 via-slate-800 to-cyan-500/10">
-                    <div className={`grid h-14 w-14 place-items-center rounded-2xl border ${border} bg-black/10 text-violet-300`}>
+                  <div className="relative flex h-36 items-center justify-center overflow-hidden bg-gradient-to-br from-red-500/15 via-slate-800 to-orange-500/10">
+                    <div className={`grid h-14 w-14 place-items-center rounded-2xl border ${border} bg-black/10 text-red-300`}>
                       <FolderGit2 size={26} />
                     </div>
 
@@ -909,14 +909,14 @@ export default function ProfilePage() {
                     <h3 className="text-lg font-bold">{project.title}</h3>
 
                     {project.tagline && (
-                      <p className="mt-2 text-sm font-medium text-cyan-500">
+                      <p className="mt-2 text-sm font-medium text-orange-500">
                         {project.tagline}
                       </p>
                     )}
 
                     <p className={`mt-3 line-clamp-3 min-h-[60px] text-sm leading-6 ${muted}`}>
                       {project.description ||
-                        "A project built and shared on Build Log."}
+                        "A project built and shared on Phoenix Innovation Hub."}
                     </p>
 
                     <div className="mt-4 flex flex-wrap gap-2">
@@ -930,7 +930,7 @@ export default function ProfilePage() {
                       ))}
 
                       {project.github_language && (
-                        <span className="rounded-lg border border-violet-400/20 bg-violet-500/10 px-2.5 py-1 text-xs text-violet-400">
+                        <span className="rounded-lg border border-red-400/20 bg-red-500/10 px-2.5 py-1 text-xs text-red-400">
                           {project.github_language}
                         </span>
                       )}
@@ -949,7 +949,7 @@ export default function ProfilePage() {
                             target="_blank"
                             rel="noreferrer"
                             aria-label="Open GitHub repository"
-                            className={`rounded-lg border ${border} p-2.5 ${muted} hover:text-violet-400`}
+                            className={`rounded-lg border ${border} p-2.5 ${muted} hover:text-red-400`}
                           >
                             <Github size={17} />
                           </a>
@@ -961,7 +961,7 @@ export default function ProfilePage() {
                             target="_blank"
                             rel="noreferrer"
                             aria-label="Open live demo"
-                            className={`rounded-lg border ${border} p-2.5 ${muted} hover:text-cyan-500`}
+                            className={`rounded-lg border ${border} p-2.5 ${muted} hover:text-orange-500`}
                           >
                             <ArrowUpRight size={17} />
                           </a>
@@ -977,8 +977,8 @@ export default function ProfilePage() {
 
         <footer className={`flex flex-col items-center justify-between gap-3 border-t ${border} py-7 text-xs ${muted} sm:flex-row`}>
           <p>Made for builders, by builders.</p>
-          <p>Build Log · Ship it. Show it. Grow together.</p>
-          <Link href="/" className="font-semibold hover:text-violet-400">
+          <p>Phoenix Innovation Hub · Ship it. Show it. Grow together.</p>
+          <Link href="/" className="font-semibold hover:text-red-400">
             Back to home ↑
           </Link>
         </footer>
@@ -997,7 +997,7 @@ export default function ProfilePage() {
           <div className={`my-auto w-full max-w-lg rounded-2xl border ${panel} p-6 shadow-2xl sm:p-8`}>
             <div className="mb-7 flex items-start justify-between">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-400">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-red-400">
                   Your identity
                 </p>
                 <h2 className="mt-2 text-2xl font-black">Edit profile</h2>
@@ -1011,7 +1011,7 @@ export default function ProfilePage() {
                 onClick={() => setEditOpen(false)}
                 disabled={saving}
                 aria-label="Close editor"
-                className={`rounded-xl border ${border} p-2.5 ${muted} hover:text-violet-400`}
+                className={`rounded-xl border ${border} p-2.5 ${muted} hover:text-red-400`}
               >
                 <X size={18} />
               </button>
@@ -1027,7 +1027,7 @@ export default function ProfilePage() {
                   onChange={(event) => setEditName(event.target.value)}
                   maxLength={80}
                   placeholder="Your name"
-                  className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-violet-400 ${inputStyle}`}
+                  className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-red-400 ${inputStyle}`}
                 />
               </div>
 
@@ -1040,7 +1040,7 @@ export default function ProfilePage() {
                   onChange={(event) => setEditCampus(event.target.value)}
                   maxLength={100}
                   placeholder="Your campus"
-                  className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-violet-400 ${inputStyle}`}
+                  className={`w-full rounded-xl border px-4 py-3 text-sm outline-none focus:border-red-400 ${inputStyle}`}
                 />
               </div>
 
@@ -1054,7 +1054,7 @@ export default function ProfilePage() {
                   maxLength={300}
                   rows={4}
                   placeholder="What are you building? What do you love working on?"
-                  className={`w-full resize-none rounded-xl border px-4 py-3 text-sm outline-none focus:border-violet-400 ${inputStyle}`}
+                  className={`w-full resize-none rounded-xl border px-4 py-3 text-sm outline-none focus:border-red-400 ${inputStyle}`}
                 />
                 <p className={`mt-1 text-right text-xs ${muted}`}>
                   {editBio.length}/300
@@ -1069,7 +1069,7 @@ export default function ProfilePage() {
               </div>
 
               {saveError && (
-                <p className="rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-400">
+                <p className="rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-400">
                   {saveError}
                 </p>
               )}
@@ -1093,7 +1093,7 @@ export default function ProfilePage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-violet-500 disabled:opacity-60"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-red-500 disabled:opacity-60"
                 >
                   {saving ? (
                     <Loader2 size={17} className="animate-spin" />

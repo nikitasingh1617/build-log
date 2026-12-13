@@ -262,10 +262,10 @@ export default function MessagesPage() {
         }
       )
       .subscribe((status, err) => {
-        console.info("[Build Log] Messages Realtime:", status, err || "");
+        console.info("[Phoenix Innovation Hub] Messages Realtime:", status, err || "");
         if (active) setRealtimeStatus(status);
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error("[Build Log] Messages Realtime error:", err || status);
+          console.error("[Phoenix Innovation Hub] Messages Realtime error:", err || status);
         }
       });
 
@@ -331,9 +331,9 @@ export default function MessagesPage() {
         }
       )
       .subscribe((status, err) => {
-        console.info("[Build Log] Conversation-list Realtime:", status, err || "");
+        console.info("[Phoenix Innovation Hub] Conversation-list Realtime:", status, err || "");
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error("[Build Log] Conversation-list Realtime error:", err || status);
+          console.error("[Phoenix Innovation Hub] Conversation-list Realtime error:", err || status);
         }
       });
 
@@ -570,21 +570,21 @@ export default function MessagesPage() {
   return (
     <main
       data-theme="dark"
-      className="min-h-screen bg-[#080b16] text-slate-100"
+      className="min-h-screen bg-[#100b0c] text-slate-100"
     >
       <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             <a
               href="/"
-              className="text-sm font-semibold text-cyan-300 hover:text-cyan-200"
+              className="text-sm font-semibold text-orange-300 hover:text-orange-200"
             >
-              ← Back to Build Log
+              ← Back to Phoenix Innovation Hub
             </a>
 
             <h1 className="mt-3 text-3xl font-black tracking-tight">
               Your conversations
-              <span className="text-cyan-300">.</span>
+              <span className="text-orange-300">.</span>
             </h1>
 
             <p className="mt-1 text-sm text-slate-400">
@@ -594,17 +594,17 @@ export default function MessagesPage() {
 
           <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-400">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            Build Log community
+            Phoenix Innovation Hub community
           </div>
         </header>
 
         {error && (
-          <div className="mb-4 rounded-xl border border-rose-400/20 bg-rose-500/10 p-3 text-sm text-rose-300">
+          <div className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-300">
             {error}
           </div>
         )}
 
-        <section className="grid min-h-[680px] overflow-hidden rounded-3xl border border-white/10 bg-[#111626] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <section className="grid min-h-[680px] overflow-hidden rounded-3xl border border-white/10 bg-[#1b1113] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]">
           <aside className="border-b border-white/10 lg:border-b-0 lg:border-r">
             <div className="border-b border-white/10 p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
@@ -616,7 +616,7 @@ export default function MessagesPage() {
                   }}
                   className={`rounded-lg px-3 py-2 text-xs font-bold ${
                     tab === "direct"
-                      ? "bg-violet-600 text-white"
+                      ? "bg-red-600 text-white"
                       : "text-slate-400 hover:text-white"
                   }`}
                 >
@@ -632,7 +632,7 @@ export default function MessagesPage() {
                   }}
                   className={`rounded-lg px-3 py-2 text-xs font-bold ${
                     tab === "project"
-                      ? "bg-cyan-600 text-white"
+                      ? "bg-orange-600 text-white"
                       : "text-slate-400 hover:text-white"
                   }`}
                 >
@@ -683,7 +683,7 @@ export default function MessagesPage() {
                           className="h-9 w-9 rounded-full object-cover"
                         />
                       ) : (
-                        <span className="grid h-9 w-9 place-items-center rounded-full bg-violet-500/20 text-sm font-bold text-violet-200">
+                        <span className="grid h-9 w-9 place-items-center rounded-full bg-red-500/20 text-sm font-bold text-red-200">
                           {initials(person.username)}
                         </span>
                       )}
@@ -721,11 +721,11 @@ export default function MessagesPage() {
                         }}
                         className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${
                           activeConversation?.id === conversation.id
-                            ? "bg-violet-500/15"
+                            ? "bg-red-500/15"
                             : "hover:bg-white/[0.05]"
                         }`}
                       >
-                        <span className="grid h-9 w-9 place-items-center rounded-full bg-violet-500/15 text-violet-300">
+                        <span className="grid h-9 w-9 place-items-center rounded-full bg-red-500/15 text-red-300">
                           {initials(other?.username || "C")}
                         </span>
 
@@ -760,11 +760,11 @@ export default function MessagesPage() {
                         disabled={starting}
                         className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
                           activeProject?.id === project.id
-                            ? "bg-cyan-500/10"
+                            ? "bg-orange-500/10"
                             : "hover:bg-white/[0.05]"
                         }`}
                       >
-                        <span className="grid h-9 w-9 place-items-center rounded-xl bg-cyan-500/10 text-cyan-300">
+                        <span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-500/10 text-orange-300">
                           <Hash size={17} />
                         </span>
 
@@ -799,7 +799,7 @@ export default function MessagesPage() {
 
           <div className="flex min-h-[560px] flex-col">
             <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-violet-500/20 to-cyan-500/20 text-cyan-300">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-orange-300">
                 {activeProject ? (
                   <Hash size={19} />
                 ) : (
@@ -821,7 +821,7 @@ export default function MessagesPage() {
                 </p>
                 {activeConversation && (
                   <p className="mt-1 text-[10px] text-slate-500" aria-live="polite">
-                    Realtime: <span className={realtimeStatus === "SUBSCRIBED" ? "text-emerald-400" : realtimeStatus === "CHANNEL_ERROR" || realtimeStatus === "TIMED_OUT" ? "text-rose-400" : "text-amber-300"}>{realtimeStatus}</span>
+                    Realtime: <span className={realtimeStatus === "SUBSCRIBED" ? "text-emerald-400" : realtimeStatus === "CHANNEL_ERROR" || realtimeStatus === "TIMED_OUT" ? "text-red-400" : "text-amber-300"}>{realtimeStatus}</span>
                   </p>
                 )}
               </div>
@@ -829,7 +829,7 @@ export default function MessagesPage() {
               {activeProject && (
                 <a
                   href={`/project/${activeProject.id}`}
-                  className="ml-auto text-xs font-semibold text-cyan-300 hover:text-cyan-200"
+                  className="ml-auto text-xs font-semibold text-orange-300 hover:text-orange-200"
                 >
                   View project ↗
                 </a>
@@ -839,7 +839,7 @@ export default function MessagesPage() {
             <div className="flex-1 space-y-4 overflow-y-auto p-5">
               {!activeConversation ? (
                 <div className="flex h-full min-h-[380px] flex-col items-center justify-center text-center">
-                  <div className="grid h-16 w-16 place-items-center rounded-2xl bg-violet-500/10 text-violet-300">
+                  <div className="grid h-16 w-16 place-items-center rounded-2xl bg-red-500/10 text-red-300">
                     <MessagesSquare size={28} />
                   </div>
 
@@ -870,12 +870,12 @@ export default function MessagesPage() {
                       <div
                         className={`max-w-[min(80%,560px)] rounded-2xl px-4 py-3 ${
                           mine
-                            ? "bg-violet-600 text-white"
+                            ? "bg-red-600 text-white"
                             : "border border-white/10 bg-white/[0.05] text-slate-100"
                         }`}
                       >
                         {!mine && activeProject && (
-                          <p className="mb-1 text-[10px] font-bold text-cyan-300">
+                          <p className="mb-1 text-[10px] font-bold text-orange-300">
                             {sender?.full_name ||
                               sender?.username ||
                               "Builder"}
@@ -946,7 +946,7 @@ export default function MessagesPage() {
                   disabled={
                     !activeConversation || !draft.trim() || sending
                   }
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-red-600 to-amber-600 text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label="Send message"
                 >
                   {sending ? (
