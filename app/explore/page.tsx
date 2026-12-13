@@ -70,6 +70,16 @@ function getExplorePreview(project: Project) {
 }
 
 export default function ExplorePage() {
+
+  useEffect(() => {
+    const syncTheme = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (next === "dark" || next === "light") setDark(next === "dark");
+    };
+    window.addEventListener("pin-theme-change", syncTheme);
+    return () => window.removeEventListener("pin-theme-change", syncTheme);
+  }, []);
+
   const supabase = useMemo(() => createClient(), []);
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -92,6 +102,8 @@ export default function ExplorePage() {
     const next = !dark;
     setDark(next);
     localStorage.setItem("build-log-theme", next ? "dark" : "light");
+    document.documentElement.dataset.theme = next ? "dark" : "light";
+    window.dispatchEvent(new CustomEvent("pin-theme-change", { detail: next ? "dark" : "light" }));
   };
 
   useEffect(() => {

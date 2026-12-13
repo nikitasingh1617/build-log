@@ -117,6 +117,16 @@ function projectArtwork(project: Pick<Project, "title" | "tagline" | "github_lan
 }
 
 export default function Home() {
+
+  useEffect(() => {
+    const syncTheme = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (next === "dark" || next === "light") setDark(next === "dark");
+    };
+    window.addEventListener("pin-theme-change", syncTheme);
+    return () => window.removeEventListener("pin-theme-change", syncTheme);
+  }, []);
+
   const supabase = useMemo(() => createClient(), []);
 
   const [projects, setProjects] = useState<Project[]>([]);
@@ -137,6 +147,8 @@ export default function Home() {
   useEffect(() => {
     const saved = localStorage.getItem("build-log-theme");
     setDark(saved !== "light");
+    document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
   }, []);
 
   // Short Phoenix Innovation Hub identity intro: once per browser tab, never blocks the app.
@@ -182,6 +194,8 @@ export default function Home() {
     const next = !dark;
     setDark(next);
     localStorage.setItem("build-log-theme", next ? "dark" : "light");
+    document.documentElement.dataset.theme = next ? "dark" : "light";
+    window.dispatchEvent(new CustomEvent("pin-theme-change", { detail: next ? "dark" : "light" }));
   };
 
   const loadData = useCallback(async (userId?: string) => {
@@ -476,8 +490,10 @@ export default function Home() {
             <a className="active" href="/"><Compass size={17} />Home</a>
             <a href="/explore"><Search size={17} />Explore</a>
             <a href="/messages"><MessageCircle size={17} />Messages</a>
-            <a href="#leaderboard"><Trophy size={17} />Leaderboard</a>
+            <a href="/leaderboard"><Trophy size={17} />Leaderboard</a>
             <a href="#activity"><Zap size={17} />Build stream</a>
+            <a href="/about"><Compass size={17} />About PIN</a>
+            <a href="/settings"><Sun size={17} />Settings</a>
           </nav>
 
           <div className="bl-sidebar-divider" />

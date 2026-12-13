@@ -8,12 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <html lang="en">
-      <body>
-        {children}
-        <GlobalBrand />
-      </body>
-    </html>
-  );
+  return <html lang="en"><body><GlobalBrand/><div className="pin-main-content">{children}</div></body></html>;
 }

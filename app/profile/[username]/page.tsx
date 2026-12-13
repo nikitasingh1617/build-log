@@ -62,6 +62,16 @@ type Project = {
 };
 
 export default function ProfilePage() {
+
+  useEffect(() => {
+    const syncTheme = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (next === "dark" || next === "light") setDark(next === "dark");
+    };
+    window.addEventListener("pin-theme-change", syncTheme);
+    return () => window.removeEventListener("pin-theme-change", syncTheme);
+  }, []);
+
   const params = useParams<{ username: string }>();
   const username = params.username;
 
@@ -265,6 +275,8 @@ export default function ProfilePage() {
     const next = !dark;
     setDark(next);
     localStorage.setItem("build-log-theme", next ? "dark" : "light");
+    document.documentElement.dataset.theme = next ? "dark" : "light";
+    window.dispatchEvent(new CustomEvent("pin-theme-change", { detail: next ? "dark" : "light" }));
   };
 
   const openEditor = async () => {

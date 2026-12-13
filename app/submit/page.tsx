@@ -45,6 +45,16 @@ type Repository = {
 };
 
 export default function SubmitProjectPage() {
+
+  useEffect(() => {
+    const syncTheme = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (next === "dark" || next === "light") setDark(next === "dark");
+    };
+    window.addEventListener("pin-theme-change", syncTheme);
+    return () => window.removeEventListener("pin-theme-change", syncTheme);
+  }, []);
+
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
@@ -77,6 +87,8 @@ export default function SubmitProjectPage() {
     const next = !dark;
     setDark(next);
     localStorage.setItem("build-log-theme", next ? "dark" : "light");
+    document.documentElement.dataset.theme = next ? "dark" : "light";
+    window.dispatchEvent(new CustomEvent("pin-theme-change", { detail: next ? "dark" : "light" }));
   }
 
   async function fetchRepositories() {
