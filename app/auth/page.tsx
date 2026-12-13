@@ -8,11 +8,11 @@ export const metadata = {
 
 export default function AuthPage() {
   return (
-    <main className="pin-adapt relative flex h-dvh min-h-0 items-center justify-center overflow-hidden bg-[#0b0b0a] px-5 py-4 text-white sm:py-5">
+    <main className="pin-adapt relative flex flex-1 min-h-0 items-center justify-center overflow-hidden bg-[#0b0b0a] px-5 py-4 text-white sm:py-5">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(220,38,38,0.20),transparent_55%)]" />
       <div className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:linear-gradient(rgba(148,163,184,0.18)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.18)_1px,transparent_1px)] [background-size:42px_42px]" />
 
-      <div className="relative my-auto max-h-full w-full max-w-3xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="relative my-auto  w-full max-w-3xl  [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 
         <div className="rounded-3xl border border-white/10 bg-[#121210]/90 p-5 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-8">
           <div className="mb-5 text-center sm:mb-6">

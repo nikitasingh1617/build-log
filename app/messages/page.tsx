@@ -570,10 +570,9 @@ export default function MessagesPage() {
 
   return (
     <main
-      data-theme="dark"
-      className="min-h-screen bg-[#0b0b0a] text-slate-100"
+      className="pin-adapt pin-chat min-h-screen bg-[var(--dash-bg)] text-[var(--dash-text)]"
     >
-      <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7">
+      <div className="pin-chat-wrap mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-7">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
             
@@ -588,7 +587,7 @@ export default function MessagesPage() {
             </p>
           </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-slate-400">
+          <div className="flex items-center gap-2 rounded-xl border border-[var(--dash-border)] bg-white/[0.04] px-3 py-2 text-xs text-slate-400">
             <span className="h-2 w-2 rounded-full bg-emerald-400" />
             Phoenix Innovation Hub community
           </div>
@@ -600,9 +599,9 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section className="grid min-h-[680px] overflow-hidden rounded-3xl border border-white/10 bg-[#121210] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <aside className="border-b border-white/10 lg:border-b-0 lg:border-r">
-            <div className="border-b border-white/10 p-4">
+        <section className="pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <aside className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
+            <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
                 <button
                   onClick={() => {
@@ -637,7 +636,7 @@ export default function MessagesPage() {
                 </button>
               </div>
 
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-3">
+              <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--dash-border)] bg-black/20 px-3">
                 <Search size={15} className="text-slate-500" />
 
                 <input
@@ -653,7 +652,7 @@ export default function MessagesPage() {
               </div>
             </div>
 
-            <div className="max-h-[560px] space-y-1 overflow-y-auto p-2">
+            <div className="pin-chat-list max-h-[560px] space-y-1 overflow-y-auto p-2">
               {loading ? (
                 <div className="p-8 text-center text-sm text-slate-400">
                   <Loader2 className="mx-auto mb-2 animate-spin" />
@@ -793,8 +792,8 @@ export default function MessagesPage() {
             </div>
           </aside>
 
-          <div className="flex min-h-[560px] flex-col">
-            <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
+          <div className="pin-chat-col flex min-h-[560px] flex-col">
+            <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-5 py-4">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-orange-300">
                 {activeProject ? (
                   <Hash size={19} />
@@ -832,7 +831,7 @@ export default function MessagesPage() {
               )}
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            <div className="pin-chat-log flex-1 space-y-4 overflow-y-auto p-5">
               {!activeConversation ? (
                 <div className="flex h-full min-h-[380px] flex-col items-center justify-center text-center">
                   <div className="grid h-16 w-16 place-items-center rounded-2xl bg-red-500/10 text-red-300">
@@ -867,7 +866,7 @@ export default function MessagesPage() {
                         className={`max-w-[min(80%,560px)] rounded-2xl px-4 py-3 ${
                           mine
                             ? "bg-red-600 text-white"
-                            : "border border-white/10 bg-white/[0.05] text-slate-100"
+                            : "border border-[var(--dash-border)] bg-white/[0.05] text-[var(--dash-text)]"
                         }`}
                       >
                         {!mine && activeProject && (
@@ -909,9 +908,9 @@ export default function MessagesPage() {
 
             <form
               onSubmit={sendMessage}
-              className="border-t border-white/10 p-4"
+              className="border-t border-[var(--dash-border)] p-4"
             >
-              <div className="flex items-end gap-2 rounded-2xl border border-white/10 bg-black/20 p-2">
+              <div className="flex items-end gap-2 rounded-2xl border border-[var(--dash-border)] bg-black/20 p-2">
                 <textarea
                   aria-label="Write a message. Press Enter to send, Shift plus Enter for a new line."
                   value={draft}
