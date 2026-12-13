@@ -488,7 +488,7 @@ export default function Home() {
 
           <div className="bl-nav-label">WORKSPACE</div>
           <nav className="bl-nav">
-            <a className="active" href="/"><Compass size={17} />Home</a>
+            <Link className="active" href="/"><Compass size={17} />Home</Link>
             <a href="/explore"><Search size={17} />Explore</a>
             <a href="/messages"><MessageCircle size={17} />Messages</a>
             <a href="/leaderboard"><Trophy size={17} />Leaderboard</a>

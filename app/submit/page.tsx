@@ -818,7 +818,7 @@ export default function SubmitProjectPage() {
                         {sharingMode === "open_source" && <Check size={14} className="text-emerald-300" />}
                       </span>
                       <span className={`mt-2 block text-xs leading-5 ${muted}`}>
-                        Allow reuse and modification under the repository's existing license.
+                        Allow reuse and modification under the repository&apos;s existing license.
                       </span>
                       <span className={`mt-2 block text-[10px] font-bold ${
                         selectedRepo?.license ? "text-emerald-300" : "text-amber-300"

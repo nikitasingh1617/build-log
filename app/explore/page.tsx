@@ -207,7 +207,7 @@ export default function ExplorePage() {
             <nav className={`hidden items-center gap-6 text-sm font-semibold md:flex ${muted}`}>
               <Link href="/" className="transition hover:text-[#e4b24f]">Home</Link>
               <a href="/explore" className="text-[#e4b24f]">Explore</a>
-              <a href="/#leaderboard" className="transition hover:text-[#e4b24f]">Leaderboard</a>
+              <Link href="/#leaderboard" className="transition hover:text-[#e4b24f]">Leaderboard</Link>
             </nav>
             <div className="flex items-center gap-2">
               <button onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme" className={`rounded-xl border ${border} p-2.5 ${muted}`}><Sun size={17} /></button>
