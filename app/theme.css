@@ -51,3 +51,28 @@ body { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh;
   .pin-chat-col { display:flex; flex-direction:column; }
   .pin-chat-log { flex:1; min-height:0; }
 }
+
+.pin-badge { margin-left:auto; display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:#a92e27; color:#fff; font-size:11px; font-weight:700; }
+.pin-group { display:grid; gap:8px; padding:8px 4px; font-size:13px; }
+.pin-group-toggle { justify-self:start; color:var(--pin-gold-soft); font-weight:700; }
+.pin-group input:not([type=checkbox]), .pin-share { padding:8px 10px; border:1px solid var(--dash-border); border-radius:8px; background:var(--dash-bg); color:var(--dash-text); }
+.pin-group-people { display:grid; gap:6px; max-height:160px; overflow-y:auto; }
+.pin-share { align-self:flex-start; margin:8px 16px 0; max-width:calc(100% - 32px); font-size:13px; }
+.pin-sender { display:block; opacity:.7; }
+.pin-shared { display:grid; gap:2px; text-align:left; }
+.pin-pane { display:flex; flex-direction:column; min-height:70vh; border-top:1px solid var(--dash-border); }
+.pin-pane > div { display:flex; justify-content:space-between; padding:10px 14px; font-size:13px; }
+.pin-pane iframe { flex:1; width:100%; border:0; }
+@media (min-width:1024px) {
+  .pin-chat-grid.has-project { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .has-project > .pin-chat-side { display:none; }
+  .pin-pane { min-height:0; border-top:0; border-left:1px solid var(--dash-border); }
+}
+.bl-dashboard .bl-topbar-ship, .bl-dashboard[data-theme] .bl-topbar-ship { color:#fff; transition:transform .15s, box-shadow .15s; }
+.bl-dashboard .bl-topbar-ship:is(:hover,:focus-visible) { color:#fff; transform:scale(1.07); box-shadow:0 6px 18px rgb(0 0 0 / .35); }
+@media (min-width:1381px) {
+  .bl-topbar-actions { position:absolute; right:-262px; }
+  .bl-right-rail { padding-top:92px; }
+}
+@media (min-width:1381px) { .bl-topbar::after { content:""; position:absolute; z-index:-1; left:100%; top:0; bottom:-1px; width:286px; background:inherit; border-bottom:1px solid var(--dash-border); } }
+@media (min-width:1024px) { .pin-chat-log > div { min-height:0; } }

@@ -13,6 +13,7 @@ import {
   Search,
   Send,
 } from "lucide-react";
+import { Badge, MessageBody, NewGroup, ProjectPane, ShareProject, useUnread } from "./extras";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -25,7 +26,8 @@ type Profile = {
 
 type Conversation = {
   id: string;
-  type: "direct" | "project";
+  type: "direct" | "project" | "group";
+  name?: string | null;
   project_id: string | null;
   created_at: string;
 };
@@ -69,6 +71,10 @@ export default function MessagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState("idle");
+
+  const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
+  const unread = useUnread(supabase, user?.id, activeConversation?.id, messages.length);
+  const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
 
   const loadMessages = useCallback(
     async (conversationId: string) => {
@@ -145,7 +151,7 @@ export default function MessagesPage() {
         const { data: conversationRows, error: conversationError } =
           await supabase
             .from("conversations")
-            .select("id, type, project_id, created_at")
+            .select("*")
             .in("id", ids)
             .order("created_at", { ascending: false });
 
@@ -368,7 +374,7 @@ export default function MessagesPage() {
 
       const { data: existing, error: findError } = await supabase
         .from("conversations")
-        .select("id, type, project_id, created_at")
+        .select("*")
         .eq("type", "direct")
         .eq("direct_key", directKey)
         .maybeSingle();
@@ -386,7 +392,7 @@ export default function MessagesPage() {
             direct_key: directKey,
             created_by: currentUserId,
           })
-          .select("id, type, project_id, created_at")
+          .select("*")
           .single();
 
         if (createError) throw createError;
@@ -444,7 +450,7 @@ export default function MessagesPage() {
     try {
       const { data: existing, error: findError } = await supabase
         .from("conversations")
-        .select("id, type, project_id, created_at")
+        .select("*")
         .eq("type", "project")
         .eq("project_id", project.id)
         .maybeSingle();
@@ -461,13 +467,13 @@ export default function MessagesPage() {
             project_id: project.id,
             created_by: user.id,
           })
-          .select("id, type, project_id, created_at")
+          .select("*")
           .single();
 
         if (createError) {
           const { data: retry } = await supabase
             .from("conversations")
-            .select("id, type, project_id, created_at")
+            .select("*")
             .eq("type", "project")
             .eq("project_id", project.id)
             .maybeSingle();
@@ -549,7 +555,7 @@ export default function MessagesPage() {
   );
 
   const directConversations = conversations.filter(
-    (conversation) => conversation.type === "direct"
+    (conversation) => conversation.type !== "project"
   );
 
   const projectConversations = conversations.filter(
@@ -557,6 +563,7 @@ export default function MessagesPage() {
   );
 
   const activeTitle =
+    (activeConversation?.type === "group" && activeConversation.name) ||
     activeProject?.title ||
     (activeConversation
       ? (members[activeConversation.id] || []).find(
@@ -599,7 +606,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section className="pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <section className={`${shown ? "has-project " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
@@ -617,7 +624,8 @@ export default function MessagesPage() {
                 >
                   <MessageCircle className="mr-1 inline" size={14} />
                   Messages
-                </button>
+                <Badge n={Object.values(unread).reduce((a, b) => a + b, 0)} />
+              </button>
 
                 <button
                   onClick={() => {
@@ -702,10 +710,17 @@ export default function MessagesPage() {
                     Your chats
                   </p>
 
+                  <NewGroup supabase={supabase} people={profiles.filter((p) => p.id !== user?.id)} onCreated={async (id) => {
+                    if (!user) return;
+                    await loadData(user.id);
+                    const { data } = await supabase.from("conversations").select("*").eq("id", id).single();
+                    setActiveProject(null);
+                    setActiveConversation(data as Conversation);
+                  }} />
                   {directConversations.map((conversation) => {
-                    const other = (members[conversation.id] || []).find(
-                      (person) => person.id !== user?.id
-                    );
+                    const other = conversation.type === "group"
+                      ? { full_name: conversation.name || "Group", username: "group", avatar_url: null }
+                      : (members[conversation.id] || []).find((person) => person.id !== user?.id);
 
                     return (
                       <button
@@ -727,6 +742,7 @@ export default function MessagesPage() {
                         <span className="min-w-0 flex-1 truncate text-sm font-semibold">
                           {other?.full_name || other?.username || "Student"}
                         </span>
+                        <Badge n={unread[conversation.id]} />
                       </button>
                     );
                   })}
@@ -878,7 +894,8 @@ export default function MessagesPage() {
                         )}
 
                         <p className="whitespace-pre-wrap break-words text-sm leading-6">
-                          {message.content}
+                          {activeConversation?.type === "group" && message.sender_id !== user?.id && <small className="pin-sender">{profiles.find((p) => p.id === message.sender_id)?.username}</small>}
+                          <MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} />
                         </p>
 
                         <p
@@ -906,6 +923,12 @@ export default function MessagesPage() {
               <div ref={bottomRef} />
             </div>
 
+            <ShareProject projects={projects} disabled={!activeConversation || !user} onShare={async (content) => {
+              if (!user || !activeConversation) return;
+              const { error: shareError } = await supabase.from("messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, content });
+              if (shareError) setError(shareError.message);
+              else await loadMessages(activeConversation.id);
+            }} />
             <form
               onSubmit={sendMessage}
               className="border-t border-[var(--dash-border)] p-4"
@@ -958,6 +981,7 @@ export default function MessagesPage() {
               </p>
             </form>
           </div>
+          {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
         </section>
       </div>
     </main>
