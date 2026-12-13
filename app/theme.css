@@ -39,18 +39,6 @@ body { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh;
 .pin-main-content { display:flex; flex-direction:column; flex:1 0 auto; min-height:0; }
 .pin-main-content:not(:has(.bl-sidebar)) > main { flex:1 0 auto; min-height:0; }
 .pin-chat-list, .pin-chat-log { overscroll-behavior: contain; }
-@media (min-width:1024px) and (min-height:600px) {
-  body:has(.pin-chat) { height:100dvh; overflow:hidden; }
-  body:has(.pin-chat) .pin-main-content, .pin-main-content > main.pin-chat { flex:1 1 0; min-height:0; }
-  .pin-main-content > main.pin-chat, .pin-chat-wrap { display:flex; flex-direction:column; }
-  .pin-chat-wrap { flex:1; min-height:0; }
-  .pin-chat-grid { flex:1; min-height:0; grid-template-rows:minmax(0,1fr); }
-  .pin-chat-side, .pin-chat-col { min-height:0; }
-  .pin-chat-side { overflow-y:auto; }
-  .pin-chat-list { max-height:none; }
-  .pin-chat-col { display:flex; flex-direction:column; }
-  .pin-chat-log { flex:1; min-height:0; }
-}
 
 .pin-badge { margin-left:auto; display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:#a92e27; color:#fff; font-size:11px; font-weight:700; }
 .pin-group { display:grid; gap:8px; padding:8px 4px; font-size:13px; }
@@ -76,3 +64,30 @@ body { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh;
 }
 @media (min-width:1381px) { .bl-topbar::after { content:""; position:absolute; z-index:-1; left:100%; top:0; bottom:-1px; width:286px; background:inherit; border-bottom:1px solid var(--dash-border); } }
 @media (min-width:1024px) { .pin-chat-log > div { min-height:0; } }
+
+/* Messages: a roomy chat panel, details underneath, and a normal scrolling page */
+.pin-chat-wrap { padding:40px clamp(16px,4vw,40px) 64px; }
+.pin-chat-grid { height:clamp(620px,82vh,780px); min-height:0; grid-template-rows:minmax(0,1fr); }
+.pin-chat-side { min-height:0; overflow-y:auto; }
+.pin-chat-list { max-height:none; }
+.pin-chat-col { min-height:0; min-width:0; }
+.pin-chat-log { min-height:0; padding:28px clamp(16px,3vw,36px); }
+.pin-chat-log > div { min-height:0; }
+.pin-chat-col form { padding:20px clamp(16px,3vw,28px); }
+.pin-share { margin:0 clamp(16px,3vw,28px) 4px; }
+.pin-details { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:24px; margin-top:32px; }
+.pin-details section { display:flex; flex-direction:column; gap:12px; min-width:0; padding:24px; border:1px solid var(--dash-border); border-radius:16px; background:var(--dash-panel); font-size:14px; }
+.pin-details h2 { font-size:16px; font-weight:700; }
+.pin-details p { color:var(--dash-muted); }
+.pin-details ul { display:grid; gap:10px; max-height:200px; overflow:auto; overflow-wrap:anywhere; }
+.pin-details li :is(a,button) { color:var(--pin-gold-soft); text-align:left; }
+.pin-details input { padding:10px 12px; border:1px solid var(--dash-border); border-radius:8px; background:var(--dash-bg); color:var(--dash-text); }
+.pin-details .pin-primary { align-self:flex-start; margin-top:auto; }
+.pin-details .pin-primary:disabled { opacity:.5; }
+@media (max-width:1023px) {
+  .pin-chat-grid { height:auto; grid-template-rows:none; }
+  .pin-chat-side { max-height:420px; }
+  .pin-chat-col { height:640px; }
+}
+html { --dash-bg:#0b0b0a; --dash-panel:#121210; --dash-text:#f4f0e8; --dash-muted:#aaa397; --dash-border:rgba(220,205,174,.13); }
+html[data-theme="light"] { --dash-bg:#f3f0e9; --dash-panel:#fbf9f4; --dash-text:#201d18; --dash-muted:#71695d; --dash-border:rgba(62,48,30,.13); }

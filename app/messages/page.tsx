@@ -13,7 +13,7 @@ import {
   Search,
   Send,
 } from "lucide-react";
-import { Badge, MessageBody, NewGroup, ProjectPane, ShareProject, useUnread } from "./extras";
+import { Badge, ChatDetails, MessageBody, NewGroup, ProjectPane, ShareProject, useUnread } from "./extras";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -350,7 +350,8 @@ export default function MessagesPage() {
   }, [user?.id, supabase, loadData]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const log = bottomRef.current?.closest(".pin-chat-log");
+    log?.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
   }, [messages]);
 
   const startDirect = async (other: Profile) => {
@@ -832,7 +833,7 @@ export default function MessagesPage() {
                 </p>
                 {activeConversation && (
                   <p className="mt-1 text-[10px] text-slate-500" aria-live="polite">
-                    Realtime: <span className={realtimeStatus === "SUBSCRIBED" ? "text-emerald-400" : realtimeStatus === "CHANNEL_ERROR" || realtimeStatus === "TIMED_OUT" ? "text-red-400" : "text-amber-300"}>{realtimeStatus}</span>
+                    {realtimeStatus === "SUBSCRIBED" ? "Live" : realtimeStatus === "connecting" ? "Connecting…" : "Live updates paused. Refresh to retry."}
                   </p>
                 )}
               </div>
@@ -983,6 +984,10 @@ export default function MessagesPage() {
           </div>
           {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
         </section>
+        {activeConversation && <ChatDetails key={activeConversation.id} messages={messages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => {
+          setPreview({ chat: activeConversation.id, id });
+          document.querySelector(".pin-chat-grid")?.scrollIntoView({ behavior: "smooth" });
+        }} />}
       </div>
     </main>
   );

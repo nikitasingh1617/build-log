@@ -84,3 +84,46 @@ export function ProjectPane({ id, onClose }: { id: string; onClose: () => void }
     </div>
   );
 }
+
+type Message = { id: string; conversation_id: string; sender_id: string; content: string; created_at: string };
+
+export function ChatDetails({ messages, people, projects, onOpen }: { messages: Message[]; people: Person[]; projects: Project[]; onOpen: (id: string) => void }) {
+  const [term, setTerm] = useState("");
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.username || "member";
+  const shared = [...new Set(messages.flatMap((m) => m.content.match(SHARE)?.[1] ?? []))];
+  const links = [...new Set(messages.flatMap((m) => m.content.match(/https?:\/\/[^\s<>"]+/g) ?? []))];
+  const found = term.trim() ? messages.filter((m) => m.content.toLowerCase().includes(term.trim().toLowerCase())) : [];
+  const members = [...new Set(messages.map((m) => m.sender_id))];
+
+  function download() {
+    const text = messages.map((m) => `[${new Date(m.created_at).toLocaleString()}] ${nameOf(m.sender_id)}: ${m.content}`).join("\n");
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: "pin-chat.txt" });
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <div className="pin-details">
+      <section>
+        <h2>Search this chat</h2>
+        <input type="search" placeholder="Find a message" aria-label="Find a message" value={term} onChange={(e) => setTerm(e.target.value)} />
+        {term.trim() && (found.length ? <ul>{found.map((m) => <li key={m.id}><strong>{nameOf(m.sender_id)}</strong> {m.content}</li>)}</ul> : <p>No matching messages.</p>)}
+      </section>
+      <section>
+        <h2>Shared projects</h2>
+        {shared.length ? <ul>{shared.map((id) => <li key={id}><button type="button" onClick={() => onOpen(id)}>{projects.find((p) => p.id === id)?.title || "Project"}</button></li>)}</ul> : <p>Projects shared here will be listed.</p>}
+      </section>
+      <section>
+        <h2>Links</h2>
+        {links.length ? <ul>{links.map((l) => <li key={l}><a href={l} target="_blank" rel="noreferrer">{l}</a></li>)}</ul> : <p>Links sent here will be listed.</p>}
+      </section>
+      <section>
+        <h2>Activity</h2>
+        <p>{messages.length} {messages.length === 1 ? "message" : "messages"}</p>
+        {members.length > 0 && <ul>{members.map((id) => <li key={id}><a href={`/profile/${encodeURIComponent(nameOf(id))}`}>@{nameOf(id)}</a></li>)}</ul>}
+        <button type="button" className="pin-primary" onClick={download} disabled={!messages.length}>Download chat</button>
+      </section>
+    </div>
+  );
+}
