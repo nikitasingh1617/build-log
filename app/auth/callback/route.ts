@@ -59,6 +59,7 @@ const siteUrl =
   }
 
   let twoFactorEnabled = false;
+  let githubLogin = "";
   try {
     const githubResponse = await fetch("https://api.github.com/user", {
       headers: {
@@ -75,6 +76,7 @@ const siteUrl =
 
     const githubUser = await githubResponse.json();
     twoFactorEnabled = githubUser.two_factor_authentication === true;
+    githubLogin = typeof githubUser.login === "string" ? githubUser.login : "";
   } catch (error) {
     console.error("Could not verify GitHub 2FA status:", error);
     await supabase.auth.signOut({ scope: "local" });
@@ -88,6 +90,15 @@ const siteUrl =
     return noStore(NextResponse.redirect(
       new URL("/auth/mfa?reason=two_factor_disabled", siteUrl)
     ));
+  }
+
+  // GitHub handles can be renamed, so refresh the stored one on every sign-in.
+  // A failure here is logged and never blocks the sign-in.
+  if (githubLogin && session) {
+    for (const column of ["username", "github_username"]) {
+      const { error } = await supabase.from("profiles").update({ [column]: githubLogin }).eq("id", session.user.id);
+      if (error) console.error(`Could not sync GitHub handle to ${column}:`, error.message);
+    }
   }
 
   return noStore(NextResponse.redirect(new URL(nextPath, siteUrl)));
