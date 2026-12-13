@@ -19,6 +19,8 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { Settings } from "lucide-react";
+import Brand from "./components/Brand";
 import { createClient } from "@/lib/supabase/client";
 import ProjectCard from "./components/ProjectCard";
 
@@ -191,13 +193,6 @@ export default function Home() {
     return () => observer.disconnect();
   }, []);
 
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem("build-log-theme", next ? "dark" : "light");
-    document.documentElement.dataset.theme = next ? "dark" : "light";
-    window.dispatchEvent(new CustomEvent("pin-theme-change", { detail: next ? "dark" : "light" }));
-  };
 
   const loadData = useCallback(async (userId?: string) => {
     setLoading(true);
@@ -463,7 +458,7 @@ export default function Home() {
     (p) => p.collab_status === "open"
   ).length;
 
-  const bg = dark ? "bg-[#100b0c] text-slate-100" : "bg-[#fffaf4] text-slate-900";
+  const bg = dark ? "bg-[#0b0b0a] text-slate-100" : "bg-[#fbf9f4] text-slate-900";
   return (
     <main
       data-theme={dark ? "dark" : "light"}
@@ -481,25 +476,22 @@ export default function Home() {
       <div className="bl-dashboard-shell">
         {/* Left workspace navigation */}
         <aside className="bl-sidebar">
-          <Link href="/" className="bl-brand">
-            <span className="bl-brand-mark bl-brand-image"><img src="/phoenix-mark.webp" alt="Phoenix Innovation Hub phoenix emblem" /></span>
-            <span className="bl-brand-name">Phoenix <span>Innovation Hub</span><small>PART OF PIN NETWORK</small></span>
-          </Link>
+          <Brand />
 
           <div className="bl-nav-label">WORKSPACE</div>
           <nav className="bl-nav">
-            <Link className="active" href="/"><Compass size={17} />Home</Link>
+            <Link className="active" href="/"><Compass size={17} />Dashboard</Link>
             <a href="/explore"><Search size={17} />Explore</a>
             <a href="/messages"><MessageCircle size={17} />Messages</a>
             <a href="/leaderboard"><Trophy size={17} />Leaderboard</a>
             <a href="#activity"><Zap size={17} />Build stream</a>
             <a href="/about"><Compass size={17} />About PIN</a>
-            <a href="/settings"><Sun size={17} />Settings</a>
+            <a href="/settings"><Settings size={17} />Settings</a>
           </nav>
 
           <div className="bl-sidebar-divider" />
           <div className="bl-nav-label">CREATE</div>
-          <a href="/submit" className="bl-sidebar-submit"><Plus size={17} />Submit a project</a>
+          <a href="/submit" className="bl-sidebar-submit"><Plus size={17} />Submit Project</a>
 
           <div className="bl-sidebar-bottom">
             <div className="bl-sidebar-note">
@@ -507,15 +499,7 @@ export default function Home() {
               <p>Have an idea?<br /><b>Make it real.</b></p>
               <a href="/submit" aria-label="Submit a project"><ArrowUpRight size={16} /></a>
             </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="bl-theme-switch"
-              title={dark ? "Switch to light mode" : "Switch to dark mode"}
-            >
-              {dark ? <Sun size={16} /> : <Moon size={16} />}
-              {dark ? "Light appearance" : "Dark appearance"}
-            </button>
+            
             {user ? (
               <a
                 href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`}

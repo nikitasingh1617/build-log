@@ -37,7 +37,7 @@ export default function Sidebar({ collaboratorCount }: SidebarProps) {
       </div>
 
       {/* Project sharing guide */}
-      <div className={`rounded-2xl border border-white/[0.09] bg-[#1b1113] p-5`}>
+      <div className={`rounded-2xl border border-white/[0.09] bg-[#121210] p-5`}>
         <div className="flex items-center gap-2">
           <BookOpen size={17} className="text-orange-300" />
           <h3 className="text-sm font-black">Sharing on Phoenix Innovation Hub</h3>

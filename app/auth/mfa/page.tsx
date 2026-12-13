@@ -13,8 +13,8 @@ function GitHubTwoFactorContent() {
   const unavailable = reason === "verification_unavailable";
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#100b0c] px-5 py-12 text-slate-100">
-      <section className="w-full max-w-md rounded-3xl border border-white/10 bg-[#1b1113] p-7 text-center shadow-2xl">
+    <main className="pin-adapt flex min-h-screen items-center justify-center bg-[#0b0b0a] px-5 py-12 text-slate-100">
+      <section className="w-full max-w-md rounded-3xl border border-white/10 bg-[#121210] p-7 text-center shadow-2xl">
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-red-400/20 bg-red-500/10 text-red-300">
           <ShieldCheck size={27} />
         </div>
@@ -59,7 +59,7 @@ export default function GitHubTwoFactorPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center bg-[#100b0c] text-slate-100">
+        <main className="pin-adapt flex min-h-screen items-center justify-center bg-[#0b0b0a] text-slate-100">
           <p className="text-sm text-slate-400">
             Loading verification...
           </p>

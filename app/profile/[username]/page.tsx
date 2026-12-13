@@ -271,13 +271,6 @@ export default function ProfilePage() {
     }
   };
 
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem("build-log-theme", next ? "dark" : "light");
-    document.documentElement.dataset.theme = next ? "dark" : "light";
-    window.dispatchEvent(new CustomEvent("pin-theme-change", { detail: next ? "dark" : "light" }));
-  };
 
   const openEditor = async () => {
     if (!profile || !isOwner) return;
@@ -349,7 +342,7 @@ export default function ProfilePage() {
   };
 
   const page = dark
-    ? "bg-[#090d18] text-slate-100"
+    ? "bg-[#0b0b0a] text-slate-100"
     : "bg-[#f5f6fa] text-slate-900";
 
   const panel = dark
@@ -461,49 +454,6 @@ export default function ProfilePage() {
   return (
     <main className={`min-h-screen transition-colors duration-300 ${page}`}>
       {/* Navigation */}
-      <header className={`sticky top-0 z-40 border-b ${border} ${dark ? "bg-[#090d18]/95" : "bg-white/95"} backdrop-blur-lg`}>
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
-          <Link href="/" className="flex shrink-0 items-center gap-3">
-            <span className="relative grid h-11 w-11 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-red-500 via-amber-600 to-orange-400 text-xl font-black text-white shadow-lg shadow-red-600/20">
-              B
-              <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-orange-300 blur-[5px]" />
-            </span>
-
-            <span className="text-xl font-black tracking-tight">
-              <span className={dark ? "text-white" : "text-slate-900"}>build</span>
-              <span className="bg-gradient-to-r from-red-400 to-amber-300 bg-clip-text text-transparent">Innovation Hub</span>
-            </span>
-
-            <span className={`hidden rounded-md border ${border} px-1.5 py-1 text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>
-              NIAT
-            </span>
-          </Link>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={toggleTheme}
-              title={dark ? "Switch to light mode" : "Switch to dark mode"}
-              aria-label="Toggle theme"
-              className={`rounded-xl border ${border} p-2.5 transition hover:border-red-400/50`}
-            >
-              {dark ? (
-                <Sun size={17} className="text-amber-300" />
-              ) : (
-                <Moon size={17} className="text-red-500" />
-              )}
-            </button>
-
-            <Link
-              href="/"
-              className={`inline-flex items-center gap-2 rounded-xl border ${border} ${soft} px-3.5 py-2.5 text-sm ${secondary} transition hover:opacity-75`}
-            >
-              <ArrowLeft size={15} />
-              <span className="hidden sm:inline">Back to explore</span>
-              <span className="sm:hidden">Back</span>
-            </Link>
-          </div>
-        </div>
-      </header>
 
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
         {/* Profile hero */}

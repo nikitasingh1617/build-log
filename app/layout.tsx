@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./theme.css";
 import GlobalBrand from "./components/GlobalBrand";
 
 export const metadata: Metadata = {
@@ -8,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><GlobalBrand/><div className="pin-main-content">{children}</div></body></html>;
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`try{document.documentElement.dataset.theme=localStorage.getItem("build-log-theme")==="light"?"light":"dark"}catch(e){}`}}/></head><body><GlobalBrand/><div className="pin-main-content">{children}</div></body></html>;
 }

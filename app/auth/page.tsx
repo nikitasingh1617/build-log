@@ -8,18 +8,13 @@ export const metadata = {
 
 export default function AuthPage() {
   return (
-    <main className="relative flex h-dvh min-h-0 items-center justify-center overflow-hidden bg-[#100b0c] px-5 py-4 text-white sm:py-5">
+    <main className="pin-adapt relative flex h-dvh min-h-0 items-center justify-center overflow-hidden bg-[#0b0b0a] px-5 py-4 text-white sm:py-5">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(220,38,38,0.20),transparent_55%)]" />
       <div className="pointer-events-none absolute inset-0 opacity-[0.12] [background-image:linear-gradient(rgba(148,163,184,0.18)_1px,transparent_1px),linear-gradient(90deg,rgba(148,163,184,0.18)_1px,transparent_1px)] [background-size:42px_42px]" />
 
       <div className="relative my-auto max-h-full w-full max-w-3xl overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <Link href="/" className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-slate-300 transition hover:text-white sm:mb-6">
-          <img src="/phoenix-mark.webp" alt="Phoenix bird" className="h-9 w-8 rounded-lg bg-black object-contain" />
-          <span>Phoenix <span className="bg-gradient-to-r from-red-400 to-amber-300 bg-clip-text text-transparent">Innovation Hub</span></span>
-          <span className="ml-1 rounded-full border border-white/15 px-2 py-0.5 text-[10px] font-bold tracking-wider text-slate-400">NIAT</span>
-        </Link>
 
-        <div className="rounded-3xl border border-white/10 bg-[#1b1113]/90 p-5 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-8">
+        <div className="rounded-3xl border border-white/10 bg-[#121210]/90 p-5 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-8">
           <div className="mb-5 text-center sm:mb-6">
             <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/15 text-red-300">
               <Sparkles size={21} />

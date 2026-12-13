@@ -83,13 +83,6 @@ export default function SubmitProjectPage() {
     setDark(saved !== "light");
   }, []);
 
-  function toggleTheme() {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem("build-log-theme", next ? "dark" : "light");
-    document.documentElement.dataset.theme = next ? "dark" : "light";
-    window.dispatchEvent(new CustomEvent("pin-theme-change", { detail: next ? "dark" : "light" }));
-  }
 
   async function fetchRepositories() {
     setLoadingRepos(true);
@@ -264,11 +257,11 @@ export default function SubmitProjectPage() {
   }
 
   const page = dark
-    ? "min-h-screen bg-[#100b0c] text-slate-100"
-    : "min-h-screen bg-[#fffaf4] text-slate-900";
+    ? "min-h-screen bg-[#0b0b0a] text-slate-100"
+    : "min-h-screen bg-[#fbf9f4] text-slate-900";
 
   const panel = dark
-    ? "border-white/[0.09] bg-[#1b1113]"
+    ? "border-white/[0.09] bg-[#121210]"
     : "border-slate-200 bg-white";
 
   const heading = dark ? "text-slate-100" : "text-slate-900";
@@ -305,49 +298,6 @@ export default function SubmitProjectPage() {
 
       <div className="relative z-10">
         {/* Navigation */}
-        <header className={`sticky top-0 z-40 border-b ${border} ${dark ? "bg-[#100b0c]/85" : "bg-white/85"} backdrop-blur-xl`}>
-          <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
-            <Link href="/" className="flex items-center gap-3">
-              <span className="relative grid h-10 w-10 place-items-center overflow-hidden rounded-xl bg-gradient-to-br from-red-500 via-amber-600 to-orange-400 text-xl font-black text-white shadow-lg shadow-red-600/20">
-                B
-                <span className="absolute -right-1 -top-1 h-4 w-4 rounded-full bg-orange-300 blur-[5px]" />
-              </span>
-              <span className="text-xl font-black tracking-tight">
-                Phoenix <span className="bg-gradient-to-r from-red-400 to-amber-300 bg-clip-text text-transparent">Innovation Hub</span>
-                <span className={`ml-2 hidden rounded-md border ${border} px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>
-                  NIAT
-                </span>
-              </span>
-            </Link>
-
-            <div className="flex items-center gap-2 sm:gap-3">
-              <Link
-                href="/"
-                className={`hidden items-center gap-2 text-sm font-medium transition hover:text-orange-300 sm:inline-flex ${muted}`}
-              >
-                <ArrowLeft size={16} />
-                Back to Discover
-              </Link>
-
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className={`rounded-xl border ${border} p-2.5 ${muted} transition hover:border-red-400/50 hover:text-red-300`}
-                title={dark ? "Switch to light mode" : "Switch to dark mode"}
-                aria-label="Toggle theme"
-              >
-                {dark ? <Sun size={17} /> : <Moon size={17} />}
-              </button>
-
-              <a
-                href="/auth/login"
-                className={`rounded-xl border ${border} px-3 py-2.5 text-xs font-semibold ${muted} transition hover:text-orange-300`}
-              >
-                Account
-              </a>
-            </div>
-          </div>
-        </header>
 
         <div className="mx-auto max-w-[1100px] px-4 py-9 sm:px-7 sm:py-12">
           {/* Page intro */}

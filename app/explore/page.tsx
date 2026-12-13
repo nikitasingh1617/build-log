@@ -99,13 +99,6 @@ export default function ExplorePage() {
     setDark(localStorage.getItem("build-log-theme") !== "light");
   }, []);
 
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem("build-log-theme", next ? "dark" : "light");
-    document.documentElement.dataset.theme = next ? "dark" : "light";
-    window.dispatchEvent(new CustomEvent("pin-theme-change", { detail: next ? "dark" : "light" }));
-  };
 
   useEffect(() => {
     let active = true;
@@ -198,23 +191,6 @@ export default function ExplorePage() {
       </div>
 
       <div className="relative z-10">
-        <header className={`sticky top-0 z-40 border-b ${border} ${dark ? "bg-[#0b0a09]/90" : "bg-[#fbf8f2]/90"} backdrop-blur-xl`}>
-          <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
-            <Link href="/" className="flex shrink-0 items-center gap-3">
-              <img src="/phoenix-mark.webp" alt="Phoenix bird" className="h-10 w-9 rounded-lg bg-black object-contain" />
-              <span className="text-lg font-black tracking-tight sm:text-xl">Phoenix <span className="text-[#e0a642]">Innovation Hub</span><span className={`ml-2 hidden rounded-md border ${border} px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>PIN</span></span>
-            </Link>
-            <nav className={`hidden items-center gap-6 text-sm font-semibold md:flex ${muted}`}>
-              <Link href="/" className="transition hover:text-[#e4b24f]">Home</Link>
-              <a href="/explore" className="text-[#e4b24f]">Explore</a>
-              <Link href="/#leaderboard" className="transition hover:text-[#e4b24f]">Leaderboard</Link>
-            </nav>
-            <div className="flex items-center gap-2">
-              <button onClick={toggleTheme} title="Toggle theme" aria-label="Toggle theme" className={`rounded-xl border ${border} p-2.5 ${muted}`}><Sun size={17} /></button>
-              <a href="/submit" className={`rounded-xl px-3.5 py-2.5 text-sm font-bold text-white transition ${action}`}><Sparkles size={15} className="mr-2 inline" />Ship a project</a>
-            </div>
-          </div>
-        </header>
 
         <section className="mx-auto max-w-[1480px] px-4 pb-8 pt-8 sm:px-7 sm:pt-11">
           <div className={`relative overflow-hidden rounded-[30px] border ${dark ? "border-[#a94c2e]/30 bg-[#17100d]" : "border-[#e9d7bd] bg-[#f3e9d9]"} px-6 py-8 sm:px-10 sm:py-10`}>
@@ -333,7 +309,7 @@ export default function ExplorePage() {
 
         <footer className={`border-t ${border} px-4 py-7 sm:px-7`}>
           <div className="mx-auto flex max-w-[1480px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Link href="/" className="flex items-center gap-2 text-sm font-black"><img src="/phoenix-mark.webp" alt="" className="h-7 w-6 rounded bg-black object-contain" />Phoenix <span className="text-[#dca342]">Innovation Hub</span><span className={`ml-1 text-xs font-medium ${muted}`}>· PIN Network</span></Link>
+            
             <p className={`text-xs ${muted}`}>Discover. Build. Rise together.</p>
             <Link href="/" className={`text-xs font-bold ${muted}`}>Back home ↑</Link>
           </div>

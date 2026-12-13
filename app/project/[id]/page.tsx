@@ -96,6 +96,9 @@ export default function ProjectDetailsPage() {
 
   useEffect(() => {
     setDark(localStorage.getItem("build-log-theme") !== "light");
+    const sync = (e: Event) => setDark((e as CustomEvent<string>).detail !== "light");
+    window.addEventListener("pin-theme-change", sync);
+    return () => window.removeEventListener("pin-theme-change", sync);
   }, []);
 
   const loadProject = useCallback(async () => {
@@ -216,8 +219,8 @@ export default function ProjectDetailsPage() {
     }
   };
 
-  const bg = dark ? "bg-[#100b0c] text-slate-100" : "bg-[#fffaf4] text-slate-900";
-  const panel = dark ? "border-white/[0.09] bg-[#1b1113]" : "border-slate-200 bg-white";
+  const bg = dark ? "bg-[#0b0b0a] text-slate-100" : "bg-[#fbf9f4] text-slate-900";
+  const panel = dark ? "border-white/[0.09] bg-[#121210]" : "border-slate-200 bg-white";
   const muted = dark ? "text-slate-400" : "text-slate-500";
   const border = dark ? "border-white/[0.09]" : "border-slate-200";
   const soft = dark ? "bg-white/[0.04]" : "bg-slate-50";
@@ -241,20 +244,6 @@ export default function ProjectDetailsPage() {
       )}
 
       <div className="relative z-10">
-        <header className={`sticky top-0 z-30 border-b ${border} ${dark ? "bg-[#100b0c]/85" : "bg-white/85"} backdrop-blur-xl`}>
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-7">
-            <Link href="/" className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500 via-amber-600 to-orange-400 text-xl font-black text-white">P</span>
-              <span className="text-xl font-black tracking-tight">
-                Phoenix <span className="bg-gradient-to-r from-red-400 to-amber-300 bg-clip-text text-transparent">Innovation Hub</span>
-                <span className={`ml-2 hidden rounded-md border ${border} px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>NIAT</span>
-              </span>
-            </Link>
-            <Link href="/" className={`inline-flex items-center gap-2 text-sm font-semibold ${muted} transition hover:text-orange-300`}>
-              <ArrowLeft size={16} /> Back to projects
-            </Link>
-          </div>
-        </header>
 
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-7 sm:py-12">
           {loading ? (
@@ -288,7 +277,7 @@ export default function ProjectDetailsPage() {
                   ) : (
                     <img src={projectFallbackImage(project)} alt={`${project.title} project preview`} className="absolute inset-0 h-full w-full object-cover" />
                   )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#100b0c]/80 via-transparent to-black/10" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b0a]/80 via-transparent to-black/10" />
                   <div className="absolute bottom-5 left-5 right-5 sm:bottom-8 sm:left-8">
                     <p className="text-xs font-bold uppercase tracking-[0.2em] text-orange-200">A NIAT student build</p>
                     <h1 className="mt-2 max-w-4xl text-3xl font-black tracking-tight text-white sm:text-5xl">{project.title}</h1>

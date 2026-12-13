@@ -571,17 +571,12 @@ export default function MessagesPage() {
   return (
     <main
       data-theme="dark"
-      className="min-h-screen bg-[#100b0c] text-slate-100"
+      className="min-h-screen bg-[#0b0b0a] text-slate-100"
     >
       <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <Link
-              href="/"
-              className="text-sm font-semibold text-orange-300 hover:text-orange-200"
-            >
-              ← Back to Phoenix Innovation Hub
-            </Link>
+            
 
             <h1 className="mt-3 text-3xl font-black tracking-tight">
               Your conversations
@@ -605,7 +600,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section className="grid min-h-[680px] overflow-hidden rounded-3xl border border-white/10 bg-[#1b1113] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <section className="grid min-h-[680px] overflow-hidden rounded-3xl border border-white/10 bg-[#121210] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]">
           <aside className="border-b border-white/10 lg:border-b-0 lg:border-r">
             <div className="border-b border-white/10 p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
