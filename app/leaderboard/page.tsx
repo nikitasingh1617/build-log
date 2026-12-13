@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { ArrowUpRight, Crown, Medal, Trophy } from "lucide-react";
 
-type Maker = { id: string; username: string; display_name: string | null; avatar_url: string | null; rep_points: number | null };
+type Maker = { id: string; username: string; full_name: string | null; avatar_url: string | null; rep_points: number | null };
 
 export default function LeaderboardPage() {
   const [makers, setMakers] = useState<Maker[]>([]);
