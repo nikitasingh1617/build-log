@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
@@ -480,10 +481,10 @@ export default function Home() {
       <div className="bl-dashboard-shell">
         {/* Left workspace navigation */}
         <aside className="bl-sidebar">
-          <a href="/" className="bl-brand">
+          <Link href="/" className="bl-brand">
             <span className="bl-brand-mark bl-brand-image"><img src="/phoenix-mark.webp" alt="Phoenix Innovation Hub phoenix emblem" /></span>
             <span className="bl-brand-name">Phoenix <span>Innovation Hub</span><small>PART OF PIN NETWORK</small></span>
-          </a>
+          </Link>
 
           <div className="bl-nav-label">WORKSPACE</div>
           <nav className="bl-nav">
@@ -571,7 +572,7 @@ export default function Home() {
             <section className="bl-welcome">
               <div className="bl-welcome-copy">
                 <div className="bl-eyebrow"><span /> THE NIAT BUILDER COMMUNITY</div>
-                <h1>Discover what we're <span>building.</span></h1>
+                <h1>Discover what we&apos;re <span>building.</span></h1>
                 <p>Projects, experiments and ideas from the people building at NIAT.</p>
               </div>
               <div className="bl-welcome-metrics">
@@ -671,7 +672,7 @@ export default function Home() {
             {/* Activity */}
             <section id="activity" className="bl-activity-section">
               <div className="bl-section-heading">
-                <div><span className="bl-section-kicker">COMMUNITY STREAM</span><h2>What's happening</h2></div>
+                <div><span className="bl-section-kicker">COMMUNITY STREAM</span><h2>What&apos;s happening</h2></div>
                 <Github size={19} />
               </div>
               <div className="bl-activity-card">

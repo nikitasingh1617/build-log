@@ -883,7 +883,7 @@ export default function ProfilePage() {
               </div>
               <h3 className="text-xl font-bold">The next big thing starts here.</h3>
               <p className={`mx-auto mt-2 max-w-md text-sm leading-6 ${muted}`}>
-                This builder hasn't published any projects yet.
+                This builder hasn&apos;t published any projects yet.
               </p>
               {isOwner && (
                 <Link

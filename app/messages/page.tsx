@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
@@ -575,12 +576,12 @@ export default function MessagesPage() {
       <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7">
         <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <a
+            <Link
               href="/"
               className="text-sm font-semibold text-orange-300 hover:text-orange-200"
             >
               ← Back to Phoenix Innovation Hub
-            </a>
+            </Link>
 
             <h1 className="mt-3 text-3xl font-black tracking-tight">
               Your conversations

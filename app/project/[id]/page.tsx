@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -242,16 +243,16 @@ export default function ProjectDetailsPage() {
       <div className="relative z-10">
         <header className={`sticky top-0 z-30 border-b ${border} ${dark ? "bg-[#100b0c]/85" : "bg-white/85"} backdrop-blur-xl`}>
           <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-7">
-            <a href="/" className="flex items-center gap-3">
+            <Link href="/" className="flex items-center gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500 via-amber-600 to-orange-400 text-xl font-black text-white">P</span>
               <span className="text-xl font-black tracking-tight">
                 Phoenix <span className="bg-gradient-to-r from-red-400 to-amber-300 bg-clip-text text-transparent">Innovation Hub</span>
                 <span className={`ml-2 hidden rounded-md border ${border} px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>NIAT</span>
               </span>
-            </a>
-            <a href="/" className={`inline-flex items-center gap-2 text-sm font-semibold ${muted} transition hover:text-orange-300`}>
+            </Link>
+            <Link href="/" className={`inline-flex items-center gap-2 text-sm font-semibold ${muted} transition hover:text-orange-300`}>
               <ArrowLeft size={16} /> Back to projects
-            </a>
+            </Link>
           </div>
         </header>
 
@@ -266,7 +267,7 @@ export default function ProjectDetailsPage() {
               <Code2 className="mx-auto text-red-300" size={34} />
               <h1 className="mt-5 text-2xl font-black">Project not found</h1>
               <p className={`mx-auto mt-2 max-w-md text-sm ${muted}`}>{error || "This project is not available."}</p>
-              <a href="/" className="mt-6 inline-flex rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white">Back to Phoenix Innovation Hub</a>
+              <Link href="/" className="mt-6 inline-flex rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white">Back to Phoenix Innovation Hub</Link>
             </div>
           ) : (
             <>
@@ -444,7 +445,7 @@ export default function ProjectDetailsPage() {
                       {project.sharing_mode === "open_source" && project.github_license_spdx_id && (
                         <div className="mt-5 rounded-xl border border-emerald-400/20 bg-emerald-500/10 p-3">
                           <p className="flex items-center gap-2 text-xs font-bold text-emerald-300"><ShieldCheck size={14} /> Licensed open source</p>
-                          <p className="mt-1 text-[11px] leading-5 text-emerald-200/70">Reuse and modification are governed by the repository's {project.github_license_spdx_id} license.</p>
+                          <p className="mt-1 text-[11px] leading-5 text-emerald-200/70">Reuse and modification are governed by the repository&apos;s {project.github_license_spdx_id} license.</p>
                         </div>
                       )}
                     </div>

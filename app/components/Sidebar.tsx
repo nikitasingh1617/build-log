@@ -18,7 +18,7 @@ export default function Sidebar({ collaboratorCount }: SidebarProps) {
             Build together
           </p>
           <h3 className="mt-2 text-xl font-black leading-tight">
-            Great projects don't happen alone.
+            Great projects don&apos;t happen alone.
           </h3>
           <p className="mt-2 text-xs leading-5 text-amber-100">
             Find teammates, explore ideas and connect with builders across NIAT.

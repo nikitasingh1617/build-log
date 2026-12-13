@@ -1,5 +1,6 @@
  "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight, Check, Code2, ExternalLink, Filter, Flame, Github,
@@ -199,12 +200,12 @@ export default function ExplorePage() {
       <div className="relative z-10">
         <header className={`sticky top-0 z-40 border-b ${border} ${dark ? "bg-[#0b0a09]/90" : "bg-[#fbf8f2]/90"} backdrop-blur-xl`}>
           <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-4 px-4 py-3 sm:px-7">
-            <a href="/" className="flex shrink-0 items-center gap-3">
+            <Link href="/" className="flex shrink-0 items-center gap-3">
               <img src="/phoenix-mark.webp" alt="Phoenix bird" className="h-10 w-9 rounded-lg bg-black object-contain" />
               <span className="text-lg font-black tracking-tight sm:text-xl">Phoenix <span className="text-[#e0a642]">Innovation Hub</span><span className={`ml-2 hidden rounded-md border ${border} px-1.5 py-0.5 align-middle text-[9px] font-bold tracking-[0.18em] sm:inline-block ${muted}`}>PIN</span></span>
-            </a>
+            </Link>
             <nav className={`hidden items-center gap-6 text-sm font-semibold md:flex ${muted}`}>
-              <a href="/" className="transition hover:text-[#e4b24f]">Home</a>
+              <Link href="/" className="transition hover:text-[#e4b24f]">Home</Link>
               <a href="/explore" className="text-[#e4b24f]">Explore</a>
               <a href="/#leaderboard" className="transition hover:text-[#e4b24f]">Leaderboard</a>
             </nav>
@@ -332,9 +333,9 @@ export default function ExplorePage() {
 
         <footer className={`border-t ${border} px-4 py-7 sm:px-7`}>
           <div className="mx-auto flex max-w-[1480px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <a href="/" className="flex items-center gap-2 text-sm font-black"><img src="/phoenix-mark.webp" alt="" className="h-7 w-6 rounded bg-black object-contain" />Phoenix <span className="text-[#dca342]">Innovation Hub</span><span className={`ml-1 text-xs font-medium ${muted}`}>· PIN Network</span></a>
+            <Link href="/" className="flex items-center gap-2 text-sm font-black"><img src="/phoenix-mark.webp" alt="" className="h-7 w-6 rounded bg-black object-contain" />Phoenix <span className="text-[#dca342]">Innovation Hub</span><span className={`ml-1 text-xs font-medium ${muted}`}>· PIN Network</span></Link>
             <p className={`text-xs ${muted}`}>Discover. Build. Rise together.</p>
-            <a href="/" className={`text-xs font-bold ${muted}`}>Back home ↑</a>
+            <Link href="/" className={`text-xs font-bold ${muted}`}>Back home ↑</Link>
           </div>
         </footer>
       </div>

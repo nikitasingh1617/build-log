@@ -374,7 +374,7 @@ export default function SubmitProjectPage() {
 
                 <p className={`mt-4 max-w-xl text-sm leading-7 sm:text-base ${muted}`}>
                   Pick a repository, tell your story, and let the NIAT community
-                  discover what you've been building.
+                  discover what you&apos;ve been building.
                 </p>
               </div>
 
@@ -676,7 +676,7 @@ export default function SubmitProjectPage() {
                       }} />
                     </label>
                   )}
-                  <p className={`mt-3 text-[11px] leading-5 ${muted}`}>No image? We'll automatically show a relevant project preview until you upload your own.</p>
+                  <p className={`mt-3 text-[11px] leading-5 ${muted}`}>No image? We&apos;ll automatically show a relevant project preview until you upload your own.</p>
                 </div>
               </div>
 
@@ -835,7 +835,7 @@ export default function SubmitProjectPage() {
                 <div className={`mt-3 flex items-start gap-2 rounded-xl ${subtle} p-3`}>
                   <ShieldCheck size={15} className="mt-0.5 shrink-0 text-orange-300" />
                   <p className={`text-[11px] leading-5 ${muted}`}>
-                    Your repository's actual GitHub license determines the permissions.
+                    Your repository&apos;s actual GitHub license determines the permissions.
                     Selecting a sharing option does not change its license.
                   </p>
                 </div>
@@ -856,7 +856,7 @@ export default function SubmitProjectPage() {
                 </select>
                 <p className={`mt-2 flex items-center gap-2 text-xs ${muted}`}>
                   <Users size={13} />
-                  Let other NIAT builders know if you're open to teaming up.
+                  Let other NIAT builders know if you&apos;re open to teaming up.
                 </p>
               </div>
 
