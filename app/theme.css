@@ -138,3 +138,23 @@ html[data-theme="light"] { --dash-bg:#f3f0e9; --dash-panel:#fbf9f4; --dash-text:
 .pin-confirm footer { justify-content:flex-end; }
 .pin-confirm .solid { background:#932721; border-color:#932721; color:#fff; }
 .pin-ownerbar { display:flex; justify-content:flex-end; width:100%; max-width:1152px; margin:0 auto; padding:20px 16px 0; }
+
+/* README, laid out like GitHub */
+.pin-readme { max-height:70vh; overflow:auto; overflow-wrap:break-word; font-size:14px; line-height:1.65; color:var(--dash-text); }
+.pin-readme :is(h1,h2,h3,h4) { margin:22px 0 12px; font-weight:700; line-height:1.3; }
+.pin-readme h1 { font-size:1.8em; } .pin-readme h2 { font-size:1.4em; } .pin-readme h3 { font-size:1.15em; }
+.pin-readme :is(h1,h2) { padding-bottom:6px; border-bottom:1px solid var(--dash-border); }
+.pin-readme :is(p,ul,ol,table,blockquote,.pin-code) { margin:0 0 14px; }
+.pin-readme ul { list-style:disc; padding-left:24px; } .pin-readme ol { list-style:decimal; padding-left:24px; }
+.pin-readme a { color:var(--pin-gold-soft); text-decoration:underline; }
+.pin-readme .anchor { display:none; }
+.pin-readme img { display:inline-block; max-width:100%; }
+.pin-readme blockquote { padding-left:14px; border-left:3px solid var(--dash-border); color:var(--dash-muted); }
+.pin-readme table { display:block; overflow:auto; border-collapse:collapse; }
+.pin-readme :is(th,td) { padding:6px 12px; border:1px solid var(--dash-border); }
+.pin-readme code { font-family:ui-monospace,Consolas,monospace; font-size:.9em; background:rgb(150 130 90 / .15); border-radius:5px; padding:2px 5px; }
+.pin-readme pre { overflow:auto; padding:16px 72px 16px 16px; border:1px solid var(--dash-border); border-radius:10px; background:var(--dash-bg); }
+.pin-readme pre code { padding:0; background:none; }
+.pin-code { position:relative; }
+.pin-code button { position:absolute; top:8px; right:8px; padding:4px 10px; border:1px solid var(--dash-border); border-radius:6px; background:var(--dash-panel); font-size:12px; }
+.pin-readme :is(.pl-k,.pl-mi) { color:#c4574b; } .pin-readme :is(.pl-s,.pl-pds) { color:var(--pin-gold-soft); } .pin-readme .pl-c { color:var(--dash-muted); }

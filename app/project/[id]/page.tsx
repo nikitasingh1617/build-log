@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ReadmeView from "@/app/components/ReadmeView";
 import OwnerBar from "@/app/components/OwnerBar";
 import ProjectMedia from "@/app/components/ProjectMedia";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -169,7 +170,7 @@ export default function ProjectDetailsPage() {
       try {
         const response = await fetch(
           `https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/readme`,
-          { headers: { Accept: "application/vnd.github.raw+json" } }
+          { headers: { Accept: "application/vnd.github.html+json" } }
         );
         if (!response.ok) throw new Error("README unavailable");
         const content = await response.text();
@@ -375,7 +376,7 @@ export default function ProjectDetailsPage() {
                         {readmeLoading ? (
                           <p className={`flex items-center gap-2 text-sm ${muted}`}><RefreshCw size={15} className="animate-spin" /> Loading README from GitHub...</p>
                         ) : readme ? (
-                          <pre className={`max-h-[520px] overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-6 ${muted}`}>{readme}</pre>
+                          <ReadmeView html={readme} repoUrl={(project?.github_repo_url || "").trim()} />
                         ) : (
                           <p className={`text-sm ${muted}`}>
                             {repo ? "No README was found in this public repository." : "A GitHub repository link has not been added to this project."}
