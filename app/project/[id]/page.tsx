@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import OwnerBar from "@/app/components/OwnerBar";
 import ProjectMedia from "@/app/components/ProjectMedia";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
@@ -229,6 +230,7 @@ export default function ProjectDetailsPage() {
 
   return (
     <main className={`${bg} relative min-h-screen overflow-hidden transition-colors duration-300`}>
+      {project && <OwnerBar id={project.id} authorId={project.author_id} />}
       {dark && (
         <div className="pointer-events-none fixed inset-0 overflow-hidden">
           <div className="absolute -left-40 top-20 h-96 w-96 rounded-full bg-red-700/[0.10] blur-[130px]" />

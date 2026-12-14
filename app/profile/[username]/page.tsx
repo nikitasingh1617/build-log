@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import ProjectCards from "@/app/components/ProjectCards";
 import {
   Github,
   ArrowUpRight,
@@ -845,95 +846,7 @@ export default function ProfilePage() {
               )}
             </div>
           ) : (
-            <div className="grid gap-5 md:grid-cols-2">
-              {projects.map((project, index) => (
-                <article
-                  key={project.id}
-                  className={`overflow-hidden rounded-2xl border ${panel} transition hover:-translate-y-0.5 hover:border-red-400/30`}
-                >
-                  <div className="relative flex h-36 items-center justify-center overflow-hidden bg-gradient-to-br from-red-500/15 via-slate-800 to-orange-500/10">
-                    <div className={`grid h-14 w-14 place-items-center rounded-2xl border ${border} bg-black/10 text-red-300`}>
-                      <FolderGit2 size={26} />
-                    </div>
-
-                    <span className="absolute left-4 top-4 rounded-full border border-white/10 bg-black/25 px-3 py-1 text-[10px] font-bold tracking-wider text-white/80">
-                      PROJECT {String(index + 1).padStart(2, "0")}
-                    </span>
-
-                    {project.sharing_mode === "open_source" && (
-                      <span className="absolute right-4 top-4 rounded-full border border-emerald-400/20 bg-emerald-500/15 px-3 py-1 text-[10px] font-bold text-emerald-300">
-                        OPEN SOURCE
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="p-5 sm:p-6">
-                    <h3 className="text-lg font-bold">{project.title}</h3>
-
-                    {project.tagline && (
-                      <p className="mt-2 text-sm font-medium text-orange-500">
-                        {project.tagline}
-                      </p>
-                    )}
-
-                    <p className={`mt-3 line-clamp-3 min-h-[60px] text-sm leading-6 ${muted}`}>
-                      {project.description ||
-                        "A project built and shared on Phoenix Innovation Hub."}
-                    </p>
-
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {(project.tags || []).slice(0, 4).map((tag) => (
-                        <span
-                          key={tag}
-                          className={`rounded-lg border ${border} ${soft} px-2.5 py-1 text-xs ${secondary}`}
-                        >
-                          {tag}
-                        </span>
-                      ))}
-
-                      {project.github_language && (
-                        <span className="rounded-lg border border-red-400/20 bg-red-500/10 px-2.5 py-1 text-xs text-red-400">
-                          {project.github_language}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className={`mt-5 flex items-center justify-between border-t ${border} pt-4`}>
-                      <span className={`flex items-center gap-2 text-sm ${muted}`}>
-                        <Star size={15} className="text-amber-400" />
-                        {project.upvotes_count || 0} upvotes
-                      </span>
-
-                      <div className="flex items-center gap-2">
-                        {project.github_repo_url && (
-                          <a
-                            href={project.github_repo_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label="Open GitHub repository"
-                            className={`rounded-lg border ${border} p-2.5 ${muted} hover:text-red-400`}
-                          >
-                            <Github size={17} />
-                          </a>
-                        )}
-
-                        {project.live_demo_url && (
-                          <a
-                            href={project.live_demo_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            aria-label="Open live demo"
-                            className={`rounded-lg border ${border} p-2.5 ${muted} hover:text-orange-500`}
-                          >
-                            <ArrowUpRight size={17} />
-                          </a>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+            <ProjectCards projects={projects} owner={isOwner} onDeleted={(id) => setProjects((list) => list.filter((item) => item.id !== id))} />
           )}
         </section>
 
