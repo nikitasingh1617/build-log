@@ -76,6 +76,7 @@ export async function GET() {
         forks: repo.forks_count,
         updated_at: repo.updated_at,
         default_branch: repo.default_branch,
+        homepage: repo.homepage,
         license: repo.license
           ? {
               name: repo.license.name,

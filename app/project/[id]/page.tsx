@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ProjectMedia from "@/app/components/ProjectMedia";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import {
@@ -457,6 +458,7 @@ export default function ProjectDetailsPage() {
           )}
         </div>
       </div>
+      {project && <ProjectMedia project={project} />}
     </main>
   );
 }

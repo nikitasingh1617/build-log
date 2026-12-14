@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useRef, useEffect, useMemo, useState } from "react";
+import { readReadme } from "@/lib/readme";
 import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -33,6 +34,7 @@ type Repository = {
   name: string;
   full_name: string;
   description: string | null;
+  homepage?: string | null;
   url: string;
   language: string | null;
   stars: number;
@@ -65,6 +67,9 @@ export default function SubmitProjectPage() {
   const [tagline, setTagline] = useState("");
   const [description, setDescription] = useState("");
   const [liveUrl, setLiveUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [autofill, setAutofill] = useState("");
+  const chosen = useRef(0);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState("");
   const [tags, setTags] = useState<string[]>([]);
@@ -122,6 +127,18 @@ export default function SubmitProjectPage() {
     setDescription(repo.description || "");
     setTags(repo.language ? [repo.language.toLowerCase()] : []);
     setSharingMode("showcase");
+    setLiveUrl(repo.homepage?.trim() || "");
+    setVideoUrl("");
+    chosen.current = repo.id;
+    setAutofill("Reading the README…");
+    readReadme(repo.full_name).then((found) => {
+      if (chosen.current !== repo.id) return;
+      // Never overwrite anything typed while the README was loading.
+      setDescription((now) => (now && now !== repo.description ? now : found.description || now));
+      setTagline((now) => now || found.description.slice(0, 160));
+      setLiveUrl((now) => now || found.demo);
+      setAutofill(found.description || found.demo ? "Filled from your README. Edit anything you like." : "No description or demo link found in the README.");
+    }).catch(() => setAutofill("Could not read the README. Fill the fields in yourself."));
   }
 
   function addTag() {
@@ -217,6 +234,7 @@ export default function SubmitProjectPage() {
           github_license_spdx_id: selectedRepo.license?.spdx_id || null,
           sharing_mode: sharingMode,
           live_demo_url: liveUrl.trim() || null,
+          ...(videoUrl.trim() ? { video_url: videoUrl.trim() } : {}),
           thumbnail_url: thumbnailUrl,
           tags,
           collab_status: collabStatus,
@@ -646,6 +664,12 @@ export default function SubmitProjectPage() {
                   />
                 </div>
               </div>
+
+              <label className="block text-sm font-bold">
+                  Demo video link <span className={`font-normal ${muted}`}>(optional)</span>
+                  <input type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="YouTube, Loom, Google Drive or .mp4 link" className={`${inputStyle} mt-2`} />
+                  {autofill && <span role="status" className={`mt-2 block text-xs font-normal ${muted}`}>{autofill}</span>}
+              </label>
 
               {/* Tags */}
               <div>

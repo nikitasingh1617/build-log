@@ -118,3 +118,6 @@ html[data-theme="light"] { --dash-bg:#f3f0e9; --dash-panel:#fbf9f4; --dash-text:
 .pin-menu .danger, .pin-menu [role=alert] { color:#c4574b; }
 .pin-notice { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border:1px solid var(--pin-gold); border-radius:999px; font-size:13px; white-space:nowrap; }
 .pin-notice b { min-width:20px; padding:0 6px; border-radius:10px; background:#a92e27; color:#fff; text-align:center; }
+
+.pin-media { display:grid; gap:16px; justify-items:start; width:100%; max-width:960px; margin:0 auto; padding:24px 16px 64px; }
+.pin-video { width:100%; aspect-ratio:16/9; border:0; border-radius:14px; background:#000; }
