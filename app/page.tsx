@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import { Settings } from "lucide-react";
 import Brand from "./components/Brand";
+import UnreadNotice from "./components/UnreadNotice";
+import { Badge, useUnread } from "./messages/extras";
 import { createClient } from "@/lib/supabase/client";
 import ProjectCard from "./components/ProjectCard";
 
@@ -136,6 +138,7 @@ export default function Home() {
   const [leaderboard, setLeaderboard] = useState<Profile[]>([]);
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const unreadTotal = Object.values(useUnread(supabase, user?.id)).reduce((a, b) => a + b, 0);
   const [userVotes, setUserVotes] = useState<string[]>([]);
   const [sort, setSort] = useState<"trending" | "newest">("newest");
   const [search, setSearch] = useState("");
@@ -482,7 +485,7 @@ export default function Home() {
           <nav className="bl-nav">
             <Link className="active" href="/"><Compass size={17} />Dashboard</Link>
             <a href="/explore"><Search size={17} />Explore</a>
-            <a href="/messages"><MessageCircle size={17} />Messages</a>
+            <a href="/messages"><MessageCircle size={17} />Messages<Badge n={unreadTotal} /></a>
             <a href="/leaderboard"><Trophy size={17} />Leaderboard</a>
             <a href="#activity"><Zap size={17} />Build stream</a>
             <a href="/about"><Compass size={17} />About PIN</a>
@@ -536,6 +539,7 @@ export default function Home() {
               <kbd>⌘ K</kbd>
             </div>
             <div className="bl-topbar-actions">
+              <UnreadNotice total={unreadTotal} />
               <a href="/explore">Explore</a>
               {user ? (
                 <a href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`} className="bl-topbar-profile">

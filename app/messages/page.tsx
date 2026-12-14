@@ -14,6 +14,7 @@ import {
   Send,
 } from "lucide-react";
 import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, useUnread } from "./extras";
+import { ChatMenu, useChatState } from "./controls";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -74,6 +75,9 @@ export default function MessagesPage() {
 
   const [suggest, setSuggest] = useState(false);
   const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
+  const [version, setVersion] = useState(0);
+  const chatState = useChatState(supabase, user?.id, activeConversation?.id, version);
+  const visibleMessages = messages.filter((m) => m.created_at > (chatState[m.conversation_id]?.cleared_at || ""));
   const unread = useUnread(supabase, user?.id, activeConversation?.id, messages.length);
   const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
 
@@ -675,7 +679,7 @@ export default function MessagesPage() {
               ) : tab === "direct" ? (
                 <>
                   {([["Your chats", "direct", "Search a student above to start chatting."], ["Groups", "group", "No groups yet."]] as const).map(([title, type, empty]) => {
-                    const rows = conversations.filter((c) => c.type === type).map((c) => {
+                    const rows = conversations.filter((c) => c.type === type && (!chatState[c.id]?.hidden || unread[c.id] || c.id === activeConversation?.id)).map((c) => {
                       const other = (members[c.id] || []).find((person) => person.id !== user?.id);
                       return { id: c.id, name: type === "group" ? c.name || "Group" : other?.full_name || other?.username || "Conversation", url: type === "group" ? null : other?.avatar_url };
                     });
@@ -751,6 +755,17 @@ export default function MessagesPage() {
           </aside>
 
           <div className="pin-chat-col flex min-h-[560px] flex-col">
+            {activeConversation && user && (
+              <ChatMenu key={activeConversation.id} supabase={supabase} chat={activeConversation} userId={user.id} people={profiles} onDone={async (close) => {
+                setVersion((v) => v + 1);
+                if (close) setActiveConversation(null);
+                await loadData(user.id);
+                if (!close) {
+                  const { data } = await supabase.from("conversations").select("*").eq("id", activeConversation.id).maybeSingle();
+                  if (data) setActiveConversation(data as Conversation);
+                }
+              }} />
+            )}
             <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-5 py-4">
               <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-orange-300">
                 {activeProject ? (
@@ -769,7 +784,7 @@ export default function MessagesPage() {
                   {activeProject
                     ? "Public project discussion"
                     : activeConversation
-                      ? "Private conversation"
+                      ? (activeConversation?.type === "group" ? "Group chat" : "Private conversation")
                       : "Select a student or project to get started"}
                 </p>
                 {activeConversation && (
@@ -805,8 +820,8 @@ export default function MessagesPage() {
                     project discussion to talk with the community.
                   </p>
                 </div>
-              ) : messages.length ? (
-                messages.map((message) => {
+              ) : visibleMessages.length ? (
+                visibleMessages.map((message) => {
                   const mine = message.sender_id === user?.id;
 
                   const sender = profiles.find(
@@ -925,7 +940,7 @@ export default function MessagesPage() {
           </div>
           {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
         </section>
-        {activeConversation && <ChatDetails key={activeConversation.id} messages={messages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => {
+        {activeConversation && <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => {
           setPreview({ chat: activeConversation.id, id });
           document.querySelector(".pin-chat-grid")?.scrollIntoView({ behavior: "smooth" });
         }} />}

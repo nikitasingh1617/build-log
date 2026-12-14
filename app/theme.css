@@ -38,7 +38,6 @@ html[data-theme="light"] { color-scheme: light; }
 body { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; }
 .pin-main-content { display:flex; flex-direction:column; flex:1 0 auto; min-height:0; }
 .pin-main-content:not(:has(.bl-sidebar)) > main { flex:1 0 auto; min-height:0; }
-.pin-chat-list, .pin-chat-log { overscroll-behavior: contain; }
 
 .pin-badge { margin-left:auto; display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:#a92e27; color:#fff; font-size:11px; font-weight:700; }
 .pin-group { display:grid; gap:8px; padding:8px 4px; font-size:13px; }
@@ -104,3 +103,18 @@ html[data-theme="light"] { --dash-bg:#f3f0e9; --dash-panel:#fbf9f4; --dash-text:
 .pin-list { display:grid; gap:8px; margin:12px 16px; padding:16px 12px; border:1px solid var(--dash-border); border-radius:14px; }
 .pin-list h2 { padding:0 4px; font-size:14px; font-weight:700; }
 .pin-chat-side > div input:focus, .pin-chat-side > div input:focus-visible { outline:none; box-shadow:none; } .pin-chat-side > div > div:focus-within { border-color:var(--pin-gold); }
+
+/* Wheel scrolling passes from the chat to the page; slim panel scrollbars */
+.pin-chat-side, .pin-chat-log, .pin-details ul { overscroll-behavior:auto; scrollbar-width:thin; scrollbar-color:rgb(150 130 90 / .35) transparent; }
+.pin-chat-col { position:relative; }
+.pin-menu { position:absolute; z-index:20; top:18px; right:16px; font-size:13px; }
+.pin-menu summary { cursor:pointer; list-style:none; padding:8px 14px; border:1px solid var(--dash-border); border-radius:8px; background:var(--dash-panel); font-weight:700; }
+.pin-menu > div { position:absolute; right:0; top:44px; display:grid; gap:10px; width:min(340px,80vw); max-height:460px; overflow-y:auto; padding:16px; border:1px solid var(--dash-border); border-radius:14px; background:var(--dash-panel); box-shadow:0 16px 40px rgb(0 0 0 / .3); }
+.pin-menu span { display:flex; align-items:center; gap:8px; }
+.pin-menu span > :first-child { flex:1; min-width:0; }
+.pin-menu small { color:var(--pin-gold-soft); }
+.pin-menu input:not([type=checkbox]), .pin-menu select { padding:8px; border:1px solid var(--dash-border); border-radius:8px; background:var(--dash-bg); color:var(--dash-text); }
+.pin-menu button { padding:6px 10px; border:1px solid var(--dash-border); border-radius:8px; text-align:left; }
+.pin-menu .danger, .pin-menu [role=alert] { color:#c4574b; }
+.pin-notice { display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border:1px solid var(--pin-gold); border-radius:999px; font-size:13px; white-space:nowrap; }
+.pin-notice b { min-width:20px; padding:0 6px; border-radius:10px; background:#a92e27; color:#fff; text-align:center; }

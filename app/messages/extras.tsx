@@ -11,7 +11,7 @@ export function useUnread(supabase: SupabaseClient, userId?: string, activeId?: 
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!userId) return;
-    const channel = supabase.channel(`unread-${userId}`)
+    const channel = supabase.channel(`unread-${userId}-${Math.random()}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => setTick((t) => t + 1))
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
@@ -20,6 +20,7 @@ export function useUnread(supabase: SupabaseClient, userId?: string, activeId?: 
     if (!userId) return;
     (async () => {
       if (activeId) await supabase.from("conversation_reads").upsert({ user_id: userId, conversation_id: activeId, last_read_at: new Date().toISOString() });
+      if (activeId) await supabase.from("conversation_reads").update({ hidden: false }).eq("user_id", userId).eq("conversation_id", activeId);
       const { data } = await supabase.rpc("unread_counts");
       setUnread(Object.fromEntries(((data || []) as { conversation_id: string; total: number }[]).map((r) => [r.conversation_id, Number(r.total)])));
     })();
