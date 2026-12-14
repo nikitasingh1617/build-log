@@ -91,3 +91,16 @@ body { display:flex; flex-direction:column; min-height:100vh; min-height:100dvh;
 }
 html { --dash-bg:#0b0b0a; --dash-panel:#121210; --dash-text:#f4f0e8; --dash-muted:#aaa397; --dash-border:rgba(220,205,174,.13); }
 html[data-theme="light"] { --dash-bg:#f3f0e9; --dash-panel:#fbf9f4; --dash-text:#201d18; --dash-muted:#71695d; --dash-border:rgba(62,48,30,.13); }
+
+/* Chat sidebar: separate, spacious sections and name suggestions */
+.pin-suggest { display:grid; gap:4px; margin:0 16px 12px; padding:8px; border:1px solid var(--dash-border); border-radius:12px; background:var(--dash-bg); }
+.pin-suggest > p, .pin-list > p { padding:4px; font-size:13px; color:var(--dash-muted); }
+.pin-suggest button, .pin-list > button { display:flex; align-items:center; gap:12px; width:100%; padding:10px; border-radius:10px; text-align:left; font-size:14px; }
+.pin-suggest button > span:last-child { display:grid; }
+.pin-suggest small { color:var(--dash-muted); }
+.pin-suggest button:is(:hover,:focus-visible), .pin-list > button:hover, .pin-list > button.selected { background:rgb(201 164 91 / .14); }
+.pin-face { display:grid; place-items:center; flex:0 0 38px; height:38px; overflow:hidden; border-radius:50%; background:rgb(169 46 39 / .16); font-weight:700; }
+.pin-face img { width:100%; height:100%; object-fit:cover; }
+.pin-list { display:grid; gap:8px; margin:12px 16px; padding:16px 12px; border:1px solid var(--dash-border); border-radius:14px; }
+.pin-list h2 { padding:0 4px; font-size:14px; font-weight:700; }
+.pin-chat-side > div input:focus, .pin-chat-side > div input:focus-visible { outline:none; box-shadow:none; } .pin-chat-side > div > div:focus-within { border-color:var(--pin-gold); }

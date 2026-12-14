@@ -127,3 +127,42 @@ export function ChatDetails({ messages, people, projects, onOpen }: { messages: 
     </div>
   );
 }
+
+type Face = Person & { avatar_url: string | null };
+
+function Avatar({ url, name }: { url?: string | null; name: string }) {
+  return <span className="pin-face">{url ? <img src={url} alt="" /> : name.slice(0, 1).toUpperCase()}</span>;
+}
+
+export function Suggestions({ people, onPick }: { people: Face[]; onPick: (person: Face) => void }) {
+  return (
+    <div className="pin-suggest" aria-label="Student suggestions">
+      {people.length ? people.slice(0, 8).map((p) => (
+        <button type="button" key={p.id} onClick={() => onPick(p)}>
+          <Avatar url={p.avatar_url} name={p.full_name || p.username} />
+          <span><strong>{p.full_name || p.username}</strong><small>@{p.username}</small></span>
+        </button>
+      )) : <p>No students match that name.</p>}
+    </div>
+  );
+}
+
+export function ChatList({ title, empty, rows, activeId, unread, onOpen, children }: {
+  title: string; empty: string; rows: { id: string; name: string; url?: string | null }[];
+  activeId?: string; unread: Record<string, number>; onOpen: (id: string) => void; children?: React.ReactNode;
+}) {
+  return (
+    <section className="pin-list">
+      <h2>{title}</h2>
+      {children}
+      {rows.map((row) => (
+        <button type="button" key={row.id} className={row.id === activeId ? "selected" : ""} onClick={() => onOpen(row.id)}>
+          <Avatar url={row.url} name={row.name} />
+          <strong>{row.name}</strong>
+          <Badge n={unread[row.id]} />
+        </button>
+      ))}
+      {!rows.length && <p>{empty}</p>}
+    </section>
+  );
+}

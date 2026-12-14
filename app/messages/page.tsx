@@ -13,7 +13,7 @@ import {
   Search,
   Send,
 } from "lucide-react";
-import { Badge, ChatDetails, MessageBody, NewGroup, ProjectPane, ShareProject, useUnread } from "./extras";
+import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, useUnread } from "./extras";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -72,6 +72,7 @@ export default function MessagesPage() {
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState("idle");
 
+  const [suggest, setSuggest] = useState(false);
   const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
   const unread = useUnread(supabase, user?.id, activeConversation?.id, messages.length);
   const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
@@ -555,10 +556,6 @@ export default function MessagesPage() {
     project.title.toLowerCase().includes(search.toLowerCase())
   );
 
-  const directConversations = conversations.filter(
-    (conversation) => conversation.type !== "project"
-  );
-
   const projectConversations = conversations.filter(
     (conversation) => conversation.type === "project"
   );
@@ -608,7 +605,7 @@ export default function MessagesPage() {
         )}
 
         <section className={`${shown ? "has-project " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
-          <aside className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
+          <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
                 <button
@@ -650,7 +647,9 @@ export default function MessagesPage() {
 
                 <input
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => { setSearch(e.target.value); setSuggest(true); }}
+                  onFocus={() => setSuggest(true)}
+                  onKeyDown={(e) => { if (e.key === "Escape") setSuggest(false); }}
                   placeholder={
                     tab === "direct"
                       ? "Find a student..."
@@ -662,6 +661,12 @@ export default function MessagesPage() {
             </div>
 
             <div className="pin-chat-list max-h-[560px] space-y-1 overflow-y-auto p-2">
+              {suggest && tab === "direct" && <Suggestions people={visiblePeople} onPick={(person) => {
+                setSuggest(false);
+                setSearch("");
+                void startDirect(person);
+              }} />}
+
               {loading ? (
                 <div className="p-8 text-center text-sm text-slate-400">
                   <Loader2 className="mx-auto mb-2 animate-spin" />
@@ -669,90 +674,26 @@ export default function MessagesPage() {
                 </div>
               ) : tab === "direct" ? (
                 <>
-                  <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">
-                    Start a conversation
-                  </p>
-
-                  {visiblePeople.slice(0, 30).map((person) => (
-                    <button
-                      key={person.id}
-                      onClick={() => startDirect(person)}
-                      disabled={starting}
-                      className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition hover:bg-white/[0.05] disabled:opacity-50"
-                    >
-                      {person.avatar_url ? (
-                        <img
-                          src={person.avatar_url}
-                          alt=""
-                          className="h-9 w-9 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="grid h-9 w-9 place-items-center rounded-full bg-red-500/20 text-sm font-bold text-red-200">
-                          {initials(person.username)}
-                        </span>
-                      )}
-
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">
-                          {person.full_name || person.username}
-                        </span>
-                        <span className="text-xs text-slate-500">
-                          @{person.username}
-                        </span>
-                      </span>
-
-                      <Plus size={15} className="text-slate-500" />
-                    </button>
-                  ))}
-
-                  <div className="my-2 border-t border-white/[0.07]" />
-
-                  <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">
-                    Your chats
-                  </p>
-
-                  <NewGroup supabase={supabase} people={profiles.filter((p) => p.id !== user?.id)} onCreated={async (id) => {
+                  {([["Your chats", "direct", "Search a student above to start chatting."], ["Groups", "group", "No groups yet."]] as const).map(([title, type, empty]) => {
+                    const rows = conversations.filter((c) => c.type === type).map((c) => {
+                      const other = (members[c.id] || []).find((person) => person.id !== user?.id);
+                      return { id: c.id, name: type === "group" ? c.name || "Group" : other?.full_name || other?.username || "Conversation", url: type === "group" ? null : other?.avatar_url };
+                    });
+                    return (
+                      <ChatList key={type} title={title} empty={empty} rows={rows} activeId={activeConversation?.id} unread={unread} onOpen={(id) => {
+                        setActiveConversation(conversations.find((c) => c.id === id) || null);
+                        setActiveProject(null);
+                      }}>
+                        {type === "group" && <NewGroup supabase={supabase} people={profiles.filter((p) => p.id !== user?.id)} onCreated={async (id) => {
                     if (!user) return;
                     await loadData(user.id);
                     const { data } = await supabase.from("conversations").select("*").eq("id", id).single();
                     setActiveProject(null);
                     setActiveConversation(data as Conversation);
-                  }} />
-                  {directConversations.map((conversation) => {
-                    const other = conversation.type === "group"
-                      ? { full_name: conversation.name || "Group", username: "group", avatar_url: null }
-                      : (members[conversation.id] || []).find((person) => person.id !== user?.id);
-
-                    return (
-                      <button
-                        key={conversation.id}
-                        onClick={() => {
-                          setActiveConversation(conversation);
-                          setActiveProject(null);
-                        }}
-                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left ${
-                          activeConversation?.id === conversation.id
-                            ? "bg-red-500/15"
-                            : "hover:bg-white/[0.05]"
-                        }`}
-                      >
-                        <span className="grid h-9 w-9 place-items-center rounded-full bg-red-500/15 text-red-300">
-                          {initials(other?.username || "C")}
-                        </span>
-
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                          {other?.full_name || other?.username || "Student"}
-                        </span>
-                        <Badge n={unread[conversation.id]} />
-                      </button>
+                  }} />}
+                      </ChatList>
                     );
                   })}
-
-                  {!directConversations.length && (
-                    <p className="px-3 py-2 text-xs text-slate-500">
-                      Your conversations will appear here.
-                    </p>
-                  )}
                 </>
               ) : (
                 <>
