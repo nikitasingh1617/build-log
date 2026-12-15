@@ -1,0 +1,98 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { admin, decrypt, gh, repoOf } from "@/lib/collab";
+
+type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; path?: string; content?: string; message?: string; title?: string };
+const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
+const safePath = (p = "") => (p.split("/").some((part) => part === ".." || part === ".git") || p.length > 300 ? null : p.replace(/^\/+|\/+$/g, ""));
+
+export async function POST(request: Request) {
+  const body = (await request.json().catch(() => null)) as Body | null;
+  if (!body?.projectId || !body.action) return fail("Bad request.");
+  const user = (await (await createClient()).auth.getUser()).data.user;
+  if (!user) return fail("Sign in first.", 401);
+
+  const db = admin();
+  const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode").eq("id", body.projectId).maybeSingle();
+  const repo = repoOf(project?.github_repo_url);
+  if (!project || !repo || project.sharing_mode !== "open_source") return fail("This project is not open for collaboration.", 404);
+  const isOwner = project.author_id === user.id;
+  const { data: row } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
+  let token: string | null = null;
+  try { token = row ? decrypt(row.token_enc) : null; } catch { token = null; }
+  if (body.action === "status") return NextResponse.json({ ready: Boolean(token) });
+  if (!token) return fail("The owner has not enabled collaboration yet.", 409);
+  const base = `/repos/${repo.owner}/${repo.repo}`;
+
+  if (body.action === "respond") {
+    if (!isOwner) return fail("Only the owner can do that.", 403);
+    await db.from("collab_requests").update({ status: body.approve ? "approved" : "declined" }).eq("id", body.requestId).eq("project_id", project.id);
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "merge" || body.action === "decline") {
+    if (!isOwner) return fail("Only the owner can do that.", 403);
+    const { data: change } = await db.from("change_requests").select("*").eq("id", body.changeId).eq("project_id", project.id).eq("status", "open").maybeSingle();
+    if (!change) return fail("That merge request is no longer open.", 404);
+    const res = body.action === "merge"
+      ? await gh(token, `${base}/pulls/${change.pr_number}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash" }) })
+      : await gh(token, `${base}/pulls/${change.pr_number}`, { method: "PATCH", body: JSON.stringify({ state: "closed" }) });
+    if (!res.ok) return fail(`GitHub refused: ${(await res.json().catch(() => ({}))).message || res.status}`, 502);
+    await db.from("change_requests").update({ status: body.action === "merge" ? "merged" : "declined" }).eq("id", change.id);
+    return NextResponse.json({ ok: true });
+  }
+
+  // Everything below is for the owner or an approved collaborator, and only ever touches their own branch.
+  if (!isOwner) {
+    const { data: ok } = await db.from("collab_requests").select("id").eq("project_id", project.id).eq("requester_id", user.id).eq("status", "approved").maybeSingle();
+    if (!ok) return fail("The owner has not approved you yet.", 403);
+  }
+  const { data: me } = await db.from("profiles").select("username, full_name").eq("id", user.id).maybeSingle();
+  const login = me?.username || "contributor";
+  const branch = `pin/${login.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
+  const repoInfo = await (await gh(token, base)).json();
+  const defaultBranch: string = repoInfo.default_branch;
+  const branchRes = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(branch).replace(/%2F/g, "/")}`);
+  const ref = branchRes.ok ? branch : defaultBranch;
+  const path = safePath(body.path);
+  if (path === null) return fail("Invalid path.");
+
+  if (body.action === "tree" || body.action === "file") {
+    const res = await gh(token, `${base}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(ref)}`);
+    if (!res.ok) return fail("Could not open that path.", res.status === 404 ? 404 : 502);
+    const data = await res.json();
+    if (body.action === "tree") return NextResponse.json({ branch: ref, items: Array.isArray(data) ? data.map((i: { name: string; path: string; type: string }) => ({ name: i.name, path: i.path, type: i.type })) : [] });
+    if (Array.isArray(data) || data.type !== "file" || data.size > 200_000) return fail("Only text files up to 200 KB can be edited here.");
+    return NextResponse.json({ content: Buffer.from(data.content, "base64").toString("utf8"), branch: ref });
+  }
+  if (body.action === "commit") {
+    const message = (body.message || "").trim().slice(0, 200);
+    if (!path || !message || typeof body.content !== "string" || body.content.length > 200_000) return fail("A file, message and content are required.");
+    if (!branchRes.ok) {
+      const head = await (await gh(token, `${base}/git/ref/heads/${defaultBranch}`)).json();
+      const made = await gh(token, `${base}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: head.object?.sha }) });
+      if (!made.ok) return fail("Could not create your branch.", 502);
+    }
+    const existing = await gh(token, `${base}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`);
+    const sha = existing.ok ? (await existing.json()).sha : undefined;
+    const put = await gh(token, `${base}/contents/${path.split("/").map(encodeURIComponent).join("/")}`, { method: "PUT", body: JSON.stringify({
+      message, branch, sha, content: Buffer.from(body.content, "utf8").toString("base64"),
+      author: { name: me?.full_name || login, email: `${login}@users.noreply.github.com` } }) });
+    if (!put.ok) return fail(`GitHub refused: ${(await put.json().catch(() => ({}))).message || put.status}`, 502);
+    return NextResponse.json({ ok: true, branch });
+  }
+  if (body.action === "request_merge") {
+    const title = (body.title || "").trim().slice(0, 120);
+    if (!title) return fail("Add a title for your merge request.");
+    if (!branchRes.ok) return fail("Commit a change first.");
+    let pr = await gh(token, `${base}/pulls`, { method: "POST", body: JSON.stringify({ title, head: branch, base: defaultBranch, body: `Merge request from @${login}, submitted through Phoenix Innovation Hub.` }) });
+    let data = await pr.json();
+    if (pr.status === 422) {
+      pr = await gh(token, `${base}/pulls?state=open&head=${repo.owner}:${encodeURIComponent(branch)}`);
+      data = (await pr.json())[0];
+    }
+    if (!data?.number) return fail("There is nothing new to merge yet.");
+    await db.from("change_requests").insert({ project_id: project.id, author_id: user.id, branch, title, pr_number: data.number, pr_url: data.html_url });
+    return NextResponse.json({ ok: true });
+  }
+  return fail("Unknown action.");
+}

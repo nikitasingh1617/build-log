@@ -41,7 +41,8 @@ const siteUrl =
     provider: "github",
     options: {
       redirectTo: callbackUrl.toString(),
-      scopes: "read:user",
+      // Only owners enabling collaboration are asked for write access to public repositories.
+      scopes: requestUrl.searchParams.get("collab") === "1" ? "read:user public_repo" : "read:user",
     },
   });
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import ReadmeView from "@/app/components/ReadmeView";
 import OwnerBar from "@/app/components/OwnerBar";
+import Collab from "@/app/components/Collab";
 import ProjectMedia from "@/app/components/ProjectMedia";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
@@ -70,7 +71,7 @@ function getRepoCoordinates(url: string | null) {
   if (!url) return null;
   try {
     const parsed = new URL(url);
-    if (parsed.hostname !== "github.com") return null;
+    if (parsed.hostname.replace(/^www\./, "") !== "github.com") return null;
     const parts = parsed.pathname.split("/").filter(Boolean);
     if (parts.length < 2) return null;
     return { owner: parts[0], repo: parts[1].replace(/\.git$/, "") };
@@ -90,6 +91,7 @@ export default function ProjectDetailsPage() {
   const [hasVoted, setHasVoted] = useState(false);
   const [voteCount, setVoteCount] = useState(0);
   const [readme, setReadme] = useState("");
+  const [readmeError, setReadmeError] = useState("");
   const [readmeLoading, setReadmeLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -168,15 +170,14 @@ export default function ProjectDetailsPage() {
 
       setReadmeLoading(true);
       try {
-        const response = await fetch(
-          `https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/readme`,
-          { headers: { Accept: "application/vnd.github.html+json" } }
-        );
-        if (!response.ok) throw new Error("README unavailable");
-        const content = await response.text();
+        const response = await fetch(`/api/github/readme?owner=${encodeURIComponent(repo.owner)}&repo=${encodeURIComponent(repo.repo)}`);
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "README unavailable");
+        const content: string = result.html;
+        if (!cancelled) setReadmeError("");
         if (!cancelled) setReadme(content);
-      } catch {
-        if (!cancelled) setReadme("");
+      } catch (error) {
+        if (!cancelled) { setReadme(""); setReadmeError(error instanceof Error ? error.message : ""); }
       } finally {
         if (!cancelled) setReadmeLoading(false);
       }
@@ -379,7 +380,7 @@ export default function ProjectDetailsPage() {
                           <ReadmeView html={readme} repoUrl={(project?.github_repo_url || "").trim()} />
                         ) : (
                           <p className={`text-sm ${muted}`}>
-                            {repo ? "No README was found in this public repository." : "A GitHub repository link has not been added to this project."}
+                            {repo ? (readmeError || "No README was found in this public repository.") : "A GitHub repository link has not been added to this project."}
                           </p>
                         )}
                       </div>
@@ -462,6 +463,7 @@ export default function ProjectDetailsPage() {
         </div>
       </div>
       {project && <ProjectMedia project={project} />}
+      {project?.sharing_mode === "open_source" && <Collab project={project} />}
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { admin, encrypt } from "@/lib/collab";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/supabase/site-url";
@@ -77,6 +78,14 @@ const siteUrl =
     const githubUser = await githubResponse.json();
     twoFactorEnabled = githubUser.two_factor_authentication === true;
     githubLogin = typeof githubUser.login === "string" ? githubUser.login : "";
+    if ((githubResponse.headers.get("x-oauth-scopes") || "").split(/,\s*/).includes("public_repo") && session) {
+      try {
+        const { error: tokenError } = await admin().from("github_tokens").upsert({ user_id: session.user.id, token_enc: encrypt(providerToken), updated_at: new Date().toISOString() });
+        if (tokenError) console.error("Could not store the collaboration token:", tokenError.message);
+      } catch (error) {
+        console.error("Collaboration token was not saved:", error instanceof Error ? error.message : error);
+      }
+    }
   } catch (error) {
     console.error("Could not verify GitHub 2FA status:", error);
     await supabase.auth.signOut({ scope: "local" });
