@@ -53,6 +53,13 @@ export async function POST(request: Request) {
   const defaultBranch: string = repoInfo.default_branch;
   const branchRes = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(branch).replace(/%2F/g, "/")}`);
   const ref = branchRes.ok ? branch : defaultBranch;
+  const enc = (value: string) => value.split("/").map(encodeURIComponent).join("/");
+  const author = { name: me?.full_name || login, email: `${login}@users.noreply.github.com` };
+  async function ensureBranch() {
+    if (branchRes.ok) return true;
+    const head = await (await gh(token!, `${base}/git/ref/heads/${defaultBranch}`)).json();
+    return (await gh(token!, `${base}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: head.object?.sha }) })).ok;
+  }
   const path = safePath(body.path);
   if (path === null) return fail("Invalid path.");
 
@@ -67,18 +74,34 @@ export async function POST(request: Request) {
   if (body.action === "commit") {
     const message = (body.message || "").trim().slice(0, 200);
     if (!path || !message || typeof body.content !== "string" || body.content.length > 200_000) return fail("A file, message and content are required.");
-    if (!branchRes.ok) {
-      const head = await (await gh(token, `${base}/git/ref/heads/${defaultBranch}`)).json();
-      const made = await gh(token, `${base}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: head.object?.sha }) });
-      if (!made.ok) return fail("Could not create your branch.", 502);
-    }
+    if (!branchRes.ok && !(await ensureBranch())) return fail("Could not create your branch.", 502);
     const existing = await gh(token, `${base}/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`);
     const sha = existing.ok ? (await existing.json()).sha : undefined;
     const put = await gh(token, `${base}/contents/${path.split("/").map(encodeURIComponent).join("/")}`, { method: "PUT", body: JSON.stringify({
       message, branch, sha, content: Buffer.from(body.content, "utf8").toString("base64"),
-      author: { name: me?.full_name || login, email: `${login}@users.noreply.github.com` } }) });
+      author }) });
     if (!put.ok) return fail(`GitHub refused: ${(await put.json().catch(() => ({}))).message || put.status}`, 502);
     return NextResponse.json({ ok: true, branch });
+  }
+  if (body.action === "delete") {
+    const message = (body.message || "").trim().slice(0, 200);
+    if (!path || !message) return fail("A file and a message are required.");
+    if (!(await ensureBranch())) return fail("Could not create your branch.", 502);
+    const found = await gh(token, `${base}/contents/${enc(path)}?ref=${encodeURIComponent(branch)}`);
+    if (!found.ok) return fail("That file was not found.", 404);
+    const sha = (await found.json()).sha;
+    const del = await gh(token, `${base}/contents/${enc(path)}`, { method: "DELETE", body: JSON.stringify({ message, sha, branch, author }) });
+    return del.ok ? NextResponse.json({ ok: true }) : fail(`GitHub refused: ${(await del.json().catch(() => ({}))).message || del.status}`, 502);
+  }
+  if (body.action === "diff") {
+    if (!branchRes.ok) return NextResponse.json({ files: [], ahead: 0, branch });
+    const cmp = await (await gh(token, `${base}/compare/${defaultBranch}...${encodeURIComponent(branch)}`)).json();
+    return NextResponse.json({ branch, ahead: cmp.ahead_by ?? 0, files: (cmp.files || []).slice(0, 30).map((f: { filename: string; status: string; additions: number; deletions: number; patch?: string }) => ({ filename: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, patch: (f.patch || "").slice(0, 4000) })) });
+  }
+  if (body.action === "log") {
+    const res = await gh(token, `${base}/commits?sha=${encodeURIComponent(ref)}&per_page=10`);
+    const list = res.ok ? await res.json() : [];
+    return NextResponse.json({ branch: ref, commits: list.map((c: { sha: string; commit: { message: string; author: { name: string; date: string } } }) => ({ sha: c.sha.slice(0, 7), message: c.commit.message.split("\n")[0], author: c.commit.author.name, date: c.commit.author.date })) });
   }
   if (body.action === "request_merge") {
     const title = (body.title || "").trim().slice(0, 120);

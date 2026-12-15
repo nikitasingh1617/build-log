@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Settings } from "lucide-react";
 import Brand from "./components/Brand";
+import CollabNotice from "./components/CollabNotice";
 import UnreadNotice from "./components/UnreadNotice";
 import { Badge, useUnread } from "./messages/extras";
 import { createClient } from "@/lib/supabase/client";
@@ -540,6 +541,7 @@ export default function Home() {
             </div>
             <div className="bl-topbar-actions">
               <UnreadNotice total={unreadTotal} />
+              <CollabNotice />
               <a href="/explore">Explore</a>
               {user ? (
                 <a href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`} className="bl-topbar-profile">

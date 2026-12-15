@@ -169,3 +169,8 @@ html[data-theme="light"] { --dash-bg:#f3f0e9; --dash-panel:#fbf9f4; --dash-text:
 .pin-collab-row > span { flex:1 1 260px; min-width:0; overflow-wrap:anywhere; }
 .pin-editor { display:grid; gap:12px; } .pin-editor ul { display:grid; gap:4px; max-height:260px; overflow:auto; } .pin-editor li button { width:100%; text-align:left; border:0 !important; }
 .pin-editor span { display:flex; gap:10px; }
+
+.pin-editor [role=tablist] { display:flex; gap:8px; } .pin-editor [aria-pressed=true] { border-color:var(--pin-gold) !important; background:rgb(201 164 91 / .14); }
+.pin-editor details, .pin-editor pre { overflow:auto; font-size:12px; } .pin-editor pre { max-height:260px; padding:10px; border:1px solid var(--dash-border); border-radius:8px; white-space:pre-wrap; }
+.pin-term { padding:12px; border:1px solid var(--dash-border); border-radius:10px; background:#0b0b0a; color:#e8e2d2; font:13px ui-monospace,Consolas,monospace; cursor:text; }
+.pin-term pre { max-height:320px; overflow:auto; white-space:pre-wrap; } .pin-term form { display:flex; gap:8px; } .pin-term input { flex:1; border:0 !important; background:transparent !important; color:inherit !important; outline:none; padding:2px 0 !important; }
