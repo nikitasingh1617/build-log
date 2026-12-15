@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { clientIp, limited } from "@/lib/collab";
 import { getSiteUrl } from "@/lib/supabase/site-url";
 
 function safeNextPath(value: string | null, siteUrl: string): string {
@@ -23,6 +24,7 @@ const siteUrl =
     : new URL(getSiteUrl(request)).origin;
   
   const nextPath = safeNextPath(requestUrl.searchParams.get("next"), siteUrl);
+  if (await limited(`login:${clientIp(request)}`, 20, 60)) return NextResponse.redirect(new URL("/?auth=error", siteUrl));
   const supabase = await createClient();
 
   const { data: { user }, error: userError } = await supabase.auth.getUser();

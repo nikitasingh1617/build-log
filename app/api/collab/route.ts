@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { admin, decrypt, gh, repoOf } from "@/lib/collab";
+import { admin, clientIp, decrypt, gh, limited, repoOf, tooMany } from "@/lib/collab";
 
 type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; path?: string; content?: string; message?: string; title?: string };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -18,6 +18,8 @@ export async function POST(request: Request) {
   const user = (await (await createClient()).auth.getUser()).data.user;
   if (!user) return fail("Sign in first.", 401);
 
+  const writing = ["commit", "delete", "request_merge", "respond", "merge", "decline"].includes(body.action);
+  if (await limited(`collab:${user.id}`, 60, 60) || (writing && await limited(`collabw:${user.id}`, 15, 60))) return tooMany();
   const db = admin();
   const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode").eq("id", body.projectId).maybeSingle();
   const repo = repoOf(project?.github_repo_url);

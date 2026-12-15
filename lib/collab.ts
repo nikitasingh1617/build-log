@@ -30,3 +30,15 @@ export const gh = (token: string, path: string, init: RequestInit = {}) =>
     ...init, cache: "no-store",
     headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
   });
+
+// Counted in Supabase so the limit holds across serverless instances. Returns true when the caller must slow down.
+export async function limited(key: string, max: number, seconds: number) {
+  try {
+    const { data, error } = await admin().rpc("hit_rate_limit", { p_key: key, p_max: max, p_seconds: seconds });
+    return !error && data === false; // if the limiter itself is unavailable, do not lock everyone out
+  } catch {
+    return false;
+  }
+}
+export const clientIp = (request: Request) => request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+export const tooMany = () => new Response(JSON.stringify({ error: "Too many requests. Please wait a minute and try again." }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "60" } });

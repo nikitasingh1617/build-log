@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
+import { clientIp, limited, tooMany } from "@/lib/collab";
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
+  if (await limited(`readme:${clientIp(request)}`, 60, 60)) return tooMany();
   const owner = params.get("owner") || "";
   const repo = params.get("repo") || "";
   if (!/^[\w.-]+$/.test(owner) || !/^[\w.-]+$/.test(repo)) return NextResponse.json({ error: "Invalid repository." }, { status: 400 });

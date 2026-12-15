@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { limited, tooMany } from "@/lib/collab";
 
 export async function GET() {
   try {
@@ -18,6 +19,8 @@ export async function GET() {
         { status: 401 }
       );
     }
+
+    if (await limited(`repos:${user.id}`, 20, 60)) return tooMany();
 
     // Get the GitHub username saved in the student's profile.
     const { data: profile, error: profileError } = await supabase
