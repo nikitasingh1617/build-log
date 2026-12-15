@@ -464,7 +464,7 @@ export default function ProjectDetailsPage() {
         </div>
       </div>
       {project && <ProjectMedia project={project} />}
-      {project?.sharing_mode === "open_source" && <Collab project={project} />}
+      {(project?.sharing_mode === "open_source" || project?.collab_status === "open") && <Collab project={project} />}
     </main>
   );
 }

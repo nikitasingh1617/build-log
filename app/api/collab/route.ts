@@ -21,9 +21,9 @@ export async function POST(request: Request) {
   const writing = ["commit", "delete", "request_merge", "respond", "merge", "decline"].includes(body.action);
   if (await limited(`collab:${user.id}`, 60, 60) || (writing && await limited(`collabw:${user.id}`, 15, 60))) return tooMany();
   const db = admin();
-  const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode").eq("id", body.projectId).maybeSingle();
+  const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode, collab_status").eq("id", body.projectId).maybeSingle();
   const repo = repoOf(project?.github_repo_url);
-  if (!project || !repo || project.sharing_mode !== "open_source") return fail("This project is not open for collaboration.", 404);
+  if (!project || !repo || (project.sharing_mode !== "open_source" && project.collab_status !== "open")) return fail("This project is not open for collaboration.", 404);
   const isOwner = project.author_id === user.id;
   const { data: row } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
   let token: string | null = null;
@@ -32,7 +32,8 @@ export async function POST(request: Request) {
   if (!token) return fail("The owner has not enabled collaboration yet.", 409);
   const base = `/repos/${repo.owner}/${repo.repo}`;
   const repoInfo = await (await gh(token, base)).json();
-  if (repoInfo.private || !repoInfo.license) return fail("Only public repositories with an open-source license can be edited here.", 403);
+  // Open source projects need a license; projects open to collaborators only need a public repository.
+  if (repoInfo.private || (!repoInfo.license && project.sharing_mode === "open_source" && project.collab_status !== "open")) return fail("Only public repositories, with a license for open source projects, can be edited here.", 403);
 
   if (body.action === "respond") {
     if (!isOwner) return fail("Only the owner can do that.", 403);

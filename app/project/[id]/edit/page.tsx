@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 const fields = [
   ["title", "Project title", 80], ["tagline", "One-line description", 160], ["description", "Description", 3000],
   ["github_repo_url", "Repository link", 300], ["live_demo_url", "Live demo link", 300],
-  ["video_url", "Demo video link (YouTube, Loom, Drive or MP4)", 300], ["readme_url", "README link", 300],
+  ["collab_status", "Collaborators", 10], ["video_url", "Demo video link (YouTube, Loom, Drive or MP4)", 300], ["readme_url", "README link", 300],
 ] as const;
 
 export default function EditProjectPage() {
@@ -63,7 +63,12 @@ export default function EditProjectPage() {
         <form className="pin-panel pin-form" onSubmit={save}>
           {shown.map(([key, label, max]) => (
             <label key={key}>{label}
-              {key === "description"
+              {key === "collab_status"
+                ? <select value={form[key] === "open" ? "open" : "closed"} onChange={(e) => setForm({ ...form, [key]: e.target.value })}>
+                    <option value="open">Open to collaborators</option>
+                    <option value="closed">Not looking for collaborators</option>
+                  </select>
+                : key === "description"
                 ? <textarea rows={6} maxLength={max} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
                 : <input required={key === "title"} maxLength={max} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />}
             </label>
