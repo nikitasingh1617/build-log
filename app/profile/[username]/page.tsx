@@ -522,6 +522,15 @@ export default function ProfilePage() {
                 </button>
               )}
 
+              {!isOwner && (
+                <Link
+                  href={`/messages?with=${profile.id}`}
+                  className={`inline-flex items-center gap-2 rounded-xl border ${border} ${soft} px-4 py-3 text-sm font-semibold ${secondary}`}
+                >
+                  Message user
+                </Link>
+              )}
+
               <a
                 href={`https://github.com/${encodeURIComponent(profile.username)}`}
                 target="_blank"

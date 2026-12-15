@@ -1,4 +1,5 @@
 "use client";
+import { safeUrl } from "@/lib/url";
 
 import Link from "next/link";
 import ReadmeView from "@/app/components/ReadmeView";
@@ -306,12 +307,12 @@ export default function ProjectDetailsPage() {
                         {hasVoted ? "Upvoted" : "Upvote"} · {voteCount}
                       </button>
                       {project.github_repo_url && (
-                        <a href={project.github_repo_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110">
+                        <a href={safeUrl(project.github_repo_url)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 px-4 py-2.5 text-sm font-bold text-white transition hover:brightness-110">
                           <Github size={16} /> View source <ArrowUpRight size={15} />
                         </a>
                       )}
                       {project.live_demo_url && (
-                        <a href={project.live_demo_url} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-2 rounded-xl border ${border} px-4 py-2.5 text-sm font-bold transition hover:border-orange-400/40 hover:text-orange-300`}>
+                        <a href={safeUrl(project.live_demo_url)} target="_blank" rel="noreferrer" className={`inline-flex items-center gap-2 rounded-xl border ${border} px-4 py-2.5 text-sm font-bold transition hover:border-orange-400/40 hover:text-orange-300`}>
                           <Globe size={16} /> Live demo <ExternalLink size={14} />
                         </a>
                       )}

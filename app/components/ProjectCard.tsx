@@ -1,3 +1,4 @@
+import { safeUrl } from "@/lib/url";
 import {
   ArrowUp, ArrowUpRight, Check, ExternalLink, Github, Users,
   Code2, BrainCircuit, ShoppingBag, BarChart3, Globe2, Smartphone,
@@ -84,8 +85,8 @@ export default function ProjectCard({ project, index, voted, voting, onUpvote }:
           <div className="bl-project-links">
             {isOpenSource && <span className="bl-license"><Check size={11} /> Open source</span>}
             {project.collab_status === "open" && <span className="bl-collab"><Users size={11} /> Collaborating</span>}
-            {project.github_repo_url && <a href={project.github_repo_url} target="_blank" rel="noopener noreferrer" aria-label="GitHub repository"><Github size={14} /></a>}
-            {project.live_demo_url && <a href={project.live_demo_url} target="_blank" rel="noopener noreferrer" aria-label="Live demo"><ExternalLink size={13} /></a>}
+            {project.github_repo_url && <a href={safeUrl(project.github_repo_url)} target="_blank" rel="noopener noreferrer" aria-label="GitHub repository"><Github size={14} /></a>}
+            {project.live_demo_url && <a href={safeUrl(project.live_demo_url)} target="_blank" rel="noopener noreferrer" aria-label="Live demo"><ExternalLink size={13} /></a>}
           </div>
         </div>
       </div>

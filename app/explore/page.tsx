@@ -1,5 +1,6 @@
  "use client";
 
+import { safeUrl } from "@/lib/url";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -298,7 +299,7 @@ export default function ExplorePage() {
                     {!!p.tags?.length && <div className="mt-4 flex min-h-8 flex-wrap content-start gap-1.5">{p.tags.slice(0, 4).map(t => <button key={t} onClick={() => { setTag(t); document.getElementById("discover")?.scrollIntoView({ behavior: "smooth" }); }} className={`rounded-lg border ${border} ${soft} px-2.5 py-1 text-[10px] font-semibold ${muted} transition hover:border-[#d49a38]/40`}>{t}</button>)}</div>}
                     <div className={`mt-auto flex items-center justify-between gap-3 border-t ${border} pt-4`}>
                       <a href={`/project/${p.id}`} className="inline-flex items-center gap-1.5 rounded-lg bg-[#d49a38]/[0.12] px-3 py-2 text-xs font-black text-[#e4b65c] transition hover:bg-[#d49a38]/20">View project <ArrowUpRight size={13} /></a>
-                      <div className="flex items-center gap-3">{p.github_language && <span className={`inline-flex items-center gap-1.5 text-[10px] ${muted}`}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: languageColors[p.github_language] || "#8b949e" }} />{p.github_language}</span>}{p.github_repo_url && <a href={p.github_repo_url} target="_blank" rel="noreferrer" aria-label="GitHub repository" className={muted}><Github size={15} /></a>}{p.live_demo_url && <a href={p.live_demo_url} target="_blank" rel="noreferrer" aria-label="Live demo" className="text-[#d49a38]"><ExternalLink size={15} /></a>}</div>
+                      <div className="flex items-center gap-3">{p.github_language && <span className={`inline-flex items-center gap-1.5 text-[10px] ${muted}`}><span className="h-2 w-2 rounded-full" style={{ backgroundColor: languageColors[p.github_language] || "#8b949e" }} />{p.github_language}</span>}{p.github_repo_url && <a href={safeUrl(p.github_repo_url)} target="_blank" rel="noreferrer" aria-label="GitHub repository" className={muted}><Github size={15} /></a>}{p.live_demo_url && <a href={safeUrl(p.live_demo_url)} target="_blank" rel="noreferrer" aria-label="Live demo" className="text-[#d49a38]"><ExternalLink size={15} /></a>}</div>
                     </div>
                     <p className={`mt-3 text-[10px] ${muted}`}>{new Date(p.created_at).toLocaleDateString()}</p>
                   </div>

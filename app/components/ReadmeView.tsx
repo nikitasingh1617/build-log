@@ -9,6 +9,13 @@ export default function ReadmeView({ html, repoUrl }: { html: string; repoUrl: s
     const root = box.current;
     if (!root) return;
     root.innerHTML = html;
+    // GitHub already sanitises this HTML; strip anything executable again as a second layer.
+    root.querySelectorAll("script,iframe,object,embed,style,form,link,meta,base").forEach((node) => node.remove());
+    root.querySelectorAll("*").forEach((node) => {
+      for (const attr of [...node.attributes]) {
+        if (/^on/i.test(attr.name) || (/^(href|src|xlink:href|action|formaction)$/i.test(attr.name) && /^\s*(javascript|data|vbscript):/i.test(attr.value))) node.removeAttribute(attr.name);
+      }
+    });
     const base = repoUrl.replace(/\.git$|\/$/g, "");
 
     // Repository-relative paths must point back to GitHub, not to this site.

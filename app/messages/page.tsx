@@ -73,6 +73,7 @@ export default function MessagesPage() {
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState("idle");
 
+  const handledLink = useRef(false);
   const [suggest, setSuggest] = useState(false);
   const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
   const [version, setVersion] = useState(0);
@@ -443,6 +444,17 @@ export default function MessagesPage() {
       setStarting(false);
     }
   };
+  // Opened from a "Message" button: /messages?with=<user id> starts that chat.
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get("with");
+    if (!target || !user || handledLink.current) return;
+    const person = profiles.find((p) => p.id === target);
+    if (!person) return;
+    handledLink.current = true;
+    window.history.replaceState(null, "", "/messages");
+    void startDirect(person);
+  });
+
 
   const openProjectDiscussion = async (project: Project) => {
     if (!user) {

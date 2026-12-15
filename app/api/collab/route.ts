@@ -4,9 +4,15 @@ import { admin, decrypt, gh, repoOf } from "@/lib/collab";
 
 type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; path?: string; content?: string; message?: string; title?: string };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
-const safePath = (p = "") => (p.split("/").some((part) => part === ".." || part === ".git") || p.length > 300 ? null : p.replace(/^\/+|\/+$/g, ""));
+const safePath = (p = "") => {
+  const clean = p.replace(/^\/+|\/+$/g, "");
+  // Workflow files can run code with repository secrets, so they are never editable here.
+  return p.length > 300 || clean.split("/").some((part) => part === ".." || part.toLowerCase() === ".git") || /^\.github(\/|$)/i.test(clean) ? null : clean;
+};
 
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin && new URL(origin).host !== request.headers.get("host")) return fail("Bad origin.", 403);
   const body = (await request.json().catch(() => null)) as Body | null;
   if (!body?.projectId || !body.action) return fail("Bad request.");
   const user = (await (await createClient()).auth.getUser()).data.user;
@@ -23,6 +29,8 @@ export async function POST(request: Request) {
   if (body.action === "status") return NextResponse.json({ ready: Boolean(token) });
   if (!token) return fail("The owner has not enabled collaboration yet.", 409);
   const base = `/repos/${repo.owner}/${repo.repo}`;
+  const repoInfo = await (await gh(token, base)).json();
+  if (repoInfo.private || !repoInfo.license) return fail("Only public repositories with an open-source license can be edited here.", 403);
 
   if (body.action === "respond") {
     if (!isOwner) return fail("Only the owner can do that.", 403);
@@ -33,8 +41,11 @@ export async function POST(request: Request) {
     if (!isOwner) return fail("Only the owner can do that.", 403);
     const { data: change } = await db.from("change_requests").select("*").eq("id", body.changeId).eq("project_id", project.id).eq("status", "open").maybeSingle();
     if (!change) return fail("That merge request is no longer open.", 404);
+    const current = await (await gh(token, `${base}/pulls/${change.pr_number}`)).json();
+    // Merge only exactly what was submitted: later commits to the branch need a fresh request.
+    if (body.action === "merge" && current.head?.sha !== change.head_sha) return fail("New changes were added after this request. Ask the collaborator to submit it again.", 409);
     const res = body.action === "merge"
-      ? await gh(token, `${base}/pulls/${change.pr_number}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash" }) })
+      ? await gh(token, `${base}/pulls/${change.pr_number}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", sha: change.head_sha }) })
       : await gh(token, `${base}/pulls/${change.pr_number}`, { method: "PATCH", body: JSON.stringify({ state: "closed" }) });
     if (!res.ok) return fail(`GitHub refused: ${(await res.json().catch(() => ({}))).message || res.status}`, 502);
     await db.from("change_requests").update({ status: body.action === "merge" ? "merged" : "declined" }).eq("id", change.id);
@@ -49,7 +60,6 @@ export async function POST(request: Request) {
   const { data: me } = await db.from("profiles").select("username, full_name").eq("id", user.id).maybeSingle();
   const login = me?.username || "contributor";
   const branch = `pin/${login.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
-  const repoInfo = await (await gh(token, base)).json();
   const defaultBranch: string = repoInfo.default_branch;
   const branchRes = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(branch).replace(/%2F/g, "/")}`);
   const ref = branchRes.ok ? branch : defaultBranch;
@@ -114,7 +124,7 @@ export async function POST(request: Request) {
       data = (await pr.json())[0];
     }
     if (!data?.number) return fail("There is nothing new to merge yet.");
-    await db.from("change_requests").insert({ project_id: project.id, author_id: user.id, branch, title, pr_number: data.number, pr_url: data.html_url });
+    await db.from("change_requests").insert({ project_id: project.id, author_id: user.id, branch, title, pr_number: data.number, pr_url: data.html_url, head_sha: data.head?.sha });
     return NextResponse.json({ ok: true });
   }
   return fail("Unknown action.");
