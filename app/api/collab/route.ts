@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { admin, clientIp, decrypt, gh, limited, repoOf, tooMany } from "@/lib/collab";
+import { admin, decrypt, gh, limited, repoOf, tooMany } from "@/lib/collab";
 
-type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; path?: string; content?: string; message?: string; title?: string; changes?: { path?: unknown; content?: unknown }[] };
+type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; reviewId?: string; path?: string; content?: string; message?: string; title?: string; changes?: { path?: unknown; content?: unknown }[] };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const safePath = (p = "") => {
   const clean = p.replace(/^\/+|\/+$/g, "");
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const user = (await (await createClient()).auth.getUser()).data.user;
   if (!user) return fail("Sign in first.", 401);
 
-  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline"].includes(body.action);
+  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline", "approve_review", "reject_review", "merge_review"].includes(body.action);
   if (await limited(`collab:${user.id}`, 60, 60) || (writing && await limited(`collabw:${user.id}`, 15, 60))) return tooMany();
   const db = admin();
   const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode, collab_status").eq("id", body.projectId).maybeSingle();
@@ -76,20 +76,94 @@ export async function POST(request: Request) {
   // Open source projects need a license; projects open to collaborators only need a public repository.
   if (repoInfo.private || (!repoInfo.license && project.sharing_mode === "open_source" && project.collab_status !== "open")) return fail("Only public repositories, with a license for open source projects, can be edited here.", 403);
 
-  if (body.action === "merge" || body.action === "decline") {
-    if (!isOwner) return fail("Only the owner can do that.", 403);
-    const { data: change } = await db.from("change_requests").select("*").eq("id", body.changeId).eq("project_id", project.id).eq("status", "open").maybeSingle();
-    if (!change) return fail("That merge request is no longer open.", 404);
-    const current = await (await gh(token, `${base}/pulls/${change.pr_number}`)).json();
-    // Merge only exactly what was submitted: later commits to the branch need a fresh request.
-    if (body.action === "merge" && current.head?.sha !== change.head_sha) return fail("New changes were added after this request. Ask the collaborator to submit it again.", 409);
-    const res = body.action === "merge"
-      ? await gh(token, `${base}/pulls/${change.pr_number}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", sha: change.head_sha }) })
-      : await gh(token, `${base}/pulls/${change.pr_number}`, { method: "PATCH", body: JSON.stringify({ state: "closed" }) });
-    if (!res.ok) return fail(`GitHub refused: ${(await res.json().catch(() => ({}))).message || res.status}`, 502);
-    await db.from("change_requests").update({ status: body.action === "merge" ? "merged" : "declined" }).eq("id", change.id);
-    return NextResponse.json({ ok: true });
+  // Review Center reads are owner-only. The event log is authoritative; change_requests
+  // remains the compatibility record used by the existing collaboration workflow.
+  if (["review_list", "review_detail", "approve_review", "reject_review", "merge_review"].includes(body.action)) {
+    if (!isOwner) return fail("Only the project owner can review contributions.", 403);
+    if (body.action === "review_list") {
+      const { data: reviews, error } = await db.from("contribution_reviews").select("*").eq("project_id", project.id).order("created_at", { ascending: false });
+      if (error) return fail("Review history is not available yet. Apply migration 0009 first.", 503);
+      const ids = (reviews || []).map((r: { id: string }) => r.id);
+      const { data: events } = ids.length ? await db.from("contribution_review_events").select("*").in("review_id", ids).order("created_at", { ascending: true }).order("id", { ascending: true }) : { data: [] };
+      const { data: changes } = await db.from("change_requests").select("id, title, pr_url, status").eq("project_id", project.id);
+      const changeMap = new Map((changes || []).map((c: { id: string; title: string; pr_url: string; status: string }) => [c.id, c]));
+      const eventMap = new Map<string, typeof events>();
+      for (const event of events || []) eventMap.set(event.review_id, [...(eventMap.get(event.review_id) || []), event]);
+      return NextResponse.json({ reviews: (reviews || []).map((r: { id: string; change_request_id: string }) => ({ ...r, change: changeMap.get(r.change_request_id) || null, events: eventMap.get(r.id) || [] })) });
+    }
+
+    const { data: review, error: reviewError } = await db.from("contribution_reviews").select("*").eq("id", body.reviewId).eq("project_id", project.id).maybeSingle();
+    if (reviewError || !review) return fail("That review could not be found.", 404);
+    const { data: change } = await db.from("change_requests").select("*").eq("id", review.change_request_id).eq("project_id", project.id).maybeSingle();
+    if (!change) return fail("The original contribution record is missing.", 404);
+    const pullResponse = await gh(token, `${base}/pulls/${review.pr_number}`);
+    if (!pullResponse.ok) return fail("GitHub could not load this pull request.", 502);
+    const pull = await pullResponse.json();
+    if (body.action === "review_detail") {
+      const filesResponse = await gh(token, `${base}/pulls/${review.pr_number}/files?per_page=100`);
+      if (!filesResponse.ok) return fail("GitHub could not load the changed files.", 502);
+      const files = await filesResponse.json();
+      const { data: events } = await db.from("contribution_review_events").select("*").eq("review_id", review.id).order("created_at", { ascending: true }).order("id", { ascending: true });
+      return NextResponse.json({ review, pull: { state: pull.state, merged: pull.merged, head_sha: pull.head?.sha, base_sha: pull.base?.sha, base_ref: pull.base?.ref, head_ref: pull.head?.ref }, files: (files || []).map((f: { filename: string; status: string; additions: number; deletions: number; patch?: string }) => ({ filename: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, patch: f.patch || "" })), events: events || [] });
+    }
+
+    const { data: priorEvents } = await db.from("contribution_review_events").select("*").eq("review_id", review.id).order("created_at", { ascending: false }).order("id", { ascending: false });
+    // A merge_failed event is auditable but does not revoke an otherwise valid approval.
+    const decisive = (priorEvents || []).find((event: { event_type: string }) => event.event_type !== "merge_failed");
+    if (body.action === "approve_review") {
+      if (change.status !== "open" || pull.state !== "open" || pull.merged) return fail("Only an open, unmerged contribution can be approved.", 409);
+      const targetResponse = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(review.target_branch).replace(/%2F/g, "/")}`);
+      if (!targetResponse.ok) return fail("Could not verify the current target branch.", 502);
+      const targetSha = (await targetResponse.json()).object?.sha as string | undefined;
+      if (!targetSha) return fail("Could not read the current target branch SHA.", 502);
+      if (pull.head?.sha !== review.submitted_head_sha || pull.base?.sha !== review.original_base_sha) {
+        await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "invalidated", actor_id: user.id, payload: { reason: "submission_snapshot_changed", current_head_sha: pull.head?.sha, current_original_base_sha: pull.base?.sha } });
+        return fail("The submitted contribution changed since it was recorded. A fresh submission is required.", 409);
+      }
+      const { error: eventError } = await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "approved", actor_id: user.id, payload: { repository_id: repoInfo.id, pr_number: review.pr_number, head_sha: review.submitted_head_sha, original_base_sha: review.original_base_sha, target_branch: review.target_branch, target_sha: targetSha, approver_id: user.id, approved_at: new Date().toISOString() } });
+      if (eventError) return fail(eventError.code === "23505" ? "This exact snapshot has already been approved." : "Could not record the approval.", eventError.code === "23505" ? 409 : 500);
+      return NextResponse.json({ ok: true, targetSha });
+    }
+    if (body.action === "reject_review") {
+      if (change.status !== "open" || pull.state !== "open" || pull.merged) return fail("This contribution is no longer open.", 409);
+      const closeResponse = await gh(token, `${base}/pulls/${review.pr_number}`, { method: "PATCH", body: JSON.stringify({ state: "closed" }) });
+      if (!closeResponse.ok) return fail(`GitHub refused to close the pull request: ${(await closeResponse.json().catch(() => ({}))).message || closeResponse.status}`, 502);
+      const { error: eventError } = await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "rejected", actor_id: user.id, payload: { repository_id: repoInfo.id, pr_number: review.pr_number, head_sha: pull.head?.sha, original_base_sha: pull.base?.sha, reason: (body.message || "").slice(0, 1000) } });
+      if (eventError) return fail("The pull request was closed, but the rejection event could not be recorded. Contact support before retrying.", 500);
+      await db.from("change_requests").update({ status: "declined" }).eq("id", change.id);
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action === "merge_review") {
+      if (!decisive || decisive.event_type !== "approved") return fail("This contribution does not have a current approval. Review and approve it first.", 409);
+      const approved = decisive.payload as { repository_id?: number; pr_number?: number; head_sha?: string; original_base_sha?: string; target_branch?: string; target_sha?: string; approver_id?: string };
+      if (approved.repository_id !== repoInfo.id || approved.pr_number !== review.pr_number || approved.approver_id !== project.author_id) return fail("The approval identity or approver authorization no longer matches.", 409);
+      if (pull.state !== "open" || pull.merged || pull.head?.sha !== approved.head_sha || pull.base?.sha !== approved.original_base_sha || pull.base?.ref !== approved.target_branch) {
+        await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "invalidated", actor_id: user.id, payload: { reason: "pull_request_snapshot_changed", current_head_sha: pull.head?.sha, current_original_base_sha: pull.base?.sha, current_target_branch: pull.base?.ref } });
+        return fail("The approved pull request snapshot is stale. It must be reviewed and approved again.", 409);
+      }
+      const targetResponse = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(approved.target_branch || "").replace(/%2F/g, "/")}`);
+      if (!targetResponse.ok) return fail("Could not verify the target branch immediately before merging.", 502);
+      const currentTargetSha = (await targetResponse.json()).object?.sha as string | undefined;
+      if (!currentTargetSha || currentTargetSha !== approved.target_sha) {
+        await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "invalidated", actor_id: user.id, payload: { reason: "target_branch_advanced", approved_target_sha: approved.target_sha, current_target_sha: currentTargetSha || null } });
+        return fail("The target branch has advanced since approval. This contribution needs a fresh review.", 409);
+      }
+      // GitHub's merge endpoint atomically enforces expected HEAD, but does not accept an
+      // expected base SHA. The target check above narrows (but cannot eliminate) that race.
+      const mergeResponse = await gh(token, `${base}/pulls/${review.pr_number}/merge`, { method: "PUT", body: JSON.stringify({ merge_method: "squash", sha: approved.head_sha }) });
+      const mergeData = await mergeResponse.json().catch(() => ({}));
+      if (!mergeResponse.ok) {
+        await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "merge_failed", actor_id: user.id, payload: { repository_id: repoInfo.id, pr_number: review.pr_number, approved_head_sha: approved.head_sha, approved_target_sha: approved.target_sha, github_status: mergeResponse.status, error: mergeData.message || "GitHub merge failed" } });
+        return fail(`GitHub refused to merge: ${mergeData.message || mergeResponse.status}. The failure has been recorded.`, 502);
+      }
+      const { error: mergedEventError } = await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "merged", actor_id: user.id, payload: { repository_id: repoInfo.id, pr_number: review.pr_number, head_sha: approved.head_sha, original_base_sha: approved.original_base_sha, approved_target_sha: approved.target_sha, merged_sha: mergeData.sha || null, merged_at: new Date().toISOString() } });
+      await db.from("change_requests").update({ status: "merged" }).eq("id", change.id);
+      if (mergedEventError) return fail("GitHub merged the contribution, but the merge event could not be saved. Contact support immediately.", 500);
+      return NextResponse.json({ ok: true, mergeSha: mergeData.sha || null });
+    }
   }
+
+  if (body.action === "merge" || body.action === "decline") return fail("This action has been replaced by the Review Center. Open the contribution review and approve or reject it there.", 410);
 
   // Everything below is for the owner or an approved collaborator, and only ever touches their own branch.
   if (!isOwner) {
@@ -202,9 +276,14 @@ export async function POST(request: Request) {
       pr = await gh(token, `${base}/pulls?state=open&head=${repo.owner}:${encodeURIComponent(branch)}`);
       data = (await pr.json())[0];
     }
-    if (!data?.number) return fail("There is nothing new to merge yet.");
-    await db.from("change_requests").insert({ project_id: project.id, author_id: user.id, branch, title, pr_number: data.number, pr_url: data.html_url, head_sha: data.head?.sha });
-    return NextResponse.json({ ok: true });
+    if (!data?.number || !data.head?.sha || !data.base?.sha || !data.base?.ref) return fail("GitHub did not return a complete pull request snapshot.", 502);
+    const { data: inserted, error: insertError } = await db.from("change_requests").insert({ project_id: project.id, author_id: user.id, branch, title, pr_number: data.number, pr_url: data.html_url, head_sha: data.head.sha }).select("id").single();
+    if (insertError || !inserted) return fail("Could not save the contribution request.", 500);
+    const { data: review, error: reviewInsertError } = await db.from("contribution_reviews").insert({ change_request_id: inserted.id, project_id: project.id, author_id: user.id, repository_id: repoInfo.id, pr_number: data.number, target_branch: data.base.ref, submitted_head_sha: data.head.sha, original_base_sha: data.base.sha }).select("id").single();
+    if (reviewInsertError || !review) return fail("The pull request was created, but its review record could not be saved. Contact the project owner.", 500);
+    const { error: eventError } = await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "submitted", actor_id: user.id, payload: { repository_id: repoInfo.id, pr_number: data.number, head_sha: data.head.sha, original_base_sha: data.base.sha, target_branch: data.base.ref, target_sha_at_submission: data.base.sha } });
+    if (eventError) return fail("The pull request was created, but its submission event could not be saved. Contact the project owner.", 500);
+    return NextResponse.json({ ok: true, reviewId: review.id });
   }
   return fail("Unknown action.");
 }
