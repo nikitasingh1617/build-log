@@ -32,7 +32,23 @@ export async function POST(request: Request) {
   if (body.action === "respond") {
     if (!isOwner) return fail("Only the owner can do that.", 403);
     if (!body.requestId || typeof body.approve !== "boolean") return fail("A request and approval decision are required.");
-    const { data: updated, error } = await db
+
+    // First inspect the exact row so we can distinguish a stale/mismatched
+    // request from a request that has already been handled.
+    const { data: existing, error: lookupError } = await db
+      .from("collab_requests")
+      .select("id, project_id, status")
+      .eq("id", body.requestId)
+      .maybeSingle();
+    if (lookupError) {
+      console.error("Collaboration request lookup failed:", lookupError.message);
+      return fail("Could not look up the collaboration request. Check the server Supabase configuration.", 500);
+    }
+    if (!existing) return fail("This request ID is not present in the Supabase database used by the server. Refresh the project and submit a new request.", 404);
+    if (existing.project_id !== project.id) return fail("This request belongs to a different project. Refresh the page and try again.", 409);
+    if (existing.status !== "pending") return fail(`This request is already ${existing.status}. Refresh the page to see its current status.`, 409);
+
+    const { data: updated, error: updateError } = await db
       .from("collab_requests")
       .update({ status: body.approve ? "approved" : "declined" })
       .eq("id", body.requestId)
@@ -40,8 +56,11 @@ export async function POST(request: Request) {
       .eq("status", "pending")
       .select("id")
       .maybeSingle();
-    if (error) return fail("Could not update the collaboration request.", 500);
-    if (!updated) return fail("That request was not found or has already been handled.", 404);
+    if (updateError) {
+      console.error("Collaboration request update failed:", updateError.message);
+      return fail("Supabase found the request but could not update it. Check the server logs for the database error.", 500);
+    }
+    if (!updated) return fail("The request changed while you were approving it. Refresh the page and try again.", 409);
     return NextResponse.json({ ok: true });
   }
 
