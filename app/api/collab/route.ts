@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { admin, clientIp, decrypt, gh, limited, repoOf, tooMany } from "@/lib/collab";
 
-type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; path?: string; content?: string; message?: string; title?: string };
+type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; path?: string; content?: string; message?: string; title?: string; changes?: { path?: unknown; content?: unknown }[] };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const safePath = (p = "") => {
   const clean = p.replace(/^\/+|\/+$/g, "");
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const user = (await (await createClient()).auth.getUser()).data.user;
   if (!user) return fail("Sign in first.", 401);
 
-  const writing = ["commit", "delete", "request_merge", "respond", "merge", "decline"].includes(body.action);
+  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline"].includes(body.action);
   if (await limited(`collab:${user.id}`, 60, 60) || (writing && await limited(`collabw:${user.id}`, 15, 60))) return tooMany();
   const db = admin();
   const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode, collab_status").eq("id", body.projectId).maybeSingle();
@@ -84,6 +84,46 @@ export async function POST(request: Request) {
     if (Array.isArray(data) || data.type !== "file" || data.size > 200_000) return fail("Only text files up to 200 KB can be edited here.");
     return NextResponse.json({ content: Buffer.from(data.content, "base64").toString("utf8"), branch: ref });
   }
+  if (body.action === "commit_many") {
+    const message = (body.message || "").trim().slice(0, 200);
+    const changes = Array.isArray(body.changes) ? body.changes : [];
+    if (!message || changes.length < 1 || changes.length > 50) return fail("A commit message and between 1 and 50 staged changes are required.");
+    const normalized = new Map<string, string | null>();
+    for (const change of changes) {
+      if (typeof change.path !== "string") return fail("Every change needs a file path.");
+      const safe = safePath(change.path);
+      if (!safe || (change.content !== null && (typeof change.content !== "string" || change.content.length > 200_000))) return fail("A staged path or file is invalid.");
+      normalized.set(safe, change.content as string | null);
+    }
+    if (!branchRes.ok && !(await ensureBranch())) return fail("Could not create your branch.", 502);
+    const headRes = await gh(token, `${base}/git/ref/heads/${enc(branch)}`);
+    if (!headRes.ok) return fail("Could not read your branch head.", 502);
+    const headSha = (await headRes.json()).object?.sha as string | undefined;
+    if (!headSha) return fail("Could not read your branch head.", 502);
+    const commitRes = await gh(token, `${base}/git/commits/${headSha}`);
+    if (!commitRes.ok) return fail("Could not read the current Git tree.", 502);
+    const baseTree = (await commitRes.json()).tree?.sha as string | undefined;
+    if (!baseTree) return fail("Could not read the current Git tree.", 502);
+    const treeItems = [];
+    for (const [filePath, content] of normalized) {
+      if (content === null) treeItems.push({ path: filePath, mode: "100644", type: "blob", sha: null });
+      else {
+        const blob = await gh(token, `${base}/git/blobs`, { method: "POST", body: JSON.stringify({ content, encoding: "utf-8" }) });
+        if (!blob.ok) return fail(`Could not stage ${filePath} on GitHub.`, 502);
+        treeItems.push({ path: filePath, mode: "100644", type: "blob", sha: (await blob.json()).sha });
+      }
+    }
+    const treeRes = await gh(token, `${base}/git/trees`, { method: "POST", body: JSON.stringify({ base_tree: baseTree, tree: treeItems }) });
+    if (!treeRes.ok) return fail("GitHub could not create the commit tree.", 502);
+    const treeSha = (await treeRes.json()).sha;
+    const newCommit = await gh(token, `${base}/git/commits`, { method: "POST", body: JSON.stringify({ message, tree: treeSha, parents: [headSha], author }) });
+    if (!newCommit.ok) return fail("GitHub could not create the commit.", 502);
+    const newSha = (await newCommit.json()).sha;
+    const update = await gh(token, `${base}/git/refs/heads/${enc(branch)}`, { method: "PATCH", body: JSON.stringify({ sha: newSha, force: false }) });
+    if (!update.ok) return fail("The branch moved while committing. Refresh and try again.", 409);
+    return NextResponse.json({ ok: true, branch, sha: newSha });
+  }
+
   if (body.action === "commit") {
     const message = (body.message || "").trim().slice(0, 200);
     if (!path || !message || typeof body.content !== "string" || body.content.length > 200_000) return fail("A file, message and content are required.");
