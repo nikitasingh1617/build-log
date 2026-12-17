@@ -78,13 +78,27 @@ const siteUrl =
     const githubUser = await githubResponse.json();
     twoFactorEnabled = githubUser.two_factor_authentication === true;
     githubLogin = typeof githubUser.login === "string" ? githubUser.login : "";
-    if ((githubResponse.headers.get("x-oauth-scopes") || "").split(/,\s*/).includes("public_repo") && session) {
+    // `repo` is broader than `public_repo` and also grants public-repository
+    // write access. Accept either scope, but never persist a read-only token.
+    const grantedScopes = new Set(
+      (githubResponse.headers.get("x-oauth-scopes") || "")
+        .split(",")
+        .map((scope) => scope.trim())
+        .filter(Boolean),
+    );
+    const canWritePublicRepos = grantedScopes.has("public_repo") || grantedScopes.has("repo");
+    if (canWritePublicRepos && session) {
       try {
         const { error: tokenError } = await admin().from("github_tokens").upsert({ user_id: session.user.id, token_enc: encrypt(providerToken), updated_at: new Date().toISOString() });
         if (tokenError) console.error("Could not store the collaboration token:", tokenError.message);
       } catch (error) {
         console.error("Collaboration token was not saved:", error instanceof Error ? error.message : error);
       }
+    } else {
+      console.error("GitHub collaboration token was not saved: required public_repo or repo scope was not granted.", {
+        grantedScopes: [...grantedScopes],
+        hasSession: Boolean(session),
+      });
     }
   } catch (error) {
     console.error("Could not verify GitHub 2FA status:", error);

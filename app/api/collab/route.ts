@@ -25,21 +25,38 @@ export async function POST(request: Request) {
   const repo = repoOf(project?.github_repo_url);
   if (!project || !repo || (project.sharing_mode !== "open_source" && project.collab_status !== "open")) return fail("This project is not open for collaboration.", 404);
   const isOwner = project.author_id === user.id;
+
+  // Owner approval is an application/database action. It must not depend on
+  // GitHub OAuth being configured; otherwise the owner can be locked out of
+  // approving the very request needed to start collaboration.
+  if (body.action === "respond") {
+    if (!isOwner) return fail("Only the owner can do that.", 403);
+    if (!body.requestId || typeof body.approve !== "boolean") return fail("A request and approval decision are required.");
+    const { data: updated, error } = await db
+      .from("collab_requests")
+      .update({ status: body.approve ? "approved" : "declined" })
+      .eq("id", body.requestId)
+      .eq("project_id", project.id)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+    if (error) return fail("Could not update the collaboration request.", 500);
+    if (!updated) return fail("That request was not found or has already been handled.", 404);
+    return NextResponse.json({ ok: true });
+  }
+
   const { data: row } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
   let token: string | null = null;
   try { token = row ? decrypt(row.token_enc) : null; } catch { token = null; }
   if (body.action === "status") return NextResponse.json({ ready: Boolean(token) });
-  if (!token) return fail("The owner has not enabled collaboration yet.", 409);
+  if (!token) return fail("The owner has not enabled collaboration yet. Re-authorize GitHub using the Enable collaboration link.", 409);
   const base = `/repos/${repo.owner}/${repo.repo}`;
-  const repoInfo = await (await gh(token, base)).json();
+  const repoResponse = await gh(token, base);
+  if (!repoResponse.ok) return fail("GitHub authorization is saved, but this repository could not be accessed. Check that it is public and that the owner authorized public repository write access.", 403);
+  const repoInfo = await repoResponse.json();
   // Open source projects need a license; projects open to collaborators only need a public repository.
   if (repoInfo.private || (!repoInfo.license && project.sharing_mode === "open_source" && project.collab_status !== "open")) return fail("Only public repositories, with a license for open source projects, can be edited here.", 403);
 
-  if (body.action === "respond") {
-    if (!isOwner) return fail("Only the owner can do that.", 403);
-    await db.from("collab_requests").update({ status: body.approve ? "approved" : "declined" }).eq("id", body.requestId).eq("project_id", project.id);
-    return NextResponse.json({ ok: true });
-  }
   if (body.action === "merge" || body.action === "decline") {
     if (!isOwner) return fail("Only the owner can do that.", 403);
     const { data: change } = await db.from("change_requests").select("*").eq("id", body.changeId).eq("project_id", project.id).eq("status", "open").maybeSingle();
