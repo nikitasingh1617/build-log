@@ -1,0 +1,41 @@
+PHOENIX NETWORK UPDATES + NOTIFICATIONS PATCH
+
+This is an additive patch for the Activity Center + Inbox patch (migration 0010) already installed.
+It adds:
+- /updates: public showcase project publication/update feed.
+- /notifications: personal notification inbox with unread, mark-read, and dismiss actions.
+- Project follows: authenticated users can follow public showcase projects.
+- Meaningful project edits create activity events and notify followers.
+- Global navigation links to Updates, Notifications, Activity, and Inbox.
+
+FILES
+- app/updates/page.tsx
+- app/notifications/page.tsx
+- app/components/GlobalBrand.tsx (replace the current patched version)
+- supabase/migrations/0011_project_updates_and_follows.sql
+
+INSTALL
+1. Back up the Supabase project first.
+2. In Supabase SQL Editor, run ONLY 0011_project_updates_and_follows.sql.
+   Do not rerun 0010; it is already installed.
+3. Copy the three app files to the same paths in your repository, replacing GlobalBrand.tsx.
+4. Run `npm run build` locally, then commit and deploy through your usual workflow.
+
+BEHAVIOR / SECURITY
+- Public feed only renders events for projects whose sharing_mode is 'showcase'.
+- Existing activity_events RLS still controls which event rows can be read.
+- Follow records are visible only to the signed-in user; a user can follow only showcase projects.
+- Notifications remain recipient-only under migration 0010 RLS.
+- Existing messages, conversations, and chat tables are not changed.
+- Project updates track title, tagline, description, repository URL, demo URL, cover image,
+  tags, collaboration status, sharing mode, video URL, and README URL.
+
+NOTES
+- This patch does not create a platform-announcement admin interface; announcements need a
+  controlled publishing workflow and role model before they should be enabled.
+- Following a project notifies followers about subsequent meaningful edits. It does not
+  backfill notifications for edits made before the migration.
+- The feed is based on existing activity_events and its RLS; it does not expose private
+  project activity or chat messages.
+- Test in staging first. Verify with two accounts that one user's follows/notifications are
+  not visible to the other account.
