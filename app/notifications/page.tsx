@@ -18,8 +18,17 @@ export default function NotificationsPage() {
   const [error, setError] = useState("");
   const load = useCallback(async (uid: string) => {
     setLoading(true); setError("");
-    const { data, error: loadError } = await supabase.from("notifications").select("id, project_id, event_type, title, body, href, created_at, read_at, dismissed_at").eq("recipient_id", uid).is("dismissed_at", null).order("created_at", { ascending: false }).limit(150);
-    if (loadError) setError(loadError.message); else setRows((data || []) as Notice[]);
+    const [{ data, error: loadError }, { data: preference }] = await Promise.all([
+      supabase.from("notifications").select("id, project_id, event_type, title, body, href, created_at, read_at, dismissed_at").eq("recipient_id", uid).is("dismissed_at", null).order("created_at", { ascending: false }).limit(150),
+      supabase.from("notification_preferences").select("enabled_categories,in_app_enabled").eq("user_id", uid).maybeSingle(),
+    ]);
+    if (loadError) setError(loadError.message);
+    else {
+      const categoryFor = (eventType: string) => eventType.includes("collab") ? "collaboration" : eventType.includes("change") || eventType.includes("contribution") || eventType.includes("pull") ? "contributions" : eventType.includes("message") ? "messages" : eventType.includes("announcement") ? "announcements" : eventType === "project_created" || eventType === "project_published" ? "project_published" : "project_updated";
+      const categories = (preference?.enabled_categories || {}) as Record<string, boolean>;
+      const visibleRows = preference?.in_app_enabled === false ? [] : (data || []).filter((n) => categories[categoryFor(n.event_type)] !== false);
+      setRows(visibleRows as Notice[]);
+    }
     setLoading(false);
   }, [supabase]);
   useEffect(() => { let live = true; supabase.auth.getUser().then(({ data }) => { if (!live) return; if (!data.user) { window.location.href = "/auth/login?next=/notifications"; return; } setUserId(data.user.id); void load(data.user.id); }); return () => { live = false; }; }, [supabase, load]);

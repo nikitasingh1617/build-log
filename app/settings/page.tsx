@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { applyTheme, useTheme } from "@/lib/theme";
 import { ArrowUpRight, Check, LogOut, Moon, Sun } from "lucide-react";
+import NotificationPreferences from "../components/NotificationPreferences";
 
 const fields = [["full_name", "Full name"], ["campus", "Campus"], ["bio", "Bio"]] as const;
 type Profile = { id: string; username: string } & Partial<Record<(typeof fields)[number][0], string | null>>;
@@ -75,6 +76,8 @@ export default function SettingsPage() {
           ))}
         </div>
       </section>
+
+      <NotificationPreferences />
 
       <section className="pin-panel pin-settings-panel">
         <div className="pin-panel-head"><div><h2>Profile</h2><p>The public details other builders see.</p></div></div>

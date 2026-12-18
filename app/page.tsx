@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
+  Bell,
   Code2,
   Compass,
   Flame,
@@ -487,6 +488,8 @@ export default function Home() {
             <Link className="active" href="/"><Compass size={17} />Dashboard</Link>
             <a href="/explore"><Search size={17} />Explore</a>
             <a href="/messages"><MessageCircle size={17} />Messages<Badge n={unreadTotal} /></a>
+            <Link href="/notifications"><Bell size={17} />Notifications</Link>
+            <Link href="/updates"><Sparkles size={17} />All Updates</Link>
             <a href="/leaderboard"><Trophy size={17} />Leaderboard</a>
             <a href="#activity"><Zap size={17} />Build stream</a>
             <a href="/about"><Compass size={17} />About PIN</a>
