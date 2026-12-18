@@ -177,7 +177,37 @@ export async function POST(request: Request) {
       const changeMap = new Map((changes || []).map((c: { id: string; title: string; pr_url: string; status: string }) => [c.id, c]));
       const eventMap = new Map<string, typeof events>();
       for (const event of events || []) eventMap.set(event.review_id, [...(eventMap.get(event.review_id) || []), event]);
-      return NextResponse.json({ reviews: (reviews || []).map((r: { id: string; change_request_id: string }) => ({ ...r, change: changeMap.get(r.change_request_id) || null, events: eventMap.get(r.id) || [] })) });
+
+      // GitHub is authoritative for live pull-request state. Phoenix events remain
+      // the immutable audit trail for approvals/rejections and merge actions.
+      const liveReviews = await Promise.all((reviews || []).map(async (r: { id: string; change_request_id: string; pr_number: number; target_branch: string }) => {
+        const liveResponse = await gh(token!, `${base}/pulls/${r.pr_number}`);
+        if (!liveResponse.ok) {
+          return { ...r, change: changeMap.get(r.change_request_id) || null, events: eventMap.get(r.id) || [], live: { available: false, state: "unknown", merged: false, mergeable: null, mergeable_state: "unknown", error: `GitHub status unavailable (HTTP ${liveResponse.status})` } };
+        }
+        const pull = await liveResponse.json();
+        if (pull.merged === true) {
+          const prior = eventMap.get(r.id) || [];
+          if (!prior.some((e: { event_type: string }) => e.event_type === "merged")) {
+            const { data: event } = await db.from("contribution_review_events").insert({
+              review_id: r.id, event_type: "merged", actor_id: user.id,
+              payload: { source: "github_reconciliation", repository_id: repoInfo.id, pr_number: r.pr_number, head_sha: pull.head?.sha || null, merged_sha: pull.merge_commit_sha || null, merged_at: pull.merged_at || new Date().toISOString() }
+            }).select("*").maybeSingle();
+            if (event) prior.push(event);
+          }
+          eventMap.set(r.id, prior);
+          await db.from("change_requests").update({ status: "merged" }).eq("id", r.change_request_id);
+        } else if (pull.state === "closed") {
+          await db.from("change_requests").update({ status: "declined" }).eq("id", r.change_request_id);
+        }
+        return {
+          ...r,
+          change: changeMap.get(r.change_request_id) || null,
+          events: eventMap.get(r.id) || [],
+          live: { available: true, state: pull.state, merged: Boolean(pull.merged), merged_at: pull.merged_at || null, merge_commit_sha: pull.merge_commit_sha || null, mergeable: pull.mergeable ?? null, mergeable_state: pull.mergeable_state || "unknown", draft: Boolean(pull.draft), head_sha: pull.head?.sha || null, base_sha: pull.base?.sha || null, head_ref: pull.head?.ref || null, head_login: pull.user?.login || null, html_url: pull.html_url || null }
+        };
+      }));
+      return NextResponse.json({ reviews: liveReviews, syncedAt: new Date().toISOString() });
     }
 
     const { data: review, error: reviewError } = await db.from("contribution_reviews").select("*").eq("id", body.reviewId).eq("project_id", project.id).maybeSingle();
@@ -192,7 +222,7 @@ export async function POST(request: Request) {
       if (!filesResponse.ok) return fail("GitHub could not load the changed files.", 502);
       const files = await filesResponse.json();
       const { data: events } = await db.from("contribution_review_events").select("*").eq("review_id", review.id).order("created_at", { ascending: true }).order("id", { ascending: true });
-      return NextResponse.json({ review, pull: { state: pull.state, merged: pull.merged, head_sha: pull.head?.sha, base_sha: pull.base?.sha, base_ref: pull.base?.ref, head_ref: pull.head?.ref }, files: (files || []).map((f: { filename: string; status: string; additions: number; deletions: number; patch?: string }) => ({ filename: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, patch: f.patch || "" })), events: events || [] });
+      return NextResponse.json({ review, pull: { state: pull.state, merged: pull.merged, head_sha: pull.head?.sha, base_sha: pull.base?.sha, base_ref: pull.base?.ref, head_ref: pull.head?.ref, mergeable: pull.mergeable, mergeable_state: pull.mergeable_state, merged_at: pull.merged_at, merge_commit_sha: pull.merge_commit_sha, html_url: pull.html_url }, files: (files || []).map((f: { filename: string; status: string; additions: number; deletions: number; patch?: string }) => ({ filename: f.filename, status: f.status, additions: f.additions, deletions: f.deletions, patch: f.patch || "" })), events: events || [] });
     }
 
     const { data: priorEvents } = await db.from("contribution_review_events").select("*").eq("review_id", review.id).order("created_at", { ascending: false }).order("id", { ascending: false });
