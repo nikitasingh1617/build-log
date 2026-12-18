@@ -322,3 +322,108 @@ html[data-theme="light"] .phoenix-review .text-emerald-200,
 html[data-theme="light"] .phoenix-review .text-emerald-100 { color:#176b35 !important; }
 html[data-theme="light"] .phoenix-review .text-red-200 { color:#a52c36 !important; }
 html[data-theme="light"] .phoenix-review .text-amber-200 { color:#80550c !important; }
+
+
+/* Phoenix inner-page return control: a single utility link, never a global nav bar. */
+.pin-home-return {
+  position: fixed; z-index: 80; top: 16px; left: 20px;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 0 12px;
+  border: 1px solid var(--dash-border-strong, var(--dash-border));
+  border-radius: 999px; background: var(--dash-panel);
+  color: var(--dash-text); text-decoration: none;
+  font-size: 12px; font-weight: 650;
+  box-shadow: 0 5px 18px rgba(0,0,0,.10);
+  transition: border-color .18s ease, transform .18s ease, background .18s ease;
+}
+.pin-home-return:hover { border-color: var(--pin-gold); transform: translateX(-2px); }
+.pin-home-return svg { color: var(--pin-gold); }
+@media (max-width: 640px) {
+  .pin-home-return { top: 10px; left: 10px; min-height: 34px; padding: 0 10px; }
+}
+
+/* Notification preferences — compact, dashboard-matched settings layout. */
+.pin-notifications-settings {
+  margin-top: 18px; overflow: hidden; border: 1px solid var(--dash-border);
+  border-radius: 18px; background: var(--dash-panel);
+  color: var(--dash-text); box-shadow: 0 12px 35px rgba(0,0,0,.055);
+}
+.pin-notice-heading {
+  display: flex; align-items: center; gap: 15px; padding: 24px 26px;
+  border-bottom: 1px solid var(--dash-border);
+}
+.pin-notice-heading-icon {
+  display: grid; place-items: center; flex: 0 0 46px; height: 46px;
+  border: 1px solid rgba(201,164,91,.28); border-radius: 14px;
+  background: rgba(201,164,91,.09); color: var(--pin-gold);
+}
+.pin-notice-heading h2 { margin: 2px 0 3px; font-size: 20px; font-weight: 760; letter-spacing: -.025em; }
+.pin-notice-heading p:last-child { margin: 0; color: var(--dash-muted); font-size: 12px; }
+.pin-notice-eyebrow { margin: 0; color: var(--pin-gold); font-size: 9px; font-weight: 800; letter-spacing: .16em; }
+.pin-notice-save-state { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; white-space: nowrap; color: var(--dash-muted); font-size: 11px; }
+.pin-notice-save-state span { width: 7px; height: 7px; border-radius: 50%; background: #719a75; }
+.pin-notice-save-state.is-dirty span { background: #c58b45; }
+.pin-notice-section { padding: 22px 26px; border-bottom: 1px solid var(--dash-border); }
+.pin-notice-section-title { display: flex; justify-content: space-between; align-items: end; gap: 14px; margin-bottom: 14px; }
+.pin-notice-section-title h3,.pin-notice-quiet h3 { margin: 0; font-size: 14px; font-weight: 740; }
+.pin-notice-section-title p,.pin-notice-quiet-content>p { margin: 4px 0 0; color: var(--dash-muted); font-size: 11px; line-height: 1.5; }
+.pin-notice-section-title>span { color: var(--dash-muted); font-size: 10px; white-space: nowrap; }
+.pin-notice-category-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.pin-notice-delivery { display: grid; gap: 8px; }
+.pin-notice-row {
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 12px 13px; border: 1px solid var(--dash-border);
+  border-radius: 12px; background: color-mix(in srgb,var(--dash-panel) 78%,var(--dash-bg));
+}
+.pin-notice-row-icon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 10px; background: rgba(201,164,91,.09); color: var(--pin-gold); }
+.pin-notice-row-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.pin-notice-row-copy strong { font-size: 12px; font-weight: 700; }
+.pin-notice-row-copy small { color: var(--dash-muted); font-size: 10px; line-height: 1.45; }
+.pin-notice-switch {
+  position: relative; flex: 0 0 38px; width: 38px; height: 22px; padding: 0;
+  border: 1px solid var(--dash-border-strong); border-radius: 999px;
+  background: rgba(130,125,115,.20); cursor: pointer; transition: background .18s,border-color .18s;
+}
+.pin-notice-switch span { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--dash-muted); transition: transform .18s,background .18s; }
+.pin-notice-switch.is-on { border-color: rgba(201,164,91,.7); background: rgba(201,164,91,.27); }
+.pin-notice-switch.is-on span { transform: translateX(16px); background: var(--pin-gold); }
+.pin-notice-switch:focus-visible,.pin-notice-secondary:focus-visible,.pin-notice-save:focus-visible { outline: 2px solid var(--pin-gold); outline-offset: 3px; }
+.pin-notice-browser { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 12px; padding: 13px 14px; border: 1px dashed var(--dash-border-strong); border-radius: 12px; }
+.pin-notice-browser-copy { display: grid; gap: 3px; }
+.pin-notice-browser-copy strong { font-size: 11px; }
+.pin-notice-browser-copy small { color: var(--dash-muted); font-size: 10px; }
+.pin-notice-browser-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.pin-notice-secondary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--dash-border-strong); border-radius: 8px; color: var(--dash-text); font-size: 10px; font-weight: 650; }
+.pin-notice-secondary:hover { border-color: var(--pin-gold); }
+.pin-notice-quiet { display: flex; align-items: flex-start; gap: 13px; }
+.pin-notice-quiet-icon { display: grid; place-items: center; flex: 0 0 34px; height: 34px; border-radius: 10px; background: rgba(201,164,91,.09); color: var(--pin-gold); }
+.pin-notice-quiet-content { flex: 1; min-width: 0; }
+.pin-notice-time-fields { display: flex; align-items: end; gap: 12px; margin-top: 13px; }
+.pin-notice-time-fields label { display: grid; gap: 5px; color: var(--dash-muted); font-size: 10px; font-weight: 650; }
+.pin-notice-time-fields input { width: 142px; min-height: 36px; padding: 0 10px; border: 1px solid var(--dash-border-strong); border-radius: 8px; background: var(--dash-bg); color: var(--dash-text); color-scheme: dark; font: inherit; font-size: 12px; }
+html[data-theme="light"] .pin-notice-time-fields input { color-scheme: light; }
+.pin-notice-time-fields>span { padding-bottom: 10px; color: var(--dash-muted); font-size: 10px; }
+.pin-notice-validation { margin: 8px 0 0!important; color: #d77a68!important; font-size: 10px!important; }
+.pin-notice-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 17px 26px; background: color-mix(in srgb,var(--dash-panel) 75%,var(--dash-bg)); }
+.pin-notice-status { display: grid; gap: 4px; color: var(--dash-muted); font-size: 11px; }
+.pin-notice-status small { max-width: 520px; font-size: 10px; line-height: 1.45; }
+.pin-notice-save { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 15px; border: 1px solid rgba(201,164,91,.45); border-radius: 9px; background: linear-gradient(135deg,rgba(201,164,91,.22),rgba(158,81,55,.13)); color: var(--dash-text); font-size: 11px; font-weight: 750; white-space: nowrap; }
+.pin-notice-save:hover:not(:disabled) { border-color: var(--pin-gold); }
+.pin-notice-save:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 760px) {
+  .pin-notice-heading { padding: 20px; flex-wrap: wrap; }
+  .pin-notice-save-state { margin-left: 61px; }
+  .pin-notice-section { padding: 18px 20px; }
+  .pin-notice-category-grid { grid-template-columns: 1fr; }
+  .pin-notice-footer { align-items: stretch; flex-direction: column; padding: 16px 20px; }
+  .pin-notice-save { width: 100%; }
+}
+@media (max-width: 480px) {
+  .pin-notice-heading-icon { flex-basis: 40px; height: 40px; }
+  .pin-notice-browser { align-items: flex-start; flex-direction: column; }
+  .pin-notice-time-fields { flex-wrap: wrap; }
+  .pin-notice-time-fields input { width: min(40vw,142px); }
+}
+
+.pin-main-content:not(:has(.bl-sidebar)) .pin-page { padding-top: 76px; }
+@media (max-width:640px){.pin-main-content:not(:has(.bl-sidebar)) .pin-page{padding-top:64px;}}
