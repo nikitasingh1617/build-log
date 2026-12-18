@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Bell, MessagesSquare } from "lucide-react";
 import { useTheme } from "@/lib/theme";
 import Brand from "./Brand";
 
@@ -14,7 +14,7 @@ export default function GlobalBrand() {
   return (
     <header className="pin-topbar">
       <Brand />
-      <Link href="/" className="pin-back"><ArrowLeft size={16} />Back to home</Link>
+      <div className="flex flex-wrap items-center gap-2"><Link href="/activity" className="pin-back"><Bell size={15} />Activity</Link><Link href="/messages" className="pin-back"><MessagesSquare size={15} />Inbox</Link><Link href="/" className="pin-back"><ArrowLeft size={16} />Back to home</Link></div>
     </header>
   );
 }
