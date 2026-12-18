@@ -71,7 +71,15 @@ export async function POST(request: Request) {
   if (!token) return fail("The owner has not enabled collaboration yet. Re-authorize GitHub using the Enable collaboration link.", 409);
   const base = `/repos/${repo.owner}/${repo.repo}`;
   const repoResponse = await gh(token, base);
-  if (!repoResponse.ok) return fail("GitHub authorization is saved, but this repository could not be accessed. Check that it is public and that the owner authorized public repository write access.", 403);
+  if (!repoResponse.ok) {
+    const githubError = await repoResponse.json().catch(() => ({}));
+    const detail = typeof githubError.message === "string" ? githubError.message : "GitHub did not provide an explanation.";
+    console.error("GitHub repository access failed:", { status: repoResponse.status, repo: `${repo.owner}/${repo.repo}`, detail });
+    if (repoResponse.status === 404) return fail("GitHub could not find this repository for the owner's connected account. Confirm the repository URL and that the owner still has access.", 404);
+    if (repoResponse.status === 401) return fail("The owner's saved GitHub authorization has expired or been revoked. The owner must reconnect GitHub.", 401);
+    if (repoResponse.status === 403) return fail(`GitHub denied access to this public repository (403). The owner's connected GitHub account may lack repository access, or GitHub may have applied a rate limit. Details: ${detail}`, 403);
+    return fail(`GitHub could not access this repository (HTTP ${repoResponse.status}). Details: ${detail}`, 502);
+  }
   const repoInfo = await repoResponse.json();
   // Open source projects need a license; projects open to collaborators only need a public repository.
   if (repoInfo.private || (!repoInfo.license && project.sharing_mode === "open_source" && project.collab_status !== "open")) return fail("Only public repositories, with a license for open source projects, can be edited here.", 403);
@@ -188,13 +196,36 @@ export async function POST(request: Request) {
       const { data: approved } = await db.from("collab_requests").select("id").eq("project_id", project.id).eq("requester_id", user.id).eq("status", "approved").maybeSingle();
       if (!approved) return fail("The owner must approve your collaboration request before preparing a workspace.", 403);
     }
-    const branchResponse = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(branch).replace(/%2F/g, "/")}`);
-    if (!branchResponse.ok) {
+    const branchPath = `${base}/git/ref/heads/${encodeURIComponent(branch).replace(/%2F/g, "/")}`;
+    const branchResponse = await gh(token, branchPath);
+    if (!branchResponse.ok && branchResponse.status !== 404) {
+      const githubError = await branchResponse.json().catch(() => ({}));
+      const detail = typeof githubError.message === "string" ? githubError.message : "GitHub did not provide an explanation.";
+      console.error("GitHub contributor branch lookup failed:", { status: branchResponse.status, branch, detail });
+      return fail(`GitHub could not check your contributor branch (HTTP ${branchResponse.status}). ${detail}`, branchResponse.status === 403 ? 403 : 502);
+    }
+    if (branchResponse.status === 404) {
       const defaultResponse = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(defaultBranch).replace(/%2F/g, "/")}`);
-      if (!defaultResponse.ok) return fail("Could not read the repository's default branch.", 502);
+      if (!defaultResponse.ok) {
+        const githubError = await defaultResponse.json().catch(() => ({}));
+        return fail(`Could not read the default branch "${defaultBranch}" (HTTP ${defaultResponse.status}). ${githubError.message || "Check the owner's repository access."}`, 502);
+      }
       const defaultRef = await defaultResponse.json();
-      const createResponse = await gh(token, `${base}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: defaultRef.object?.sha }) });
-      if (!createResponse.ok) return fail("Could not prepare your contributor branch. Check the owner's GitHub repository permissions.", 502);
+      const sourceSha = defaultRef.object?.sha;
+      if (!sourceSha) return fail("GitHub returned the default branch without a commit SHA.", 502);
+      const createResponse = await gh(token, `${base}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: sourceSha }) });
+      if (!createResponse.ok) {
+        const githubError = await createResponse.json().catch(() => ({}));
+        // A second request may have created the same branch between our GET and POST.
+        if (createResponse.status !== 422) {
+          const detail = typeof githubError.message === "string" ? githubError.message : "GitHub did not provide an explanation.";
+          console.error("GitHub contributor branch creation failed:", { status: createResponse.status, branch, detail });
+          if (createResponse.status === 403) return fail(`GitHub refused to create the branch (403). The connected owner account needs write access to this public repository. ${detail}`, 403);
+          return fail(`Could not create contributor branch (HTTP ${createResponse.status}). ${detail}`, 502);
+        }
+        const retryLookup = await gh(token, branchPath);
+        if (!retryLookup.ok) return fail(`GitHub reported that the branch already exists, but Phoenix could not verify it (HTTP ${retryLookup.status}). Refresh and try again.`, 502);
+      }
     }
     return NextResponse.json({ repoUrl: `https://github.com/${repo.owner}/${repo.repo}.git`, repoName: repo.repo, branch, defaultBranch });
   }

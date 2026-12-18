@@ -76,8 +76,7 @@ export default function Collab({ project }: { project: Project }) {
 
   return (
     <section className="pin-collab">
-      <h2>Collaborate</h2>
-      {repo && <p className="pin-collab-links">Try it in a full environment: <a href={`https://codespaces.new/${repo}`} target="_blank" rel="noreferrer">Codespaces</a> · <a href={`https://stackblitz.com/github/${repo}`} target="_blank" rel="noreferrer">StackBlitz</a> · <a href={`https://github.dev/${repo}`} target="_blank" rel="noreferrer">github.dev</a></p>}
+      <div className="pin-collab-hero"><span className="pin-collab-kicker">PHOENIX COLLABORATION</span><h2>Build together. Use your tools.</h2><p>Join the project, work in your own development environment, and send your changes back for review.</p>{repo && <div className="pin-collab-env-links"><a href={`https://github.dev/${repo}`} target="_blank" rel="noreferrer">Open in github.dev</a><span>·</span><a href={`https://stackblitz.com/github/${repo}`} target="_blank" rel="noreferrer">Try StackBlitz</a><span>·</span><a href={`https://codespaces.new/${repo}`} target="_blank" rel="noreferrer">Codespaces</a></div>}</div>
       {note && <p role="alert">{note}</p>}
       {!uid && <p><a href={`/auth/login?next=/project/${project.id}`}>Sign in</a> to ask the owner if you can contribute.</p>}
       {uid && !owner && !mine && (
@@ -91,11 +90,11 @@ export default function Collab({ project }: { project: Project }) {
       )}
       {mine?.status === "pending" && <p>Your request is waiting for the owner.</p>}
       {mine?.status === "declined" && <p>The owner declined your request.</p>}
-      {mine?.status === "approved" && (ready ? <><VsCodeClone projectId={project.id} /><details style={{ marginTop: 12 }}><summary>Use the legacy browser editor instead</summary><Ide projectId={project.id} /></details></> : <p>The owner needs to re-enable collaboration before you can edit.</p>)}
+      {mine?.status === "approved" && (ready ? <><VsCodeClone projectId={project.id} /><details className="pin-legacy-editor"><summary>Prefer to work in the browser? Open the legacy editor</summary><div className="pin-legacy-editor-body"><Ide projectId={project.id} /></div></details></> : <p>The owner needs to re-enable collaboration before you can edit.</p>)}
 
       {owner && (
         <>
-          {!ready && <p>To let collaborators work on this repository, <a href={`/auth/login?collab=1&next=/project/${project.id}`}>enable collaboration</a>. GitHub will ask for permission to write to your public repositories. Merges always wait for your approval.</p>}
+          {!ready && <div className="pin-collab-owner-enable"><b>Enable contributions to your project</b><p>Connect GitHub with public-repository write permission so Phoenix can prepare contributor branches. You remain in control of every merge.</p><a className="pin-primary" href={`/auth/login?collab=1&next=/project/${project.id}`}>Connect GitHub and enable collaboration</a></div>}
           {reqs.filter((r) => r.status === "pending").map((r) => (
             <div key={r.id} className="pin-collab-row"><span><b>@{names[r.requester_id] || "member"}</b> wants to collaborate{r.message ? `: ${r.message}` : ""}</span>
               <button type="button" onClick={() => act({ action: "respond", requestId: r.id, approve: true })}>Approve</button>
