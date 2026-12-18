@@ -67,8 +67,18 @@ export async function POST(request: Request) {
   const { data: row } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
   let token: string | null = null;
   try { token = row ? decrypt(row.token_enc) : null; } catch { token = null; }
-  if (body.action === "status") return NextResponse.json({ ready: Boolean(token) });
-  if (!token) return fail("The owner has not enabled collaboration yet. Re-authorize GitHub using the Enable collaboration link.", 409);
+  if (body.action === "status") {
+    if (!token) return NextResponse.json({ ready: false, reason: "missing", error: "The owner has not connected GitHub for collaboration yet." });
+    const check = await gh(token, `/repos/${repo.owner}/${repo.repo}`);
+    if (check.ok) return NextResponse.json({ ready: true });
+    const detail = await check.json().catch(() => ({}));
+    const message = typeof detail.message === "string" ? detail.message : "GitHub could not verify repository access.";
+    if (check.status === 401) return NextResponse.json({ ready: false, reason: "reauthorize", error: "The owner's GitHub authorization has expired or been revoked. Reconnect GitHub to continue." });
+    if (check.status === 403) return NextResponse.json({ ready: false, reason: "permission", error: `GitHub denied access to this public repository. Check the owner's repository permissions or GitHub rate limits. Details: ${message}` });
+    if (check.status === 404) return NextResponse.json({ ready: false, reason: "repository", error: "The connected GitHub account cannot see this repository. Confirm the repository URL and owner access." });
+    return NextResponse.json({ ready: false, reason: "github", error: `GitHub access check failed (HTTP ${check.status}): ${message}` });
+  }
+  if (!token) return fail("The owner has not enabled collaboration yet. Reconnect GitHub using the owner connection button.", 409);
   const base = `/repos/${repo.owner}/${repo.repo}`;
   const repoResponse = await gh(token, base);
   if (!repoResponse.ok) {

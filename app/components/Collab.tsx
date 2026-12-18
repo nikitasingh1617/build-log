@@ -21,6 +21,7 @@ export default function Collab({ project }: { project: Project }) {
   const supabase = createClient();
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   const [ready, setReady] = useState(true);
+  const [githubIssue, setGithubIssue] = useState("");
   const [reqs, setReqs] = useState<Req[]>([]);
   const [changes, setChanges] = useState<Change[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
@@ -50,7 +51,9 @@ export default function Collab({ project }: { project: Project }) {
       const { data } = await supabase.from("profiles").select("id, username").in("id", ids);
       setNames(Object.fromEntries((data || []).map((p) => [p.id, p.username])));
     }
-    call({ action: "status", projectId: project.id }).then((d) => setReady(d.ready)).catch(() => {});
+    call({ action: "status", projectId: project.id })
+      .then((d) => { setReady(Boolean(d.ready)); setGithubIssue(d.ready ? "" : (d.error || "GitHub connection needs attention.")); })
+      .catch((e) => { setReady(false); setGithubIssue(e instanceof Error ? e.message : "Could not verify the owner's GitHub connection."); });
   }, [supabase, project.id]);
   useEffect(() => { void load(); }, [load]);
 
@@ -94,7 +97,11 @@ export default function Collab({ project }: { project: Project }) {
 
       {owner && (
         <>
-          {!ready && <div className="pin-collab-owner-enable"><b>Enable contributions to your project</b><p>Connect GitHub with public-repository write permission so Phoenix can prepare contributor branches. You remain in control of every merge.</p><a className="pin-primary" href={`/auth/login?collab=1&next=/project/${project.id}`}>Connect GitHub and enable collaboration</a></div>}
+          {!ready && <div className="pin-collab-owner-enable" role="alert">
+            <b>{githubIssue.toLowerCase().includes("expired") || githubIssue.toLowerCase().includes("revoked") ? "Reconnect your GitHub account" : "GitHub connection needs attention"}</b>
+            <p>{githubIssue || "Connect GitHub with public-repository write permission so Phoenix can prepare contributor branches. You remain in control of every merge."}</p>
+            <a className="pin-primary" href={`/auth/login?collab=1&next=/project/${project.id}`}>Reconnect GitHub</a>
+          </div>}
           {reqs.filter((r) => r.status === "pending").map((r) => (
             <div key={r.id} className="pin-collab-row"><span><b>@{names[r.requester_id] || "member"}</b> wants to collaborate{r.message ? `: ${r.message}` : ""}</span>
               <button type="button" onClick={() => act({ action: "respond", requestId: r.id, approve: true })}>Approve</button>
