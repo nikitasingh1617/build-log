@@ -464,6 +464,13 @@ export default function ProjectDetailsPage() {
         </div>
       </div>
       {project && <ProjectMedia project={project} />}
+      {project && user?.id === project.author_id && (
+        <div className="relative z-10 mx-auto mt-6 max-w-6xl px-4 sm:px-7">
+          <Link href={`/project/${project.id}/reviews`} className="inline-flex items-center gap-2 rounded-xl border border-orange-400/30 bg-orange-500/10 px-4 py-3 text-sm font-bold text-orange-200 hover:bg-orange-500/15">
+            <ShieldCheck size={16} /> Open Review Center
+          </Link>
+        </div>
+      )}
       {(project?.sharing_mode === "open_source" || project?.collab_status === "open") && <Collab project={project} />}
     </main>
   );
