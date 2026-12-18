@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ExternalLink, GitPullRequest, RefreshCw, ShieldCheck, GitMerge, AlertTriangle, CheckCircle2, Clock3 } from "lucide-react";
+import { ArrowLeft, ExternalLink, GitPullRequest, RefreshCw, ShieldCheck, AlertTriangle, CheckCircle2, Clock3 } from "lucide-react";
 
 type ReviewEvent = { id: number; event_type: string; payload: Record<string, unknown>; created_at: string };
 type Live = { available: boolean; state: string; merged: boolean; merged_at?: string | null; merge_commit_sha?: string | null; mergeable: boolean | null; mergeable_state: string; draft?: boolean; head_sha?: string; base_sha?: string; head_ref?: string; head_login?: string; html_url?: string; error?: string };
@@ -30,6 +30,19 @@ async function api(projectId: string, body: Record<string, unknown>) {
   return result;
 }
 
+
+function diffRows(patch: string) {
+  return patch.split("\n").map((line, index) => {
+    let kind = "context";
+    if (line.startsWith("@@")) kind = "hunk";
+    else if (line.startsWith("+++ ") || line.startsWith("--- ")) kind = "meta";
+    else if (line.startsWith("+")) kind = "addition";
+    else if (line.startsWith("-")) kind = "deletion";
+    else if (line.startsWith("\\ No newline")) kind = "meta";
+    return { line, kind, index };
+  });
+}
+
 function liveStatus(r: Review) {
   if (!r.live?.available) return { label: "GitHub status unavailable", tone: "muted" };
   if (r.live.merged) return { label: "Merged on GitHub", tone: "green" };
@@ -44,12 +57,12 @@ function liveStatus(r: Review) {
 }
 
 const tone = (value: string) => ({
-  green: "border-emerald-400/25 bg-emerald-400/10 text-emerald-200",
-  red: "border-rose-400/25 bg-rose-400/10 text-rose-200",
-  amber: "border-amber-400/25 bg-amber-400/10 text-amber-200",
-  blue: "border-sky-400/25 bg-sky-400/10 text-sky-200",
-  muted: "border-white/10 bg-white/5 text-slate-300",
-}[value] || "border-white/10 bg-white/5 text-slate-300");
+  green: "is-green",
+  red: "is-red",
+  amber: "is-amber",
+  blue: "is-blue",
+  muted: "is-muted",
+}[value] || "is-muted");
 
 export default function ReviewCenter({ projectId, projectTitle }: { projectId: string; projectTitle: string }) {
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -96,8 +109,8 @@ export default function ReviewCenter({ projectId, projectTitle }: { projectId: s
   const alreadyMerged = Boolean(detail?.pull.merged || selectedReview?.live?.merged);
   const currentApproval = Boolean(selectedReview?.events.some((e) => e.event_type === "approved" && e.payload?.head_sha === detail?.pull.head_sha));
 
-  return <main className="min-h-screen bg-[#0b0d12] text-slate-100">
-    <div className="mx-auto max-w-7xl px-4 py-7 sm:px-7">
+  return <main className="phoenix-review min-h-screen">
+    <div className="phoenix-review-inner mx-auto max-w-7xl px-4 py-7 sm:px-7">
       <Link href={`/project/${projectId}`} className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Back to project</Link>
       <header className="mt-6 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -111,7 +124,7 @@ export default function ReviewCenter({ projectId, projectTitle }: { projectId: s
       {error && <p role="alert" className="mt-5 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
       {notice && <p role="status" className="mt-5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</p>}
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(320px,.85fr)_minmax(0,1.4fr)]">
-        <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[.03] p-4">
+        <section className="phoenix-review-panel min-w-0 rounded-2xl border p-4">
           <div className="flex items-center justify-between gap-3"><h2 className="font-bold">Contributions</h2><span className="rounded-full bg-orange-400/10 px-2.5 py-1 text-xs text-orange-200">{reviews.length} tracked</span></div>
           {!reviews.length && !busy && <div className="py-12 text-center"><GitPullRequest className="mx-auto text-slate-500" size={30}/><p className="mt-3 font-semibold">No tracked pull requests</p><p className="mt-1 text-sm text-slate-500">Contributions submitted through Phoenix will appear here.</p></div>}
           <div className="mt-3 space-y-3">
@@ -132,7 +145,7 @@ export default function ReviewCenter({ projectId, projectTitle }: { projectId: s
             })}
           </div>
         </section>
-        <section className="min-w-0 rounded-2xl border border-white/10 bg-white/[.03] p-4">
+        <section className="phoenix-review-panel min-w-0 rounded-2xl border p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">Change inspection</h2>{status && <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${tone(status.tone)}`}>{status.label}</span>}</div>
           {!selected && <div className="py-16 text-center text-sm text-slate-500"><ShieldCheck className="mx-auto mb-3" size={30}/>Select a contribution to inspect its exact changes.</div>}
           {selected && busy && !detail && <p className="py-8 text-sm text-slate-400">Loading live GitHub details…</p>}
@@ -147,7 +160,9 @@ export default function ReviewCenter({ projectId, projectTitle }: { projectId: s
             <h3 className="mb-3 text-sm font-semibold">Changed files ({detail.files.length})</h3>
             <div className="space-y-3">{detail.files.map((f) => <details key={f.filename} className="min-w-0 overflow-hidden rounded-xl border border-white/10" open={detail.files.length === 1}>
               <summary className="cursor-pointer break-words bg-white/[.04] px-3 py-3 text-sm"><strong>{f.filename}</strong><span className="ml-2 text-xs text-slate-400">{f.status} · <span className="text-emerald-300">+{f.additions}</span> / <span className="text-red-300">−{f.deletions}</span></span></summary>
-              <pre className="max-h-[420px] overflow-auto whitespace-pre bg-[#090b10] p-3 text-xs leading-5 text-slate-200">{f.patch || "GitHub did not provide a text patch for this file."}</pre>
+              <div className="phoenix-diff-scroll" role="region" aria-label={`Diff for ${f.filename}`}>
+                 {f.patch ? <pre className="phoenix-diff">{diffRows(f.patch).map((row) => <span key={row.index} className={`phoenix-diff-line is-${row.kind}`}><span className="phoenix-diff-marker">{row.kind === "addition" ? "+" : row.kind === "deletion" ? "−" : row.kind === "hunk" ? "@" : " "}</span><span>{row.line}</span></span>)}</pre> : <p className="phoenix-diff-empty">GitHub did not provide a text patch for this file. Binary files and very large diffs may not include inline patches.</p>}
+               </div>
             </details>)}</div>
             <div className="mt-5 flex flex-wrap gap-2">
               <button disabled={busy || alreadyMerged || detail.pull.state !== "open" || !detail.pull.head_sha} onClick={() => void act("approve_review", selected!)} className="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Approve reviewed snapshot</button>

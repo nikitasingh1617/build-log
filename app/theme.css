@@ -247,3 +247,78 @@ html[data-theme="light"] { --dash-bg:#f3f0e9; --dash-panel:#fbf9f4; --dash-text:
 .pin-collab-owner-enable p { margin:0; color:var(--dash-muted); line-height:1.5; }
 .pin-collab-owner-enable .pin-primary { justify-self:start; padding:9px 13px; text-decoration:none; }
 @media (max-width:640px) { .pin-vscode-heading { align-items:flex-start; flex-wrap:wrap; } .pin-vscode-recommended { margin-left:62px; } .pin-vscode-repo { grid-template-columns:1fr; } .pin-vscode-prepare { width:100%; justify-content:center; } .pin-collab { padding:16px; } }
+
+
+/* Phoenix Review Center: theme-aware review surface and readable line-by-line diffs. */
+.phoenix-review {
+  --review-bg:#0b0d12; --review-panel:#12151c; --review-panel-raised:#191e27;
+  --review-border:rgba(255,255,255,.11); --review-text:#edf1f7; --review-muted:#9aa5b5;
+  --review-code:#080b10; --review-context:#d5dbe5;
+  min-height:100vh; background:var(--review-bg); color:var(--review-text);
+  color-scheme:dark;
+}
+.phoenix-review-inner { width:100%; }
+.phoenix-review-panel { background:var(--review-panel); border-color:var(--review-border); box-shadow:0 8px 28px rgba(0,0,0,.10); }
+.phoenix-review :is(button,a,summary) { transition:background-color .16s ease,border-color .16s ease,color .16s ease; }
+.phoenix-review button:focus-visible,.phoenix-review a:focus-visible,.phoenix-review summary:focus-visible { outline:2px solid #c9a45b; outline-offset:3px; }
+.phoenix-review .phoenix-diff-scroll { max-height:460px; overflow:auto; background:var(--review-code); }
+.phoenix-review .phoenix-diff { margin:0; padding:9px 0; min-width:max-content; color:var(--review-context); font:12px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.phoenix-review .phoenix-diff-line { display:grid; grid-template-columns:30px minmax(0,1fr); padding:0 14px 0 0; white-space:pre; }
+.phoenix-review .phoenix-diff-line>span:last-child { padding-right:18px; }
+.phoenix-review .phoenix-diff-marker { position:sticky; left:0; display:block; width:30px; padding-left:10px; user-select:none; color:#788394; background:var(--review-code); }
+.phoenix-review .phoenix-diff-line.is-addition { color:#b7f0c5; background:rgba(34,160,85,.19); }
+.phoenix-review .phoenix-diff-line.is-addition .phoenix-diff-marker { color:#68d68b; background:#10301f; }
+.phoenix-review .phoenix-diff-line.is-deletion { color:#ffc0c0; background:rgba(205,55,65,.18); }
+.phoenix-review .phoenix-diff-line.is-deletion .phoenix-diff-marker { color:#ff8585; background:#3b171c; }
+.phoenix-review .phoenix-diff-line.is-hunk { margin:5px 0; padding-top:3px; padding-bottom:3px; color:#9cc9ff; background:rgba(65,125,190,.13); }
+.phoenix-review .phoenix-diff-line.is-hunk .phoenix-diff-marker { color:#9cc9ff; background:#14243a; }
+.phoenix-review .phoenix-diff-line.is-meta { color:#9aa5b5; font-weight:650; }
+.phoenix-review .phoenix-diff-empty { margin:0; padding:18px; color:var(--review-muted); font-size:13px; }
+.phoenix-review .is-green { border-color:rgba(34,160,85,.32); background:rgba(34,160,85,.12); color:#8fe0a8; }
+.phoenix-review .is-red { border-color:rgba(205,55,65,.32); background:rgba(205,55,65,.12); color:#ffaaaa; }
+.phoenix-review .is-amber { border-color:rgba(190,135,35,.32); background:rgba(190,135,35,.12); color:#f2ce82; }
+.phoenix-review .is-blue { border-color:rgba(55,135,205,.32); background:rgba(55,135,205,.12); color:#a9d5ff; }
+.phoenix-review .is-muted { border-color:var(--review-border); background:rgba(255,255,255,.04); color:var(--review-muted); }
+html[data-theme="light"] .phoenix-review {
+  --review-bg:#f3f0e9; --review-panel:#fbf9f4; --review-panel-raised:#f0ece3;
+  --review-border:rgba(62,48,30,.16); --review-text:#242018; --review-muted:#71695d;
+  --review-code:#f7f5ef; --review-context:#403b33;
+  color-scheme:light;
+}
+html[data-theme="light"] .phoenix-review .phoenix-diff-line.is-addition { color:#145b2c; background:rgba(34,160,85,.13); }
+html[data-theme="light"] .phoenix-review .phoenix-diff-line.is-addition .phoenix-diff-marker { color:#176b35; background:#d9f2df; }
+html[data-theme="light"] .phoenix-review .phoenix-diff-line.is-deletion { color:#84242b; background:rgba(205,55,65,.12); }
+html[data-theme="light"] .phoenix-review .phoenix-diff-line.is-deletion .phoenix-diff-marker { color:#a52c36; background:#f8dddd; }
+html[data-theme="light"] .phoenix-review .phoenix-diff-line.is-hunk { color:#174f85; background:rgba(65,125,190,.11); }
+html[data-theme="light"] .phoenix-review .phoenix-diff-line.is-hunk .phoenix-diff-marker { color:#174f85; background:#e0edf9; }
+html[data-theme="light"] .phoenix-review .phoenix-diff-line.is-meta { color:#746b5d; }
+html[data-theme="light"] .phoenix-review .is-green { color:#176b35; }
+html[data-theme="light"] .phoenix-review .is-red { color:#a52c36; }
+html[data-theme="light"] .phoenix-review .is-amber { color:#80550c; }
+html[data-theme="light"] .phoenix-review .is-blue { color:#174f85; }
+html[data-theme="light"] .phoenix-review .is-muted { color:#625b50; background:rgba(62,48,30,.045); }
+@media(max-width:760px) {
+  .phoenix-review-inner { padding-left:14px; padding-right:14px; }
+  .phoenix-review-inner header { align-items:flex-start; }
+  .phoenix-review-inner h1 { font-size:1.8rem; }
+  .phoenix-review .phoenix-review-panel { padding:13px; }
+}
+
+/* Legacy browser IDE remains dark even when the surrounding hub uses light mode. */
+.pin-ide { color-scheme:dark !important; background:#101216 !important; color:#e8eaf0 !important; }
+.pin-ide :is(.pin-ide-toolbar,.pin-ide-sidebar,.pin-ide-main,.pin-ide-terminal,.pin-ide-editor-wrap) { color-scheme:dark; }
+
+html[data-theme="light"] .phoenix-review .text-slate-100,
+html[data-theme="light"] .phoenix-review .text-slate-200,
+html[data-theme="light"] .phoenix-review .text-slate-300 { color:#28241d !important; }
+html[data-theme="light"] .phoenix-review .text-slate-400 { color:#625b50 !important; }
+html[data-theme="light"] .phoenix-review .text-slate-500,
+html[data-theme="light"] .phoenix-review .text-slate-600 { color:#756d60 !important; }
+html[data-theme="light"] .phoenix-review [class*="border-white/"] { border-color:rgba(62,48,30,.16) !important; }
+html[data-theme="light"] .phoenix-review [class*="bg-white/"] { background-color:rgba(62,48,30,.045) !important; }
+html[data-theme="light"] .phoenix-review [class*="bg-black/"] { background-color:rgba(62,48,30,.045) !important; }
+html[data-theme="light"] .phoenix-review .bg-[#090b10] { background:#f7f5ef !important; }
+html[data-theme="light"] .phoenix-review .text-emerald-200,
+html[data-theme="light"] .phoenix-review .text-emerald-100 { color:#176b35 !important; }
+html[data-theme="light"] .phoenix-review .text-red-200 { color:#a52c36 !important; }
+html[data-theme="light"] .phoenix-review .text-amber-200 { color:#80550c !important; }

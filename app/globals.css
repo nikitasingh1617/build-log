@@ -661,3 +661,27 @@ html[data-theme="light"] .pin-main-content { background:var(--pin-bg); color:var
   .phoenix-git-item-head{padding:12px}
   .phoenix-git-footer{line-height:1.6}
 }
+
+
+/* Git Assistant: commands remain visible and independently copyable. */
+.phoenix-git-assistant { min-width:0; }
+.phoenix-git-list { display:grid; gap:12px; }
+.phoenix-git-item { min-width:0; overflow:hidden; border:1px solid rgba(201,164,91,.20); border-radius:12px; background:rgba(12,12,12,.42); }
+.phoenix-git-item-head { display:flex; align-items:flex-start; gap:12px; padding:14px 15px 10px; }
+.phoenix-git-step { display:grid; place-items:center; flex:0 0 30px; height:30px; border:1px solid rgba(201,164,91,.28); border-radius:8px; color:#e0c88f; font-size:11px; font-weight:800; }
+.phoenix-git-description { display:grid; min-width:0; gap:4px; }
+.phoenix-git-description b { color:inherit; font-size:14px; }
+.phoenix-git-description small { color:inherit; opacity:.72; font-size:12px; line-height:1.5; }
+.phoenix-git-code { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 12px 12px; padding:9px 10px 9px 13px; border:1px solid rgba(255,255,255,.10); border-radius:9px; background:#090b10; }
+.phoenix-git-code code { min-width:0; overflow-wrap:anywhere; color:#e9d8b4; font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+.phoenix-git-code button { display:inline-flex; align-items:center; justify-content:center; gap:6px; flex:0 0 auto; min-height:34px; padding:0 11px; border:1px solid rgba(201,164,91,.42); border-radius:7px; background:rgba(201,164,91,.12); color:#f0d99f; font-size:11px; font-weight:750; }
+.phoenix-git-code button:hover { background:rgba(201,164,91,.22); }
+html[data-theme="light"] .phoenix-git-item { border-color:rgba(62,48,30,.16); background:#fbf9f4; color:#242018; }
+html[data-theme="light"] .phoenix-git-step { border-color:rgba(153,117,54,.3); color:#785b2b; }
+html[data-theme="light"] .phoenix-git-code { border-color:rgba(62,48,30,.18); background:#24221e; }
+html[data-theme="light"] .phoenix-git-code code { color:#f2e5c8; }
+html[data-theme="light"] .phoenix-git-code button { border-color:rgba(201,164,91,.48); background:rgba(201,164,91,.16); color:#f0d99f; }
+@media(max-width:560px) {
+  .phoenix-git-code { align-items:stretch; flex-direction:column; }
+  .phoenix-git-code button { align-self:flex-start; }
+}

@@ -147,7 +147,7 @@ export default function Ide({ projectId }: { projectId: string }) {
   const diffFile = tabs.find((t) => t.path === diffPath);
   const patch = diffFile ? diffText(diffFile.original, diffFile.content) : "Select a modified file to inspect its diff.";
 
-  return <div className={`pin-ide ${fullscreen ? "is-fullscreen" : ""}`}>
+  return <div data-theme="dark" className={`pin-ide ${fullscreen ? "is-fullscreen" : ""}`}>
     <header className="pin-ide-toolbar"><div className="pin-ide-brand"><GitBranch size={15}/> <b>Workspace</b><span>your collaborator branch</span></div><div className="pin-ide-actions"><button type="button" onClick={() => void loadTree()} title="Refresh explorer"><RefreshCw size={15}/></button><button type="button" onClick={() => setTerminalOpen((v) => !v)} title="Toggle terminal"><SquareTerminal size={16}/></button><button type="button" onClick={() => setFullscreen((v) => !v)} title={fullscreen ? "Exit fullscreen" : "Fullscreen"}>{fullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}</button></div></header>
     <div className="pin-ide-body">
       <aside className="pin-ide-sidebar" style={{ width: sideWidth }}><div className="pin-ide-side-tabs"><button type="button" aria-pressed={view === "explorer"} onClick={() => setView("explorer")}>Explorer</button><button type="button" aria-pressed={view === "source"} onClick={() => setView("source")}>Source Control{statuses.length > 0 && <i>{statuses.length}</i>}</button></div>
