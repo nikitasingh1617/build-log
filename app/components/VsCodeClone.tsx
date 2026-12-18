@@ -1,57 +1,72 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Code2, Copy, ExternalLink, GitBranch, Loader2, Terminal } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowUpRight, Check, ChevronDown, Code2, Copy, ExternalLink, GitBranch, Github, Laptop, Loader2, LockKeyhole, Rocket, ShieldCheck, Terminal, Zap } from "lucide-react";
 
-type Prepared = { repoUrl: string; repoName: string; branch: string; defaultBranch: string };
+type Prepared = { repoUrl: string; upstreamUrl: string; repoName: string; branch: string; targetBranch: string; forkOwner: string; helperUrl: string; displayName: string };
+const gitGuides = [
+  { group: "Inspect", title: "Check your changes", command: "git status", detail: "See your current branch and which files have changed." },
+  { group: "Inspect", title: "Review the diff", command: "git diff --stat", detail: "Get a quick summary of your edits before staging." },
+  { group: "Save", title: "Stage your changes", command: "git add .", detail: "Prepare changed files for your next commit. Review git status first." },
+  { group: "Save", title: "Commit your work", command: 'git commit -m "Describe your changes"', detail: "Create a local checkpoint with a meaningful message." },
+  { group: "Publish", title: "Push your branch", command: "git push -u origin HEAD", detail: "Publish your branch to your personal fork—not the owner's repository." },
+  { group: "Sync", title: "Fetch project updates", command: "git fetch upstream", detail: "Download the latest project branches without changing your files." },
+  { group: "Sync", title: "Update from target", command: "git merge upstream/main", detail: "Merge the target branch into your current branch. Confirm the target branch name first." },
+];
 
 export default function VsCodeClone({ projectId }: { projectId: string }) {
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
+  const [tab, setTab] = useState("Inspect");
+  const [expanded, setExpanded] = useState<string | null>("Check your changes");
 
   async function prepare() {
     setBusy(true); setError("");
     try {
-      const response = await fetch("/api/collab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "prepare_vscode", projectId }) });
+      const response = await fetch("/api/collab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "prepare_contributor_workspace", projectId }) });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not prepare your VS Code workspace.");
-      setPrepared(data);
+      if (!response.ok) throw new Error(data.error || "Could not prepare your workspace.");
+      setPrepared(data as Prepared);
     } catch (e) { setError(e instanceof Error ? e.message : "Workspace preparation failed."); }
     finally { setBusy(false); }
   }
-
-  const commands = prepared ? [
-    { title: "Clone the project", value: `git clone ${prepared.repoUrl}` },
-    { title: "Open the project folder", value: `cd ${prepared.repoName}` },
-    { title: "Fetch your contributor branch", value: `git fetch origin ${prepared.branch}` },
-    { title: "Switch to your branch", value: `git switch -c ${prepared.branch} --track origin/${prepared.branch}` },
-    { title: "Launch VS Code", value: "code ." },
-  ] : [];
-
   async function copy(value: string, key: string) {
-    try { await navigator.clipboard.writeText(value); setCopied(key); window.setTimeout(() => setCopied(""), 1600); }
-    catch { setError("Clipboard access failed. Select and copy the command manually."); }
+    try { await navigator.clipboard.writeText(value); setCopied(key); window.setTimeout(() => setCopied(""), 1800); }
+    catch { setError("Clipboard access failed. You can select and copy the command."); }
   }
-
-  return <section className="pin-vscode-card" aria-label="VS Code contributor workspace">
-    <div className="pin-vscode-heading">
-      <div className="pin-vscode-icon"><Code2 size={25}/></div>
-      <div className="pin-vscode-heading-copy"><span className="pin-vscode-eyebrow">YOUR DEVELOPMENT ENVIRONMENT</span><h3>Build in VS Code</h3><p>Your editor. Your extensions. Your terminal. Phoenix takes care of preparing your contribution branch.</p></div>
-      <span className="pin-vscode-recommended">Recommended</span>
+  const steps = useMemo(() => [
+    { n: "01", title: "Your personal fork", detail: `${prepared?.forkOwner}/${prepared?.repoName}` },
+    { n: "02", title: "Contribution branch", detail: prepared?.branch || "" },
+    { n: "03", title: "Project target", detail: `${prepared?.forkOwner === "" ? "" : "upstream"} / ${prepared?.targetBranch}` },
+  ], [prepared]);
+  return <section className="phoenix-dev-suite" aria-label="Phoenix developer workspace">
+    <div className="phoenix-dev-hero">
+      <div className="phoenix-dev-orbit phoenix-dev-orbit-one"/><div className="phoenix-dev-orbit phoenix-dev-orbit-two"/>
+      <div className="phoenix-dev-topline"><span className="phoenix-dev-brand"><span className="phoenix-dev-mark">P</span> PHOENIX <i>DEVELOPER STUDIO</i></span><span className="phoenix-dev-secure"><ShieldCheck size={13}/> SECURE WORKFLOW</span></div>
+      <div className="phoenix-dev-hero-grid">
+        <div className="phoenix-dev-copy"><div className="phoenix-dev-kicker"><Zap size={13}/> YOUR NEXT BUILD STARTS HERE</div><h2>Code without<br/><em>the setup hassle.</em></h2><p>Your own GitHub fork. Your own VS Code. One guided launch from Phoenix—then you&apos;re free to build.</p>
+          <div className="phoenix-dev-hero-actions"><button className="phoenix-launch-btn" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? <><Loader2 className="spin" size={17}/> Preparing your workspace</> : <><Rocket size={17}/> Prepare my VS Code <ArrowUpRight size={16}/></>}</button><span className="phoenix-dev-caption"><LockKeyhole size={12}/> Your GitHub identity. Your credentials. Your machine.</span></div>
+        </div>
+        <div className="phoenix-dev-terminal" aria-label="Workspace setup preview"><div className="phoenix-terminal-bar"><span/><span/><span/><b>phoenix · workspace</b><i>LOCAL</i></div><div className="phoenix-terminal-body"><div><small>01 / AUTHENTICATION</small><p><Check/> Contributor identity verified</p></div><div><small>02 / REPOSITORY</small><p><Github/> Personal fork prepared</p></div><div><small>03 / ENVIRONMENT</small><p><Laptop/> VS Code Desktop ready</p></div><div className="phoenix-terminal-prompt"><span>›</span> ready when you are<span className="phoenix-cursor">▌</span></div></div></div>
+      </div>
+      <div className="phoenix-dev-rail"><span><i/> GitHub-backed</span><span><i/> Fork-first collaboration</span><span><i/> No cloud IDE required</span></div>
     </div>
-    {!prepared ? <div className="pin-vscode-start">
-      <div className="pin-vscode-benefits"><span><GitBranch size={15}/> Dedicated contributor branch</span><span><Terminal size={15}/> Copy-ready terminal commands</span></div>
-      <button type="button" className="pin-primary pin-vscode-prepare" disabled={busy} onClick={() => void prepare()}>{busy ? <><Loader2 size={16} className="inline animate-spin"/> Preparing workspace…</> : <><Code2 size={17}/> Prepare my VS Code workspace</>}</button>
-      <p className="pin-vscode-footnote">Phoenix checks your approved access and prepares the branch. Commands run locally only when you choose to copy and execute them.</p>
-    </div> : <div className="pin-vscode-commands">
-      <div className="pin-vscode-repo"><div><span>REPOSITORY</span><b>{prepared.repoName}</b></div><div><span>YOUR BRANCH</span><b><GitBranch size={13}/> {prepared.branch}</b></div><div><span>BASE BRANCH</span><b>{prepared.defaultBranch}</b></div></div>
-      <div className="pin-vscode-command-list">{commands.map((item, index) => <div className="pin-vscode-command" key={item.title}><div className="pin-vscode-command-title"><span>{index + 1}. {item.title}</span><button type="button" onClick={() => void copy(item.value, String(index))}>{copied === String(index) ? <Check size={14}/> : <Copy size={14}/>} {copied === String(index) ? "Copied" : "Copy"}</button></div><code>{item.value}</code></div>)}</div>
-      <div className="pin-vscode-actions"><button type="button" className="pin-primary" onClick={() => void copy(commands.map((c) => c.value).join("\n"), "all")}><Copy size={15}/>{copied === "all" ? "Copied all commands" : "Copy all commands"}</button><a href={prepared.repoUrl.replace(/\.git$/, "")} target="_blank" rel="noreferrer">View repository <ExternalLink size={13}/></a></div>
-      <p className="pin-vscode-footnote"><Terminal size={14}/> Run commands in PowerShell, Terminal or Git Bash. The final command requires the VS Code <code>code</code> CLI on your PATH.</p>
-      <button type="button" className="pin-vscode-refresh" onClick={() => setPrepared(null)}>Refresh workspace instructions</button>
+    {error && <div className="phoenix-dev-error" role="alert"><b>We couldn&apos;t prepare your workspace</b><span>{error}</span>{error.includes("Connect your own GitHub") && <a href={`/auth/login?next=${encodeURIComponent(`/project/${projectId}`)}`}>Connect GitHub <ArrowUpRight size={13}/></a>}</div>}
+    {prepared && <div className="phoenix-workspace-ready"><div className="phoenix-ready-heading"><span className="phoenix-ready-icon"><Check size={20}/></span><div><small>WORKSPACE PREPARED</small><h3>You&apos;re cleared to build.</h3><p>We prepared your fork and branch. The local helper will finish the setup on your computer.</p></div></div>
+      <div className="phoenix-workspace-facts">{steps.map(s=><div key={s.n}><small>{s.n}</small><span>{s.title}</span><b>{s.detail}</b></div>)}</div>
+      <a className="phoenix-helper-launch" href={prepared.helperUrl}><Rocket size={17}/> Launch Phoenix Local Helper <ArrowUpRight size={16}/></a>
+      <p className="phoenix-helper-note"><ShieldCheck size={13}/> The helper asks for confirmation, uses your installed Git credentials, and never receives your GitHub token.</p>
+      <div className="phoenix-fallback"><span>Helper not installed?</span><a href="/downloads/phoenix-local-helper">Install the free Windows helper <ExternalLink size={12}/></a></div>
+      <a className="phoenix-repo-link" href={prepared.repoUrl.replace(/\.git$/, "")} target="_blank" rel="noreferrer">Open your fork on GitHub <ExternalLink size={13}/></a>
     </div>}
-    {error && <div className="pin-vscode-error" role="alert"><b>Workspace setup needs attention</b><span>{error}</span><small>Check that the project owner connected the correct GitHub account and has write access to this public repository. If the issue continues, share this exact message with the Phoenix team.</small></div>}
+    <div className="phoenix-git-assistant">
+      <div className="phoenix-git-head"><div><div className="phoenix-dev-kicker"><Terminal size={13}/> YOUR SIDEKICK</div><h3>Git, made less intimidating.</h3><p>Useful commands, explained in plain English. Copy only what you need.</p></div><span className="phoenix-git-badge"><SparkleIcon/> GIT ASSISTANT</span></div>
+      <div className="phoenix-git-tabs">{["Inspect","Save","Publish","Sync"].map(t=><button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t}</button>)}</div>
+      <div className="phoenix-git-list">{gitGuides.filter(g=>g.group===tab).map(g=><div className="phoenix-git-item" key={g.title}><button className="phoenix-git-item-head" onClick={()=>setExpanded(expanded===g.title?null:g.title)}><span><b>{g.title}</b><small>{g.detail}</small></span><ChevronDown size={16} className={expanded===g.title?"turned":""}/></button>{expanded===g.title&&<div className="phoenix-git-code"><code>{g.command}</code><button onClick={()=>void copy(g.command,g.title)}>{copied===g.title?<Check size={14}/>:<Copy size={14}/>} {copied===g.title?"Copied":"Copy command"}</button></div>}</div>)}</div>
+      <div className="phoenix-git-footer"><ShieldCheck size={14}/> Commands run on your computer. Review them before execution. <span>GitHub remains the source of truth.</span></div>
+    </div>
   </section>;
 }
+function SparkleIcon(){ return <Zap size={13}/>; }
