@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowUpRight, Check, ChevronDown, Code2, Copy, ExternalLink, GitBranch, Github, Laptop, Loader2, LockKeyhole, Rocket, ShieldCheck, Terminal, Zap } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Check, ChevronDown, Copy, ExternalLink, Github, Laptop, Loader2, LockKeyhole, Rocket, ShieldCheck, Terminal, Zap } from "lucide-react";
 
 type Prepared = { repoUrl: string; upstreamUrl: string; repoName: string; branch: string; targetBranch: string; forkOwner: string; helperUrl: string; displayName: string };
 const gitGuides = [
@@ -26,8 +26,19 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
     setBusy(true); setError("");
     try {
       const response = await fetch("/api/collab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "prepare_contributor_workspace", projectId }) });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not prepare your workspace.");
+      const contentType = response.headers.get("content-type") || "";
+      const data = contentType.includes("application/json")
+        ? await response.json().catch(() => null)
+        : null;
+      if (!response.ok) {
+        const message = data && typeof data.error === "string"
+          ? data.error
+          : `Phoenix returned an unexpected response (${response.status}). Please refresh and try again.`;
+        throw new Error(message);
+      }
+      if (!data || typeof data.helperUrl !== "string") {
+        throw new Error("Phoenix returned an incomplete workspace response. Please refresh and try again.");
+      }
       setPrepared(data as Prepared);
     } catch (e) { setError(e instanceof Error ? e.message : "Workspace preparation failed."); }
     finally { setBusy(false); }
@@ -53,7 +64,7 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
       </div>
       <div className="phoenix-dev-rail"><span><i/> GitHub-backed</span><span><i/> Fork-first collaboration</span><span><i/> No cloud IDE required</span></div>
     </div>
-    {error && <div className="phoenix-dev-error" role="alert"><b>We couldn&apos;t prepare your workspace</b><span>{error}</span>{error.includes("Connect your own GitHub") && <a href={`/auth/login?next=${encodeURIComponent(`/project/${projectId}`)}`}>Connect GitHub <ArrowUpRight size={13}/></a>}</div>}
+    {error && <div className="phoenix-dev-error" role="alert" aria-live="assertive"><span className="phoenix-dev-error-icon"><AlertCircle size={18}/></span><div className="phoenix-dev-error-copy"><b>We couldn&apos;t prepare your workspace</b><span>{error}</span>{error.includes("Connect your own GitHub") && <a href={`/auth/login?next=${encodeURIComponent(`/project/${projectId}`)}`}>Connect GitHub <ArrowUpRight size={13}/></a>}</div><button type="button" className="phoenix-dev-error-retry" onClick={() => void prepare()} disabled={busy}>{busy ? <Loader2 size={14} className="spin"/> : "Try again"}</button></div>}
     {prepared && <div className="phoenix-workspace-ready"><div className="phoenix-ready-heading"><span className="phoenix-ready-icon"><Check size={20}/></span><div><small>WORKSPACE PREPARED</small><h3>You&apos;re cleared to build.</h3><p>We prepared your fork and branch. The local helper will finish the setup on your computer.</p></div></div>
       <div className="phoenix-workspace-facts">{steps.map(s=><div key={s.n}><small>{s.n}</small><span>{s.title}</span><b>{s.detail}</b></div>)}</div>
       <a className="phoenix-helper-launch" href={prepared.helperUrl}><Rocket size={17}/> Launch Phoenix Local Helper <ArrowUpRight size={16}/></a>
@@ -63,8 +74,8 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
     </div>}
     <div className="phoenix-git-assistant">
       <div className="phoenix-git-head"><div><div className="phoenix-dev-kicker"><Terminal size={13}/> YOUR SIDEKICK</div><h3>Git, made less intimidating.</h3><p>Useful commands, explained in plain English. Copy only what you need.</p></div><span className="phoenix-git-badge"><SparkleIcon/> GIT ASSISTANT</span></div>
-      <div className="phoenix-git-tabs">{["Inspect","Save","Publish","Sync"].map(t=><button key={t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t}</button>)}</div>
-      <div className="phoenix-git-list">{gitGuides.filter(g=>g.group===tab).map(g=><div className="phoenix-git-item" key={g.title}><button className="phoenix-git-item-head" onClick={()=>setExpanded(expanded===g.title?null:g.title)}><span><b>{g.title}</b><small>{g.detail}</small></span><ChevronDown size={16} className={expanded===g.title?"turned":""}/></button>{expanded===g.title&&<div className="phoenix-git-code"><code>{g.command}</code><button onClick={()=>void copy(g.command,g.title)}>{copied===g.title?<Check size={14}/>:<Copy size={14}/>} {copied===g.title?"Copied":"Copy command"}</button></div>}</div>)}</div>
+      <div className="phoenix-git-tabs" role="tablist" aria-label="Git command categories">{["Inspect","Save","Publish","Sync"].map(t=><button key={t} type="button" role="tab" aria-selected={tab===t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t}</button>)}</div>
+      <div className="phoenix-git-list">{gitGuides.filter(g=>g.group===tab).map(g=><div className="phoenix-git-item" key={g.title}><button type="button" aria-expanded={expanded===g.title} className="phoenix-git-item-head" onClick={()=>setExpanded(expanded===g.title?null:g.title)}><span><b>{g.title}</b><small>{g.detail}</small></span><ChevronDown size={16} className={expanded===g.title?"turned":""}/></button>{expanded===g.title&&<div className="phoenix-git-code"><code>{g.command}</code><button onClick={()=>void copy(g.command,g.title)}>{copied===g.title?<Check size={14}/>:<Copy size={14}/>} {copied===g.title?"Copied":"Copy command"}</button></div>}</div>)}</div>
       <div className="phoenix-git-footer"><ShieldCheck size={14}/> Commands run on your computer. Review them before execution. <span>GitHub remains the source of truth.</span></div>
     </div>
   </section>;
