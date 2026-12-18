@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Ide from "./workspace/Ide";
+import VsCodeClone from "./VsCodeClone";
 import { createClient } from "@/lib/supabase/client";
 
 type Project = { id: string; author_id: string; github_repo_url?: string | null };
@@ -90,7 +91,7 @@ export default function Collab({ project }: { project: Project }) {
       )}
       {mine?.status === "pending" && <p>Your request is waiting for the owner.</p>}
       {mine?.status === "declined" && <p>The owner declined your request.</p>}
-      {mine?.status === "approved" && (ready ? <Ide projectId={project.id} /> : <p>The owner needs to re-enable collaboration before you can edit.</p>)}
+      {mine?.status === "approved" && (ready ? <><VsCodeClone projectId={project.id} /><details style={{ marginTop: 12 }}><summary>Use the legacy browser editor instead</summary><Ide projectId={project.id} /></details></> : <p>The owner needs to re-enable collaboration before you can edit.</p>)}
 
       {owner && (
         <>

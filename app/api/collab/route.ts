@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const user = (await (await createClient()).auth.getUser()).data.user;
   if (!user) return fail("Sign in first.", 401);
 
-  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline", "approve_review", "reject_review", "merge_review"].includes(body.action);
+  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline", "approve_review", "reject_review", "merge_review", "prepare_vscode"].includes(body.action);
   if (await limited(`collab:${user.id}`, 60, 60) || (writing && await limited(`collabw:${user.id}`, 15, 60))) return tooMany();
   const db = admin();
   const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode, collab_status").eq("id", body.projectId).maybeSingle();
@@ -183,6 +183,22 @@ export async function POST(request: Request) {
     const head = await (await gh(token!, `${base}/git/ref/heads/${defaultBranch}`)).json();
     return (await gh(token!, `${base}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: head.object?.sha }) })).ok;
   }
+  if (body.action === "prepare_vscode") {
+    if (!isOwner) {
+      const { data: approved } = await db.from("collab_requests").select("id").eq("project_id", project.id).eq("requester_id", user.id).eq("status", "approved").maybeSingle();
+      if (!approved) return fail("The owner must approve your collaboration request before preparing a workspace.", 403);
+    }
+    const branchResponse = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(branch).replace(/%2F/g, "/")}`);
+    if (!branchResponse.ok) {
+      const defaultResponse = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(defaultBranch).replace(/%2F/g, "/")}`);
+      if (!defaultResponse.ok) return fail("Could not read the repository's default branch.", 502);
+      const defaultRef = await defaultResponse.json();
+      const createResponse = await gh(token, `${base}/git/refs`, { method: "POST", body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: defaultRef.object?.sha }) });
+      if (!createResponse.ok) return fail("Could not prepare your contributor branch. Check the owner's GitHub repository permissions.", 502);
+    }
+    return NextResponse.json({ repoUrl: `https://github.com/${repo.owner}/${repo.repo}.git`, repoName: repo.repo, branch, defaultBranch });
+  }
+
   const path = safePath(body.path);
   if (path === null) return fail("Invalid path.");
 
