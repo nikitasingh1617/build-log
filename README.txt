@@ -1,1 +1,0 @@
-Replace app/components/VsCodeClone.tsx with the included file. This fixes unescaped apostrophes in JSX text, including the two reported in your current build. Then run npm run build. The file is based on the VS Code integration component; if you have separately edited that component since applying the integration patch, back it up first.
