@@ -23,8 +23,34 @@ export async function POST(request: Request) {
   const db = admin();
   const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode, collab_status").eq("id", body.projectId).maybeSingle();
   const repo = repoOf(project?.github_repo_url);
-  if (!project || !repo || (project.sharing_mode !== "open_source" && project.collab_status !== "open")) return fail("This project is not open for collaboration.", 404);
+  if (!project || !repo) return fail("The project or its GitHub repository could not be found.", 404);
   const isOwner = project.author_id === user.id;
+
+  // Status checks must run before the collaboration gate so contributors see
+  // the actual reason access is unavailable instead of a generic re-enable message.
+  if (body.action === "status") {
+    if (project.sharing_mode !== "open_source" && project.collab_status !== "open") {
+      return NextResponse.json({ ready: false, reason: "collaboration_closed", error: "The owner has marked this project as not currently accepting collaborators." });
+    }
+    const { data: tokenRow } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
+    let ownerToken: string | null = null;
+    if (tokenRow) {
+      try { ownerToken = decrypt(tokenRow.token_enc); }
+      catch {
+        return NextResponse.json({ ready: false, reason: "token_unreadable", error: "Phoenix has the saved GitHub connection, but cannot decrypt it. The COLLAB_TOKEN_KEY in this Vercel environment may have changed. Restore the original key before reconnecting, or the connection will break again on future deployments." });
+      }
+    }
+    if (!ownerToken) return NextResponse.json({ ready: false, reason: "missing", error: "The owner's GitHub write connection is not saved. Reconnect GitHub once with public repository write access." });
+    const check = await gh(ownerToken, `/repos/${repo.owner}/${repo.repo}`);
+    if (check.ok) return NextResponse.json({ ready: true, reason: "ready" });
+    const detail = await check.json().catch(() => ({}));
+    const message = typeof detail.message === "string" ? detail.message : "GitHub could not verify repository access.";
+    if (check.status === 401) return NextResponse.json({ ready: false, reason: "reauthorize", error: "The saved GitHub authorization was revoked or expired. The owner must reconnect GitHub." });
+    if (check.status === 403) return NextResponse.json({ ready: false, reason: "permission", error: `GitHub denied repository access. Check the owner's public_repo permission or GitHub rate limits. Details: ${message}` });
+    if (check.status === 404) return NextResponse.json({ ready: false, reason: "repository", error: "The connected GitHub account cannot access this repository. Check its URL and ownership." });
+    return NextResponse.json({ ready: false, reason: "github", error: `GitHub access check failed (HTTP ${check.status}): ${message}` });
+  }
+  if (project.sharing_mode !== "open_source" && project.collab_status !== "open") return fail("This project is not currently accepting new collaboration work.", 404);
 
   // Owner approval is an application/database action. It must not depend on
   // GitHub OAuth being configured; otherwise the owner can be locked out of
@@ -137,17 +163,6 @@ export async function POST(request: Request) {
   const { data: row } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
   let token: string | null = null;
   try { token = row ? decrypt(row.token_enc) : null; } catch { token = null; }
-  if (body.action === "status") {
-    if (!token) return NextResponse.json({ ready: false, reason: "missing", error: "The owner has not connected GitHub for collaboration yet." });
-    const check = await gh(token, `/repos/${repo.owner}/${repo.repo}`);
-    if (check.ok) return NextResponse.json({ ready: true });
-    const detail = await check.json().catch(() => ({}));
-    const message = typeof detail.message === "string" ? detail.message : "GitHub could not verify repository access.";
-    if (check.status === 401) return NextResponse.json({ ready: false, reason: "reauthorize", error: "The owner's GitHub authorization has expired or been revoked. Reconnect GitHub to continue." });
-    if (check.status === 403) return NextResponse.json({ ready: false, reason: "permission", error: `GitHub denied access to this public repository. Check the owner's repository permissions or GitHub rate limits. Details: ${message}` });
-    if (check.status === 404) return NextResponse.json({ ready: false, reason: "repository", error: "The connected GitHub account cannot see this repository. Confirm the repository URL and owner access." });
-    return NextResponse.json({ ready: false, reason: "github", error: `GitHub access check failed (HTTP ${check.status}): ${message}` });
-  }
   if (!token) return fail("The owner has not enabled collaboration yet. Reconnect GitHub using the owner connection button.", 409);
   const base = `/repos/${repo.owner}/${repo.repo}`;
   const repoResponse = await gh(token, base);

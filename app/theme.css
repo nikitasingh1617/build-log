@@ -324,22 +324,20 @@ html[data-theme="light"] .phoenix-review .text-red-200 { color:#a52c36 !importan
 html[data-theme="light"] .phoenix-review .text-amber-200 { color:#80550c !important; }
 
 
-/* Phoenix inner-page return control: a single utility link, never a global nav bar. */
+/* Original-style inner-page return action, aligned to the right. */
 .pin-home-return {
-  position: fixed; z-index: 80; top: 16px; left: 20px;
-  display: inline-flex; align-items: center; gap: 8px;
-  min-height: 36px; padding: 0 12px;
-  border: 1px solid var(--dash-border-strong, var(--dash-border));
-  border-radius: 999px; background: var(--dash-panel);
-  color: var(--dash-text); text-decoration: none;
-  font-size: 12px; font-weight: 650;
-  box-shadow: 0 5px 18px rgba(0,0,0,.10);
-  transition: border-color .18s ease, transform .18s ease, background .18s ease;
+  position: fixed; z-index: 80; top: 18px; right: clamp(18px, 3vw, 42px);
+  display: inline-flex; align-items: center; gap: 8px; min-height: 38px;
+  padding: 0 14px; border: 1px solid var(--dash-border);
+  border-radius: 9px; background: var(--dash-panel); color: var(--dash-text);
+  text-decoration: none; font-size: 12px; font-weight: 680;
+  box-shadow: 0 5px 18px rgba(0,0,0,.09);
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
 }
-.pin-home-return:hover { border-color: var(--pin-gold); transform: translateX(-2px); }
+.pin-home-return:hover { border-color: var(--pin-gold); background: var(--dash-panel-2); transform: translateY(-1px); }
 .pin-home-return svg { color: var(--pin-gold); }
 @media (max-width: 640px) {
-  .pin-home-return { top: 10px; left: 10px; min-height: 34px; padding: 0 10px; }
+  .pin-home-return { top: 10px; right: 10px; min-height: 34px; padding: 0 10px; }
 }
 
 /* Notification preferences — compact, dashboard-matched settings layout. */

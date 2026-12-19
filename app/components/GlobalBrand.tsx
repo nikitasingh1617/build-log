@@ -11,7 +11,7 @@ export default function GlobalBrand() {
   if (pathname === "/" || framed) return null;
   return (
     <Link href="/" className="pin-home-return" aria-label="Back to Phoenix home">
-      <ArrowLeft size={16} />
+      <ArrowLeft size={15} />
       <span>Back to Home</span>
     </Link>
   );

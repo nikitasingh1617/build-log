@@ -21,6 +21,8 @@ export default function Collab({ project }: { project: Project }) {
   const supabase = createClient();
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   const [ready, setReady] = useState(true);
+  const [readyReason, setReadyReason] = useState("");
+  const [readyError, setReadyError] = useState("");
   const [reqs, setReqs] = useState<Req[]>([]);
   const [changes, setChanges] = useState<Change[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
@@ -50,7 +52,7 @@ export default function Collab({ project }: { project: Project }) {
       const { data } = await supabase.from("profiles").select("id, username").in("id", ids);
       setNames(Object.fromEntries((data || []).map((p) => [p.id, p.username])));
     }
-    call({ action: "status", projectId: project.id }).then((d) => setReady(d.ready)).catch(() => {});
+    call({ action: "status", projectId: project.id }).then((d) => { setReady(Boolean(d.ready)); setReadyReason(d.reason || ""); setReadyError(d.error || ""); }).catch((e) => { setReady(false); setReadyReason("check_failed"); setReadyError(e instanceof Error ? e.message : "Could not verify the owner GitHub connection."); });
   }, [supabase, project.id]);
   useEffect(() => { void load(); }, [load]);
 
@@ -90,11 +92,11 @@ export default function Collab({ project }: { project: Project }) {
       )}
       {mine?.status === "pending" && <p>Your request is waiting for the owner.</p>}
       {mine?.status === "declined" && <p>The owner declined your request.</p>}
-      {mine?.status === "approved" && (ready ? <><VsCodeClone projectId={project.id} /><details className="pin-legacy-editor"><summary>Prefer to work in the browser? Open the legacy editor</summary><div className="pin-legacy-editor-body"><Ide projectId={project.id} /></div></details></> : <p>The owner needs to re-enable collaboration before you can edit.</p>)}
+      {mine?.status === "approved" && (ready ? <><VsCodeClone projectId={project.id} /><details className="pin-legacy-editor"><summary>Prefer to work in the browser? Open the legacy editor</summary><div className="pin-legacy-editor-body"><Ide projectId={project.id} /></div></details></> : <div className="pin-collab-status-help"><b>Workspace temporarily unavailable</b><p>{readyError || "Phoenix could not verify the project owner's GitHub connection."}</p>{readyReason === "collaboration_closed" && <p>The owner can reopen collaboration in the project editor. Your approved request is still saved.</p>}</div>)}
 
       {owner && (
         <>
-          {!ready && <div className="pin-collab-owner-enable"><b>Enable contributions to your project</b><p>Connect GitHub with public-repository write permission so Phoenix can prepare contributor branches. You remain in control of every merge.</p><a className="pin-primary" href={`/auth/login?collab=1&next=/project/${project.id}`}>Connect GitHub and enable collaboration</a></div>}
+          {!ready && <div className="pin-collab-owner-enable"><b>{readyReason === "collaboration_closed" ? "Collaboration is currently closed" : "GitHub connection needs attention"}</b><p>{readyError || "Phoenix could not verify your GitHub connection."} Your existing contributor approvals are not deleted.</p>{readyReason === "collaboration_closed" ? <a className="pin-primary" href={`/project/${project.id}/edit`}>Review collaboration setting</a> : <a className="pin-primary" href={`/auth/login?collab=1&next=/project/${project.id}`}>Reconnect GitHub with public repository write access</a>}</div>}
           {reqs.filter((r) => r.status === "pending").map((r) => (
             <div key={r.id} className="pin-collab-row"><span><b>@{names[r.requester_id] || "member"}</b> wants to collaborate{r.message ? `: ${r.message}` : ""}</span>
               <button type="button" onClick={() => act({ action: "respond", requestId: r.id, approve: true })}>Approve</button>

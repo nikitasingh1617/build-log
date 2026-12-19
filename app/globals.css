@@ -95,9 +95,14 @@ img { display: block; max-width: 100%; }
 .bl-nav a.active { border-color: rgba(201,164,91,.2); background: rgba(201,164,91,.09); color: var(--dash-text); box-shadow: inset 2px 0 var(--pin-gold); }
 .bl-nav a.active svg { color: var(--pin-gold-soft); }
 .bl-sidebar-divider { height: 1px; margin: 23px 5px 20px; background: var(--dash-border); }
-.bl-sidebar-submit { margin-top: 1px; border-color: rgba(169,46,39,.42); background: rgba(169,46,39,.12); color: var(--dash-text); font-weight: 680; }
-.bl-sidebar-submit svg { color: #d17b66; }
-.bl-sidebar-submit:hover { border-color: rgba(196,68,54,.7); background: rgba(169,46,39,.2); }
+.bl-sidebar-submit { min-height: 58px; margin-top: 1px; padding: 7px 10px; border-color: rgba(169,46,39,.38); background: linear-gradient(115deg,rgba(169,46,39,.16),rgba(201,164,91,.055)); color: var(--dash-text); font-weight: 680; }
+.bl-submit-icon { width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; border: 1px solid rgba(201,164,91,.25); border-radius: 8px; background: rgba(201,164,91,.08); color: #d6a66a; }
+.bl-submit-copy { display: grid; flex: 1; gap: 3px; min-width: 0; }
+.bl-submit-copy b { color: var(--dash-text); font-size: 12px; font-weight: 760; }
+.bl-submit-copy small { color: var(--dash-muted); font-size: 10px; font-weight: 450; }
+.bl-submit-arrow { color: var(--pin-gold); transition: transform .18s ease; }
+.bl-sidebar-submit:hover { border-color: rgba(196,68,54,.7); background: linear-gradient(115deg,rgba(169,46,39,.22),rgba(201,164,91,.09)); }
+.bl-sidebar-submit:hover .bl-submit-arrow { transform: translate(2px,-2px); }
 .bl-sidebar-bottom { display: grid; gap: 13px; margin-top: auto; }
 .bl-sidebar-note { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--dash-border); border-radius: 9px; background: var(--dash-panel-2); }
 .bl-note-icon { width: 32px; height: 32px; flex: 0 0 32px; display: grid; place-items: center; border: 1px solid rgba(201,164,91,.24); border-radius: 7px; color: var(--pin-gold); background: rgba(201,164,91,.08); }
@@ -685,3 +690,8 @@ html[data-theme="light"] .phoenix-git-code button { border-color:rgba(201,164,91
   .phoenix-git-code { align-items:stretch; flex-direction:column; }
   .phoenix-git-code button { align-self:flex-start; }
 }
+
+/* Clear, calm explanation when an approved collaboration workspace is unavailable. */
+.pin-collab-status-help { margin: 14px 0; padding: 15px 17px; border: 1px solid rgba(201,164,91,.25); border-radius: 12px; background: rgba(201,164,91,.055); }
+.pin-collab-status-help b { display: block; margin-bottom: 5px; color: var(--dash-text); font-size: 13px; }
+.pin-collab-status-help p { margin: 4px 0 0; color: var(--dash-muted); font-size: 12px; line-height: 1.55; }

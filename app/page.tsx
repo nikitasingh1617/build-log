@@ -498,15 +498,13 @@ export default function Home() {
 
           <div className="bl-sidebar-divider" />
           <div className="bl-nav-label">CREATE</div>
-          <a href="/submit" className="bl-sidebar-submit"><Plus size={17} />Submit Project</a>
+          <a href="/submit" className="bl-sidebar-submit">
+            <span className="bl-submit-icon"><Plus size={17} /></span>
+            <span className="bl-submit-copy"><b>Create a project</b><small>Share what you&apos;re building</small></span>
+            <ArrowUpRight size={15} className="bl-submit-arrow" />
+          </a>
 
           <div className="bl-sidebar-bottom">
-            <div className="bl-sidebar-note">
-              <span className="bl-note-icon"><Sparkles size={15} /></span>
-              <p>Have an idea?<br /><b>Make it real.</b></p>
-              <a href="/submit" aria-label="Submit a project"><ArrowUpRight size={16} /></a>
-            </div>
-            
             {user ? (
               <a
                 href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`}
