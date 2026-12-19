@@ -64,6 +64,15 @@ const tone = (value: string) => ({
   muted: "is-muted",
 }[value] || "is-muted");
 
+function bucket(r: Review) {
+  if (r.live?.available && r.live.merged) return "merged";
+  if (r.live?.available && r.live.state === "closed") return "closed";
+  const last = [...(r.events || [])].reverse().find((e) => e.event_type !== "merge_failed");
+  if (last?.event_type === "rejected" || last?.event_type === "changes_requested") return "changes";
+  if (last?.event_type === "approved" && r.live?.available && last.payload?.head_sha === r.live.head_sha) return "approved";
+  return "pending";
+}
+
 export default function ReviewCenter({ projectId, projectTitle }: { projectId: string; projectTitle: string }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -72,6 +81,7 @@ export default function ReviewCenter({ projectId, projectTitle }: { projectId: s
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [syncedAt, setSyncedAt] = useState("");
+  const [filter, setFilter] = useState("pending");
 
   const refresh = useCallback(async () => {
     setBusy(true); setError("");
@@ -109,74 +119,84 @@ export default function ReviewCenter({ projectId, projectTitle }: { projectId: s
   const alreadyMerged = Boolean(detail?.pull.merged || selectedReview?.live?.merged);
   const currentApproval = Boolean(selectedReview?.events.some((e) => e.event_type === "approved" && e.payload?.head_sha === detail?.pull.head_sha));
 
+  const counts = {
+    pending: reviews.filter((r) => bucket(r) === "pending").length,
+    changes: reviews.filter((r) => bucket(r) === "changes").length,
+    approved: reviews.filter((r) => bucket(r) === "approved").length,
+    merged: reviews.filter((r) => bucket(r) === "merged").length,
+    closed: reviews.filter((r) => bucket(r) === "closed").length,
+  };
+  const tabs = [
+    { id: "pending", label: "Pending", count: counts.pending },
+    { id: "changes", label: "Changes requested", count: counts.changes },
+    { id: "approved", label: "Approved", count: counts.approved },
+    { id: "merged", label: "Merged", count: counts.merged },
+    { id: "closed", label: "Closed", count: counts.closed },
+    { id: "all", label: "All", count: reviews.length },
+  ];
+  const visibleReviews = reviews.filter((r) => filter === "all" || bucket(r) === filter);
+
   return <main className="phoenix-review min-h-screen">
     <div className="phoenix-review-inner mx-auto max-w-7xl px-4 py-7 sm:px-7">
-      <Link href={`/project/${projectId}`} className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white"><ArrowLeft size={16}/> Back to project</Link>
-      <header className="mt-6 flex flex-wrap items-end justify-between gap-4">
+      <Link href={`/project/${projectId}`} className="phoenix-review-back"><ArrowLeft size={15}/> Project overview</Link>
+      <header className="phoenix-review-header">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[.2em] text-orange-300">Phoenix · Owner workspace</p>
-          <h1 className="mt-2 text-3xl font-black tracking-tight">Review Center</h1>
-          <p className="mt-2 text-slate-400">GitHub pull requests and Phoenix review history for <strong className="text-slate-200">{projectTitle}</strong>.</p>
-          {syncedAt && <p className="mt-2 text-xs text-slate-500">Last synchronized {new Date(syncedAt).toLocaleTimeString()}</p>}
+          <p className="phoenix-review-eyebrow">PHOENIX · PROJECT WORKSPACE</p>
+          <h1>Review Center</h1>
+          <p>Review incoming contributions and keep a reliable record of completed work for <strong>{projectTitle}</strong>.</p>
+          {syncedAt && <span className="phoenix-review-sync">Last synced {new Date(syncedAt).toLocaleTimeString()}</span>}
         </div>
-        <button onClick={() => void refresh()} disabled={busy} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm hover:bg-white/5 disabled:opacity-50"><RefreshCw size={15} className={busy ? "animate-spin" : ""}/> Sync GitHub status</button>
+        <button onClick={() => void refresh()} disabled={busy} className="phoenix-review-sync-button"><RefreshCw size={15} className={busy ? "animate-spin" : ""}/> Sync GitHub</button>
       </header>
-      {error && <p role="alert" className="mt-5 rounded-xl border border-red-400/30 bg-red-500/10 p-3 text-sm text-red-200">{error}</p>}
-      {notice && <p role="status" className="mt-5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</p>}
-      <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(320px,.85fr)_minmax(0,1.4fr)]">
-        <section className="phoenix-review-panel min-w-0 rounded-2xl border p-4">
-          <div className="flex items-center justify-between gap-3"><h2 className="font-bold">Contributions</h2><span className="rounded-full bg-orange-400/10 px-2.5 py-1 text-xs text-orange-200">{reviews.length} tracked</span></div>
-          {!reviews.length && !busy && <div className="py-12 text-center"><GitPullRequest className="mx-auto text-slate-500" size={30}/><p className="mt-3 font-semibold">No tracked pull requests</p><p className="mt-1 text-sm text-slate-500">Contributions submitted through Phoenix will appear here.</p></div>}
-          <div className="mt-3 space-y-3">
-            {reviews.map((r) => {
-              const s = liveStatus(r);
-              return <article key={r.id} className={`min-w-0 rounded-xl border p-3 ${selected === r.id ? "border-orange-300/50 bg-orange-300/[.06]" : "border-white/10 bg-black/10"}`}>
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0"><h3 className="break-words font-semibold">{r.change?.title || `Pull request #${r.pr_number}`}</h3><p className="mt-1 text-xs text-slate-400">PR #{r.pr_number} · {r.live?.head_login || "Contributor"} · {r.live?.head_ref || "branch unavailable"}</p><p className="mt-1 text-xs text-slate-500">Target: {r.target_branch} · Commit: {(r.live?.head_sha || r.submitted_head_sha).slice(0, 8)}</p></div>
-                  <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${tone(s.tone)}`}>{s.label}</span>
-                </div>
-                {!r.live?.available && <p className="mt-2 text-xs text-amber-200">{r.live?.error || "Live status could not be verified."}</p>}
-                {r.live?.merged && <p className="mt-2 text-xs text-emerald-200">Merged {r.live.merged_at ? new Date(r.live.merged_at).toLocaleString() : "on GitHub"}{r.live.merge_commit_sha ? ` · ${r.live.merge_commit_sha.slice(0, 8)}` : ""}</p>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <button onClick={() => void inspect(r.id)} disabled={busy} className="rounded-lg bg-orange-300 px-3 py-2 text-xs font-bold text-slate-950 disabled:opacity-50">Inspect changes</button>
-                  {(r.live?.html_url || r.change?.pr_url) && <a href={r.live?.html_url || r.change?.pr_url || "#"} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs">Open GitHub PR <ExternalLink size={12}/></a>}
-                </div>
+      {error && <p role="alert" className="phoenix-review-alert is-error">{error}</p>}
+      {notice && <p role="status" className="phoenix-review-alert is-success">{notice}</p>}
+
+      <section className="phoenix-review-summary" aria-label="Contribution summary">
+        <article><span>Awaiting review</span><strong>{counts.pending}</strong><small>Open submissions not yet approved</small></article>
+        <article><span>Approved</span><strong>{counts.approved}</strong><small>Current commit snapshot approved</small></article>
+        <article><span>Merged</span><strong>{counts.merged}</strong><small>Confirmed by GitHub</small></article>
+        <article><span>Needs attention</span><strong>{counts.changes}</strong><small>Changes requested or rejected</small></article>
+      </section>
+
+      <div className="phoenix-review-workspace">
+        <section className="phoenix-review-list">
+          <div className="phoenix-review-list-heading"><div><h2>Contributions</h2><p>GitHub is the source of truth for pull request status.</p></div><span>{reviews.length} tracked</span></div>
+          <div className="phoenix-review-tabs" role="tablist" aria-label="Filter contributions">
+            {tabs.map((tab) => <button key={tab.id} role="tab" aria-selected={filter === tab.id} className={filter === tab.id ? "is-active" : ""} onClick={() => setFilter(tab.id)}>{tab.label}<span>{tab.count}</span></button>)}
+          </div>
+          {!visibleReviews.length && !busy && <div className="phoenix-review-empty"><div><GitPullRequest size={25}/></div><h3>{filter === "pending" ? "Nothing waiting for review" : `No ${filter === "all" ? "tracked" : filter} contributions`}</h3><p>{filter === "pending" ? "New open pull requests will appear here. Approved and merged work lives in its own history tab." : "Try another status tab to see the contribution history."}</p></div>}
+          <div className="phoenix-review-cards">
+            {visibleReviews.map((r) => {
+              const s = liveStatus(r); const group = bucket(r);
+              return <article key={r.id} className={`phoenix-review-card ${selected === r.id ? "is-selected" : ""}`}>
+                <div className="phoenix-review-card-top"><div className="phoenix-review-pr-icon"><GitPullRequest size={17}/></div><span className={`phoenix-review-status ${tone(s.tone)}`}>{s.label}</span></div>
+                <h3>{r.change?.title || `Pull request #${r.pr_number}`}</h3>
+                <p className="phoenix-review-card-meta">PR #{r.pr_number} <span>·</span> {r.live?.head_login || "Contributor"} <span>·</span> {r.live?.head_ref || "branch unavailable"}</p>
+                {group === "merged" && <p className="phoenix-review-card-note is-merged"><CheckCircle2 size={14}/> Merged {r.live?.merged_at ? new Date(r.live.merged_at).toLocaleDateString() : "on GitHub"}</p>}
+                {!r.live?.available && <p className="phoenix-review-card-note is-warning"><AlertTriangle size={14}/>{r.live?.error || "Live status could not be verified."}</p>}
+                <div className="phoenix-review-card-actions"><button onClick={() => void inspect(r.id)} disabled={busy}>{selected === r.id ? "Viewing details" : "Inspect changes"}</button>{(r.live?.html_url || r.change?.pr_url) && <a href={r.live?.html_url || r.change?.pr_url || "#"} target="_blank" rel="noreferrer">GitHub PR <ExternalLink size={12}/></a>}</div>
               </article>;
             })}
           </div>
         </section>
-        <section className="phoenix-review-panel min-w-0 rounded-2xl border p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">Change inspection</h2>{status && <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${tone(status.tone)}`}>{status.label}</span>}</div>
-          {!selected && <div className="py-16 text-center text-sm text-slate-500"><ShieldCheck className="mx-auto mb-3" size={30}/>Select a contribution to inspect its exact changes.</div>}
-          {selected && busy && !detail && <p className="py-8 text-sm text-slate-400">Loading live GitHub details…</p>}
-          {detail && <div className="mt-4 min-w-0">
-            {alreadyMerged && <div className="mb-4 flex items-start gap-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-3 text-sm text-emerald-100"><CheckCircle2 size={18} className="mt-0.5 shrink-0"/>GitHub confirms this pull request is merged. No further merge action is available.</div>}
-            <div className="mb-4 grid gap-2 rounded-xl bg-black/20 p-3 text-xs text-slate-300 sm:grid-cols-2">
-              <p>Contributor branch: <code className="break-all">{detail.pull.head_ref}</code></p><p>Target: <code>{detail.pull.base_ref}</code></p>
-              <p>Head SHA: <code>{detail.pull.head_sha?.slice(0,12)}</code></p><p>Base SHA: <code>{detail.pull.base_sha?.slice(0,12)}</code></p>
-              <p>Mergeability: <strong>{detail.pull.mergeable === null ? "Checking / unavailable" : detail.pull.mergeable ? "No Git conflict reported" : "Conflicts reported"}</strong></p>
-              <p>GitHub state: <strong>{detail.pull.merged ? "Merged" : detail.pull.state}</strong></p>
-            </div>
-            <h3 className="mb-3 text-sm font-semibold">Changed files ({detail.files.length})</h3>
-            <div className="space-y-3">{detail.files.map((f) => <details key={f.filename} className="min-w-0 overflow-hidden rounded-xl border border-white/10" open={detail.files.length === 1}>
-              <summary className="cursor-pointer break-words bg-white/[.04] px-3 py-3 text-sm"><strong>{f.filename}</strong><span className="ml-2 text-xs text-slate-400">{f.status} · <span className="text-emerald-300">+{f.additions}</span> / <span className="text-red-300">−{f.deletions}</span></span></summary>
-              <div className="phoenix-diff-scroll" role="region" aria-label={`Diff for ${f.filename}`}>
-                 {f.patch ? <pre className="phoenix-diff">{diffRows(f.patch).map((row) => <span key={row.index} className={`phoenix-diff-line is-${row.kind}`}><span className="phoenix-diff-marker">{row.kind === "addition" ? "+" : row.kind === "deletion" ? "−" : row.kind === "hunk" ? "@" : " "}</span><span>{row.line}</span></span>)}</pre> : <p className="phoenix-diff-empty">GitHub did not provide a text patch for this file. Binary files and very large diffs may not include inline patches.</p>}
-               </div>
-            </details>)}</div>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button disabled={busy || alreadyMerged || detail.pull.state !== "open" || !detail.pull.head_sha} onClick={() => void act("approve_review", selected!)} className="rounded-lg bg-emerald-400 px-4 py-2 text-sm font-bold text-slate-950 disabled:opacity-40">Approve reviewed snapshot</button>
-              <button disabled={busy || alreadyMerged || detail.pull.state !== "open"} onClick={() => void act("reject_review", selected!)} className="rounded-lg border border-red-400/40 px-4 py-2 text-sm text-red-200 disabled:opacity-40">Close / reject PR</button>
-              <button disabled={busy || alreadyMerged || !currentApproval || detail.pull.state !== "open" || detail.pull.mergeable === false} onClick={() => void act("merge_review", selected!)} className="rounded-lg border border-white/15 px-4 py-2 text-sm disabled:opacity-40">Merge approved snapshot</button>
-            </div>
-            {!alreadyMerged && !currentApproval && <p className="mt-2 flex items-center gap-2 text-xs text-slate-500"><Clock3 size={13}/> Approval is required for this exact head commit before Phoenix can merge.</p>}
-            {detail.pull.mergeable === false && <p className="mt-2 flex items-center gap-2 text-xs text-amber-200"><AlertTriangle size={13}/> GitHub reports merge conflicts. Resolve them in the contributor branch before merging.</p>}
-            <h3 className="mt-6 font-semibold">Review history</h3>
-            <ol className="mt-2 space-y-2 text-xs text-slate-400">{detail.events.map((e) => <li key={e.id} className="border-l border-white/15 pl-3">{e.event_type.replaceAll("_"," ")} · {new Date(e.created_at).toLocaleString()}</li>)}</ol>
+
+        <section className="phoenix-review-inspector">
+          <div className="phoenix-review-inspector-heading"><div><h2>Change inspection</h2><p>Review the exact commit and file changes.</p></div>{status && <span className={`phoenix-review-status ${tone(status.tone)}`}>{status.label}</span>}</div>
+          {!selected && <div className="phoenix-review-empty inspector-empty"><div><ShieldCheck size={25}/></div><h3>Select a contribution</h3><p>Its file diff, GitHub state and review history will appear here.</p></div>}
+          {selected && busy && !detail && <p className="phoenix-review-loading">Loading live GitHub details…</p>}
+          {detail && <div className="phoenix-review-detail">
+            {alreadyMerged && <div className="phoenix-review-merged-banner"><CheckCircle2 size={18}/> GitHub confirms this pull request is merged. It is retained as completed history; no further review action is available.</div>}
+            <div className="phoenix-review-commit-grid"><p>Contributor branch <code>{detail.pull.head_ref}</code></p><p>Target branch <code>{detail.pull.base_ref}</code></p><p>Head SHA <code>{detail.pull.head_sha?.slice(0,12)}</code></p><p>Base SHA <code>{detail.pull.base_sha?.slice(0,12)}</code></p><p>Mergeability <strong>{detail.pull.mergeable === null ? "Checking / unavailable" : detail.pull.mergeable ? "No conflict reported" : "Conflicts reported"}</strong></p><p>GitHub state <strong>{detail.pull.merged ? "Merged" : detail.pull.state}</strong></p></div>
+            <h3 className="phoenix-review-subheading">Changed files <span>{detail.files.length}</span></h3>
+            <div className="space-y-3">{detail.files.map((f) => <details key={f.filename} className="phoenix-review-file" open={detail.files.length === 1}><summary><strong>{f.filename}</strong><span>{f.status} · <i>+{f.additions}</i> / <b>−{f.deletions}</b></span></summary><div className="phoenix-diff-scroll" role="region" aria-label={`Diff for ${f.filename}`}>{f.patch ? <pre className="phoenix-diff">{diffRows(f.patch).map((row) => <span key={row.index} className={`phoenix-diff-line is-${row.kind}`}><span className="phoenix-diff-marker">{row.kind === "addition" ? "+" : row.kind === "deletion" ? "−" : row.kind === "hunk" ? "@" : " "}</span><span>{row.line}</span></span>)}</pre> : <p className="phoenix-diff-empty">GitHub did not provide a text patch for this file. Binary files and very large diffs may not include inline patches.</p>}</div></details>)}</div>
+            <div className="phoenix-review-actions"><button disabled={busy || alreadyMerged || detail.pull.state !== "open" || !detail.pull.head_sha} onClick={() => void act("approve_review", selected!)} className="is-approve">Approve snapshot</button><button disabled={busy || alreadyMerged || detail.pull.state !== "open"} onClick={() => void act("reject_review", selected!)} className="is-reject">Close / reject</button><button disabled={busy || alreadyMerged || !currentApproval || detail.pull.state !== "open" || detail.pull.mergeable === false} onClick={() => void act("merge_review", selected!)} className="is-merge">Merge approved</button></div>
+            {!alreadyMerged && !currentApproval && <p className="phoenix-review-action-hint"><Clock3 size={13}/> Approval is required for this exact head commit before Phoenix can merge.</p>}
+            {detail.pull.mergeable === false && <p className="phoenix-review-action-hint is-warning"><AlertTriangle size={13}/> GitHub reports merge conflicts. Resolve them in the contributor branch before merging.</p>}
+            <h3 className="phoenix-review-subheading">Review history</h3><ol className="phoenix-review-history">{detail.events.map((e) => <li key={e.id}>{e.event_type.replaceAll("_"," ")} <span>· {new Date(e.created_at).toLocaleString()}</span></li>)}</ol>
           </div>}
         </section>
       </div>
-      <p className="mt-6 text-xs text-slate-500">GitHub is authoritative for pull-request state and merge status. Phoenix preserves its own review audit trail. Approvals are tied to the exact reviewed commit SHA.</p>
+      <p className="phoenix-review-footnote">GitHub determines whether a pull request is open, closed or merged. Phoenix keeps the audit trail of approvals and review decisions. An already merged contribution is shown only in completed history.</p>
     </div>
   </main>;
 }
