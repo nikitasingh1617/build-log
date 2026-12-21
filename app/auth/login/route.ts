@@ -38,13 +38,15 @@ const siteUrl =
 
   const callbackUrl = new URL("/auth/callback", siteUrl);
   callbackUrl.searchParams.set("next", nextPath);
+  const collaborationRequested = requestUrl.searchParams.get("collab") === "1";
+  if (collaborationRequested) callbackUrl.searchParams.set("collab", "1");
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "github",
     options: {
       redirectTo: callbackUrl.toString(),
       // Only owners enabling collaboration are asked for write access to public repositories.
-      scopes: requestUrl.searchParams.get("collab") === "1" ? "read:user public_repo" : "read:user",
+      scopes: collaborationRequested ? "read:user public_repo" : "read:user",
     },
   });
 

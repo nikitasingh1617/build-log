@@ -1,4 +1,4 @@
-import { admin, encrypt } from "@/lib/collab";
+import { admin, decrypt, encrypt } from "@/lib/collab";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/supabase/site-url";
@@ -33,6 +33,7 @@ const siteUrl =
     : new URL(getSiteUrl(request)).origin;
   const code = requestUrl.searchParams.get("code");
   const nextPath = safeNextPath(requestUrl.searchParams.get("next"), siteUrl);
+  const collaborationRequested = requestUrl.searchParams.get("collab") === "1";
 
   if (!code) {
     return noStore(NextResponse.redirect(new URL("/?auth=error", siteUrl)));
@@ -61,6 +62,7 @@ const siteUrl =
 
   let twoFactorEnabled = false;
   let githubLogin = "";
+  let grantedScopes = new Set<string>();
   try {
     const githubResponse = await fetch("https://api.github.com/user", {
       headers: {
@@ -78,30 +80,12 @@ const siteUrl =
     const githubUser = await githubResponse.json();
     twoFactorEnabled = githubUser.two_factor_authentication === true;
     githubLogin = typeof githubUser.login === "string" ? githubUser.login : "";
-    // `repo` is broader than `public_repo` and also grants public-repository
-    // write access. Accept either scope, but never persist a read-only token.
-    const grantedScopes = new Set(
+    grantedScopes = new Set(
       (githubResponse.headers.get("x-oauth-scopes") || "")
-        .split(",")
-        .map((scope) => scope.trim())
-        .filter(Boolean),
+        .split(",").map((scope) => scope.trim()).filter(Boolean),
     );
-    const canWritePublicRepos = grantedScopes.has("public_repo") || grantedScopes.has("repo");
-    if (canWritePublicRepos && session) {
-      try {
-        const { error: tokenError } = await admin().from("github_tokens").upsert({ user_id: session.user.id, token_enc: encrypt(providerToken), updated_at: new Date().toISOString() });
-        if (tokenError) console.error("Could not store the collaboration token:", tokenError.message);
-      } catch (error) {
-        console.error("Collaboration token was not saved:", error instanceof Error ? error.message : error);
-      }
-    } else {
-      console.error("GitHub collaboration token was not saved: required public_repo or repo scope was not granted.", {
-        grantedScopes: [...grantedScopes],
-        hasSession: Boolean(session),
-      });
-    }
   } catch (error) {
-    console.error("Could not verify GitHub 2FA status:", error);
+    console.error("Could not verify GitHub account:", error);
     await supabase.auth.signOut({ scope: "local" });
     return noStore(NextResponse.redirect(
       new URL("/auth/mfa?reason=verification_unavailable", siteUrl)
@@ -115,6 +99,43 @@ const siteUrl =
     ));
   }
 
+  // Save collaboration credentials only after account and MFA verification.
+  // Never report a successful reconnect if scope or persistence checks fail.
+  const canWritePublicRepos = grantedScopes.has("public_repo") || grantedScopes.has("repo");
+  let collaborationSaveFailed = false;
+  if (collaborationRequested && canWritePublicRepos && session) {
+    try {
+      const encrypted = encrypt(providerToken);
+      const { error: tokenError } = await admin().from("github_tokens").upsert({
+        user_id: session.user.id,
+        token_enc: encrypted,
+        updated_at: new Date().toISOString(),
+      });
+      if (tokenError) {
+        collaborationSaveFailed = true;
+        console.error("Could not store the collaboration token:", tokenError.message);
+      } else {
+        const { data: saved, error: readError } = await admin()
+          .from("github_tokens").select("token_enc").eq("user_id", session.user.id).maybeSingle();
+        if (readError || !saved?.token_enc) {
+          collaborationSaveFailed = true;
+          console.error("Could not verify the saved collaboration token:", readError?.message || "No token row returned.");
+        } else {
+          try {
+            const roundTrip = decrypt(saved.token_enc);
+            if (roundTrip !== providerToken) throw new Error("Stored token did not match the authenticated token.");
+          } catch (error) {
+            collaborationSaveFailed = true;
+            console.error("Saved collaboration token failed its verification:", error instanceof Error ? error.message : error);
+          }
+        }
+      }
+    } catch (error) {
+      collaborationSaveFailed = true;
+      console.error("Collaboration token persistence failed:", error instanceof Error ? error.message : error);
+    }
+  }
+
   // GitHub handles can be renamed, so refresh the stored one on every sign-in.
   // A failure here is logged and never blocks the sign-in.
   if (githubLogin && session) {
@@ -124,5 +145,11 @@ const siteUrl =
     }
   }
 
-  return noStore(NextResponse.redirect(new URL(nextPath, siteUrl)));
+  const destination = new URL(nextPath, siteUrl);
+  if (collaborationRequested) {
+    if (!canWritePublicRepos) destination.searchParams.set("github_collab", "missing_scope");
+    else if (collaborationSaveFailed) destination.searchParams.set("github_collab", "save_failed");
+    else destination.searchParams.set("github_collab", "verified");
+  }
+  return noStore(NextResponse.redirect(destination));
 }

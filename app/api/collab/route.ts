@@ -41,14 +41,40 @@ export async function POST(request: Request) {
       }
     }
     if (!ownerToken) return NextResponse.json({ ready: false, reason: "missing", error: "The owner's GitHub write connection is not saved. Reconnect GitHub once with public repository write access." });
+    // Verify the token itself first, then confirm the write scope required by Phoenix.
+    // A successful repository GET alone does not prove that the token can create branches/PRs.
+    const identity = await gh(ownerToken, "/user");
+    if (identity.status === 401) return NextResponse.json({
+      ready: false, reason: "reauthorize",
+      error: "GitHub rejected the saved token (401 Unauthorized). The token is no longer valid for this GitHub account. Phoenix has not deleted your contributor approvals or review history. Reconnect once; if this repeats, inspect the Vercel deployment logs for the callback verification result.",
+    });
+    if (!identity.ok) {
+      const info = await identity.json().catch(() => ({}));
+      const message = typeof info.message === "string" ? info.message : "GitHub could not verify the connected account.";
+      return NextResponse.json({ ready: false, reason: "identity_check", error: `GitHub account verification failed (HTTP ${identity.status}): ${message}` });
+    }
+    const githubUser = await identity.json();
+    const githubLogin = typeof githubUser.login === "string" ? githubUser.login : "connected account";
+    const scopes = new Set((identity.headers.get("x-oauth-scopes") || "").split(",").map((v) => v.trim()).filter(Boolean));
+    if (!scopes.has("public_repo") && !scopes.has("repo")) {
+      return NextResponse.json({
+        ready: false, reason: "missing_scope",
+        error: `GitHub account @${githubLogin} is connected, but its saved token does not include public repository write permission. Reconnect using the Phoenix collaboration button and approve the public_repo permission.`,
+      });
+    }
     const check = await gh(ownerToken, `/repos/${repo.owner}/${repo.repo}`);
-    if (check.ok) return NextResponse.json({ ready: true, reason: "ready" });
+    if (check.ok) return NextResponse.json({ ready: true, reason: "ready", githubLogin });
     const detail = await check.json().catch(() => ({}));
     const message = typeof detail.message === "string" ? detail.message : "GitHub could not verify repository access.";
-    if (check.status === 401) return NextResponse.json({ ready: false, reason: "reauthorize", error: "The saved GitHub authorization was revoked or expired. The owner must reconnect GitHub." });
-    if (check.status === 403) return NextResponse.json({ ready: false, reason: "permission", error: `GitHub denied repository access. Check the owner's public_repo permission or GitHub rate limits. Details: ${message}` });
-    if (check.status === 404) return NextResponse.json({ ready: false, reason: "repository", error: "The connected GitHub account cannot access this repository. Check its URL and ownership." });
-    return NextResponse.json({ ready: false, reason: "github", error: `GitHub access check failed (HTTP ${check.status}): ${message}` });
+    if (check.status === 401) return NextResponse.json({ ready: false, reason: "reauthorize", error: "GitHub accepted the account check but rejected repository authorization (401). Check whether the repository authorization was revoked in GitHub settings." });
+    if (check.status === 403) {
+      const remaining = check.headers.get("x-ratelimit-remaining");
+      const reset = check.headers.get("x-ratelimit-reset");
+      const rateLimit = remaining === "0" ? ` GitHub API rate limit is exhausted${reset ? ` until ${new Date(Number(reset) * 1000).toLocaleTimeString()}` : ""}.` : "";
+      return NextResponse.json({ ready: false, reason: "permission", error: `GitHub account @${githubLogin} is valid and has write scope, but cannot access this repository (403). ${message}${rateLimit}` });
+    }
+    if (check.status === 404) return NextResponse.json({ ready: false, reason: "repository", error: `GitHub account @${githubLogin} cannot see ${repo.owner}/${repo.repo}. Confirm that the repository URL is correct and that this account still has access.` });
+    return NextResponse.json({ ready: false, reason: "github", error: `GitHub repository check failed (HTTP ${check.status}): ${message}` });
   }
   if (project.sharing_mode !== "open_source" && project.collab_status !== "open") return fail("This project is not currently accepting new collaboration work.", 404);
 

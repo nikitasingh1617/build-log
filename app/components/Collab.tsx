@@ -21,6 +21,7 @@ export default function Collab({ project }: { project: Project }) {
   const [ready, setReady] = useState(true);
   const [readyReason, setReadyReason] = useState("");
   const [readyError, setReadyError] = useState("");
+  const [readyLogin, setReadyLogin] = useState("");
   const [reqs, setReqs] = useState<Req[]>([]);
   const [changes, setChanges] = useState<Change[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -42,7 +43,7 @@ export default function Collab({ project }: { project: Project }) {
       const { data } = await supabase.from("profiles").select("id, username").in("id", ids);
       setNames(Object.fromEntries((data || []).map((p) => [p.id, p.username])));
     }
-    call({ action: "status", projectId: project.id }).then((d) => { setReady(Boolean(d.ready)); setReadyReason(d.reason || ""); setReadyError(d.error || ""); }).catch((e) => { setReady(false); setReadyReason("check_failed"); setReadyError(e instanceof Error ? e.message : "Could not verify the owner GitHub connection."); });
+    call({ action: "status", projectId: project.id }).then((d) => { setReady(Boolean(d.ready)); setReadyReason(d.reason || ""); setReadyError(d.error || ""); setReadyLogin(d.githubLogin || ""); }).catch((e) => { setReady(false); setReadyReason("check_failed"); setReadyError(e instanceof Error ? e.message : "Could not verify the owner GitHub connection."); });
   }, [supabase, project.id]);
   useEffect(() => { void load(); }, [load]);
 
@@ -74,7 +75,8 @@ export default function Collab({ project }: { project: Project }) {
 
       {owner && (
         <>
-          {!ready && <div className="pin-collab-owner-enable"><b>{readyReason === "collaboration_closed" ? "Collaboration is currently closed" : "GitHub connection needs attention"}</b><p>{readyError || "Phoenix could not verify your GitHub connection."} Your existing contributor approvals are not deleted.</p>{readyReason === "collaboration_closed" ? <a className="pin-primary" href={`/project/${project.id}/edit`}>Review collaboration setting</a> : <a className="pin-primary" href={`/auth/login?collab=1&next=/project/${project.id}`}>Reconnect GitHub with public repository write access</a>}</div>}
+          {ready && <div className="pin-collab-connection-ok" role="status"><b>GitHub connection verified</b><p>{readyLogin ? `Connected as @${readyLogin}.` : "The saved GitHub token is valid and can access this repository."} Phoenix checked the account, public-repository write scope and repository access.</p></div>}
+          {!ready && <div className="pin-collab-owner-enable"><b>{readyReason === "collaboration_closed" ? "Collaboration is currently closed" : "GitHub connection needs attention"}</b><p>{readyError || "Phoenix could not verify your GitHub connection."} Your existing contributor approvals and review history are preserved.</p>{readyReason === "collaboration_closed" ? <a className="pin-primary" href={`/project/${project.id}/edit`}>Review collaboration setting</a> : <a className="pin-primary" href={`/auth/login?collab=1&next=/project/${project.id}`}>Reconnect GitHub with public repository write access</a>}</div>}
           {reqs.filter((r) => r.status === "pending").map((r) => (
             <div key={r.id} className="pin-collab-row"><span><b>@{names[r.requester_id] || "member"}</b> wants to collaborate{r.message ? `: ${r.message}` : ""}</span>
               <button type="button" onClick={() => act({ action: "respond", requestId: r.id, approve: true })}>Approve</button>
