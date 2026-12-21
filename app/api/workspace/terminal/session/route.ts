@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { admin, decrypt, gh, limited, repoOf } from "@/lib/collab";
+import { admin, githubTokenForUser, gh, limited, repoOf } from "@/lib/collab";
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -27,10 +27,9 @@ export async function POST(request: Request) {
     if (!approved) return fail("The owner must approve your collaboration request first.", 403);
   }
 
-  const { data: tokenRow } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
-  let githubToken: string;
-  try { if (!tokenRow) throw new Error(); githubToken = decrypt(tokenRow.token_enc); }
-  catch { return fail("The project owner must enable GitHub collaboration first.", 409); }
+  const credential = await githubTokenForUser(project.author_id);
+  const githubToken = credential.token;
+  if (!githubToken) return fail("The project owner's GitHub connection is unavailable or expired. Ask them to reconnect if Phoenix cannot renew it.", 401);
   const repoResponse = await gh(githubToken, `/repos/${repo.owner}/${repo.repo}`);
   if (!repoResponse.ok) return fail("Could not verify the GitHub repository.", 502);
   const repoInfo = await repoResponse.json() as { private?: boolean; default_branch?: string; license?: { spdx_id?: string } | null };

@@ -51,6 +51,9 @@ const siteUrl =
   // It is used server-side only to inspect the authenticated GitHub account.
   const { data: { session }, error: sessionError } = await supabase.auth.getSession();
   const providerToken = session?.provider_token;
+  const providerRefreshToken = session?.provider_refresh_token || null;
+  // GitHub expiring user tokens are valid for 8 hours. Supabase session.expires_at is NOT the GitHub token expiry.
+  const providerExpiresAt = providerRefreshToken ? new Date(Date.now() + 7 * 60 * 60 * 1000 + 50 * 60 * 1000).toISOString() : null;
 
   if (sessionError || !providerToken) {
     console.error("GitHub provider token was unavailable after OAuth.");
@@ -109,6 +112,9 @@ const siteUrl =
       const { error: tokenError } = await admin().from("github_tokens").upsert({
         user_id: session.user.id,
         token_enc: encrypted,
+        refresh_token_enc: providerRefreshToken ? encrypt(providerRefreshToken) : null,
+        expires_at: providerExpiresAt,
+        github_login: githubLogin,
         updated_at: new Date().toISOString(),
       });
       if (tokenError) {
@@ -116,7 +122,7 @@ const siteUrl =
         console.error("Could not store the collaboration token:", tokenError.message);
       } else {
         const { data: saved, error: readError } = await admin()
-          .from("github_tokens").select("token_enc").eq("user_id", session.user.id).maybeSingle();
+          .from("github_tokens").select("token_enc, refresh_token_enc, expires_at, github_login").eq("user_id", session.user.id).maybeSingle();
         if (readError || !saved?.token_enc) {
           collaborationSaveFailed = true;
           console.error("Could not verify the saved collaboration token:", readError?.message || "No token row returned.");
@@ -124,6 +130,12 @@ const siteUrl =
           try {
             const roundTrip = decrypt(saved.token_enc);
             if (roundTrip !== providerToken) throw new Error("Stored token did not match the authenticated token.");
+            if (providerRefreshToken && (!saved.refresh_token_enc || decrypt(saved.refresh_token_enc) !== providerRefreshToken)) {
+              throw new Error("Stored refresh token did not match the authenticated token.");
+            }
+            if (saved.github_login && saved.github_login.toLowerCase() !== githubLogin.toLowerCase()) {
+              throw new Error("Stored GitHub account did not match the authenticated account.");
+            }
           } catch (error) {
             collaborationSaveFailed = true;
             console.error("Saved collaboration token failed its verification:", error instanceof Error ? error.message : error);

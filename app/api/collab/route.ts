@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { admin, decrypt, gh, limited, repoOf, tooMany } from "@/lib/collab";
+import { admin, decrypt, gh, githubTokenForUser, limited, repoOf, tooMany } from "@/lib/collab";
 
 type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; reviewId?: string; path?: string; content?: string; message?: string; title?: string; changes?: { path?: unknown; content?: unknown }[] };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
@@ -32,15 +32,21 @@ export async function POST(request: Request) {
     if (project.sharing_mode !== "open_source" && project.collab_status !== "open") {
       return NextResponse.json({ ready: false, reason: "collaboration_closed", error: "The owner has marked this project as not currently accepting collaborators." });
     }
-    const { data: tokenRow } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
-    let ownerToken: string | null = null;
-    if (tokenRow) {
-      try { ownerToken = decrypt(tokenRow.token_enc); }
-      catch {
-        return NextResponse.json({ ready: false, reason: "token_unreadable", error: "Phoenix has the saved GitHub connection, but cannot decrypt it. The COLLAB_TOKEN_KEY in this Vercel environment may have changed. Restore the original key before reconnecting, or the connection will break again on future deployments." });
-      }
+    const credential = await githubTokenForUser(project.author_id);
+    const ownerToken = credential.token;
+    if (!ownerToken) {
+      const messages: Record<string, string> = {
+        missing: "The owner's GitHub connection is not saved. Reconnect GitHub with public repository write access.",
+        unreadable: "Phoenix cannot decrypt the saved GitHub connection. Check that COLLAB_TOKEN_KEY is unchanged in Vercel; do not generate a new key.",
+        expired_no_refresh: "The GitHub access token expired and no refresh token was stored. Reconnect GitHub once; Phoenix will store the refresh credential for future renewals.",
+        refresh_not_configured: "The GitHub token expired, but GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET is missing from the Vercel environment.",
+        refresh_rejected: "GitHub rejected the saved refresh token. Reconnect GitHub once to issue a new credential.",
+        refresh_save_failed: "GitHub renewed the token, but Phoenix could not save it. Check the Supabase migration and server logs before reconnecting.",
+        refresh_network: "Phoenix could not reach GitHub to renew the token. Please retry shortly.",
+        storage: "Phoenix could not read the saved GitHub connection from Supabase.",
+      };
+      return NextResponse.json({ ready: false, reason: credential.reason || "missing", error: messages[credential.reason || "missing"] || "The GitHub connection is unavailable." });
     }
-    if (!ownerToken) return NextResponse.json({ ready: false, reason: "missing", error: "The owner's GitHub write connection is not saved. Reconnect GitHub once with public repository write access." });
     // Verify the token itself first, then confirm the write scope required by Phoenix.
     // A successful repository GET alone does not prove that the token can create branches/PRs.
     const identity = await gh(ownerToken, "/user");
@@ -124,10 +130,9 @@ export async function POST(request: Request) {
     const { data: approved } = await db.from("collab_requests").select("id")
       .eq("project_id", project.id).eq("requester_id", user.id).eq("status", "approved").maybeSingle();
     if (!approved) return fail("The project owner must approve your contribution request first.", 403);
-    const { data: ownTokenRow } = await db.from("github_tokens").select("token_enc").eq("user_id", user.id).maybeSingle();
-    let contributorToken: string | null = null;
-    try { contributorToken = ownTokenRow ? decrypt(ownTokenRow.token_enc) : null; } catch { contributorToken = null; }
-    if (!contributorToken) return fail("Connect your own GitHub account with public repository access before preparing VS Code.", 401);
+    const contributorCredential = await githubTokenForUser(user.id);
+    const contributorToken = contributorCredential.token;
+    if (!contributorToken) return fail("Your GitHub connection is unavailable or expired. Reconnect your own GitHub account with public repository access before preparing VS Code.", 401);
 
     const upstreamPath = `/repos/${repo.owner}/${repo.repo}`;
     const upstreamResponse = await gh(contributorToken, upstreamPath);
@@ -186,10 +191,9 @@ export async function POST(request: Request) {
     });
   }
 
-  const { data: row } = await db.from("github_tokens").select("token_enc").eq("user_id", project.author_id).maybeSingle();
-  let token: string | null = null;
-  try { token = row ? decrypt(row.token_enc) : null; } catch { token = null; }
-  if (!token) return fail("The owner has not enabled collaboration yet. Reconnect GitHub using the owner connection button.", 409);
+  const ownerCredential = await githubTokenForUser(project.author_id);
+  const token = ownerCredential.token;
+  if (!token) return fail("The owner's GitHub connection is unavailable or expired. Ask them to reconnect if Phoenix cannot renew it.", 401);
   const base = `/repos/${repo.owner}/${repo.repo}`;
   const repoResponse = await gh(token, base);
   if (!repoResponse.ok) {
