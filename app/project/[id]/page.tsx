@@ -453,7 +453,7 @@ export default function ProjectDetailsPage() {
                     {project.collab_status === "open" && (
                       <div className="rounded-2xl border border-orange-400/20 bg-orange-500/10 p-5">
                         <div className="flex items-center gap-2 text-orange-300"><Users size={17} /><h2 className="text-sm font-black">Want to collaborate?</h2></div>
-                        <p className="mt-2 text-xs leading-5 text-orange-100/70">This builder is open to connecting with potential teammates.</p>
+                        <p className="mt-2 text-xs leading-5 text-orange-500/70">This builder is open to connecting with potential teammates.</p>
                         {maker && <a href={`/profile/${encodeURIComponent(maker.username)}`} className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-orange-200 hover:text-white">View builder profile <ArrowUpRight size={14} /></a>}
                       </div>
                     )}
