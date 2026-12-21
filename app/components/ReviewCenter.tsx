@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink, GitPullRequest, RefreshCw, ShieldCheck, AlertTriangle, CheckCircle2, Clock3 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 type ReviewEvent = { id: number; event_type: string; payload: Record<string, unknown>; created_at: string };
 type Live = { available: boolean; state: string; merged: boolean; merged_at?: string | null; merge_commit_sha?: string | null; mergeable: boolean | null; mergeable_state: string; draft?: boolean; head_sha?: string; base_sha?: string; head_ref?: string; head_login?: string; html_url?: string; error?: string };
@@ -82,6 +83,28 @@ export default function ReviewCenter({ projectId, projectTitle }: { projectId: s
   const [notice, setNotice] = useState("");
   const [syncedAt, setSyncedAt] = useState("");
   const [filter, setFilter] = useState("pending");
+
+  // Opening the Review Center means the owner has seen the review queue.
+  // Clear only this user's review-related alerts for this project; keep history intact.
+  useEffect(() => {
+    let cancelled = false;
+    const clearReviewAlerts = async () => {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user || cancelled) return;
+      const { error } = await supabase
+        .from("notifications")
+        .update({ read_at: new Date().toISOString() })
+        .eq("recipient_id", user.id)
+        .eq("project_id", projectId)
+        .like("event_type", "contribution_%")
+        .is("read_at", null)
+        .is("dismissed_at", null);
+      if (error && !cancelled) console.warn("Could not mark review notifications as read.");
+    };
+    void clearReviewAlerts();
+    return () => { cancelled = true; };
+  }, [projectId]);
 
   const refresh = useCallback(async () => {
     setBusy(true); setError("");
