@@ -8,6 +8,7 @@ import {
   Code2,
   Compass,
   Flame,
+  Gamepad2,
   Github,
   MessageCircle,
   Moon,
@@ -486,6 +487,7 @@ export default function Home() {
           <div className="bl-nav-label">WORKSPACE</div>
           <nav className="bl-nav">
             <Link className="active" href="/"><Compass size={17} />Dashboard</Link>
+            <Link href="/arcade"><Gamepad2 size={17} />Phoenix Arcade</Link>
             <a href="/explore"><Search size={17} />Explore</a>
             <a href="/messages"><MessageCircle size={17} />Messages<Badge n={unreadTotal} /></a>
             <Link href="/notifications"><Bell size={17} />Notifications</Link>
@@ -572,6 +574,11 @@ export default function Home() {
                 <div><b>{leaderboard.length}</b><span>Builders</span></div>
               </div>
             </section>
+            <Link href="/arcade" className="bl-arcade-shortcut">
+              <span className="bl-arcade-shortcut-icon"><Gamepad2 size={19} /></span>
+              <span><b>Bored? Let&apos;s play a game.</b><small>Take a quick break in Phoenix Arcade.</small></span>
+              <ArrowUpRight size={16} className="bl-arcade-shortcut-arrow" />
+            </Link>
 
             {/* Discovery feed */}
             <section id="discover" className="bl-discover-section">
