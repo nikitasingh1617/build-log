@@ -724,3 +724,34 @@ html[data-theme="light"] .phoenix-git-code button { border-color:rgba(201,164,91
 .pin-arcade-modal{position:fixed;z-index:10000;inset:0;display:flex;flex-direction:column;padding:clamp(8px,2vw,20px);background:rgba(5,4,10,.96);backdrop-filter:blur(12px)}.pin-arcade-modal-head{display:flex;align-items:center;justify-content:space-between;width:min(1120px,100%);margin:0 auto 9px;color:#fff}.pin-arcade-modal-head>div{display:flex;flex-direction:column;gap:3px}.pin-arcade-modal-head span{color:#ffbd72;font-size:8px;font-weight:900;letter-spacing:.16em}.pin-arcade-modal-head strong{font-size:13px}.pin-arcade-modal-head button{display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid #ffffff35;border-radius:8px;color:#fff;background:#ffffff12;font-size:11px;cursor:pointer}.pin-arcade-modal iframe{display:block;width:min(1120px,100%);height:calc(100dvh - 72px);min-height:300px;margin:0 auto;border:1px solid #ffad5055;border-radius:12px;background:#08030f}
 html[data-theme="light"] .pin-arcade-page{--arc-bg:#f1eee7;--arc-panel:#fffdf8;--arc-panel2:#eee8dc;--arc-text:#242019;--arc-muted:#6c655a;--arc-line:rgba(74,55,30,.17);color:var(--arc-text);background:radial-gradient(ellipse at 80% 0%,rgba(191,151,94,.15),transparent 38%),var(--arc-bg)}html[data-theme="light"] .pin-arcade-section-heading h2,html[data-theme="light"] .pin-arcade-game-info h3,html[data-theme="light"] .pin-arcade-coming-soon strong{color:#242019!important}html[data-theme="light"] .pin-arcade-game-card,html[data-theme="light"] .pin-arcade-coming-soon{background:var(--arc-panel)}html[data-theme="light"] .bl-arcade-shortcut{background:#fffdf8;border-color:#e5ddd0}html[data-theme="light"] .bl-arcade-shortcut b{color:#29241e}html[data-theme="light"] .bl-arcade-shortcut small{color:#71695f}
 @media(max-width:720px){.pin-arcade-page{padding:11px 12px 20px}.pin-arcade-hero{min-height:0;padding:19px 16px}.pin-arcade-hero-art{width:92px;height:95px;flex-basis:92px;margin:0;transform:scale(.78)}.pin-arcade-hero-meta{gap:7px 11px}.pin-arcade-game-grid{grid-template-columns:1fr}.pin-arcade-game-art{min-height:125px}.pin-arcade-coming-soon>span{font-size:7px}.pin-arcade-modal{padding:7px}.pin-arcade-modal iframe{height:calc(100dvh - 64px)}}
+
+
+/* Dashboard Arcade shortcut — intentional Phoenix dark/light surfaces. */
+.buildlog-home .bl-arcade-shortcut{
+  --arcade-shortcut-bg:linear-gradient(115deg,rgba(34,27,22,.98),rgba(20,19,18,.98));
+  --arcade-shortcut-border:rgba(201,164,91,.28);
+  display:flex;align-items:center;gap:14px;width:min(100%,760px);min-height:76px;
+  margin:18px 0 24px;padding:14px 17px;border:1px solid var(--arcade-shortcut-border);
+  border-radius:14px;background:var(--arcade-shortcut-bg);color:var(--dash-text);
+  text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.2),inset 0 1px rgba(255,255,255,.035);
+  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+}
+.buildlog-home .bl-arcade-shortcut:hover{transform:translateY(-2px);border-color:rgba(224,184,105,.68);box-shadow:0 12px 30px rgba(0,0,0,.27),0 0 22px rgba(201,164,91,.09)}
+.buildlog-home .bl-arcade-shortcut:focus-visible{outline:2px solid var(--pin-gold-soft);outline-offset:3px}
+.buildlog-home .bl-arcade-shortcut-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:11px;color:#f0c778;background:linear-gradient(145deg,rgba(201,164,91,.2),rgba(158,81,55,.16));border:1px solid rgba(224,184,105,.3)}
+.buildlog-home .bl-arcade-shortcut>span:nth-child(2){display:flex;flex:1;min-width:0;flex-direction:column;gap:4px}
+.buildlog-home .bl-arcade-shortcut b{color:#f4f0e8;font-size:14px;line-height:1.35;font-weight:800;letter-spacing:-.01em}
+.buildlog-home .bl-arcade-shortcut small{color:#b9b0a1;font-size:11px;line-height:1.45}
+.buildlog-home .bl-arcade-shortcut-arrow{flex:0 0 auto;color:#d9b36c;transition:transform .18s ease}
+.buildlog-home .bl-arcade-shortcut:hover .bl-arcade-shortcut-arrow{transform:translate(2px,-2px)}
+.buildlog-home[data-theme="light"] .bl-arcade-shortcut{
+  --arcade-shortcut-bg:linear-gradient(115deg,#fffdf8,#f2ecdf);
+  --arcade-shortcut-border:rgba(112,82,38,.2);
+  color:#28231b;box-shadow:0 5px 18px rgba(62,48,30,.07),inset 0 1px #ffffff;
+}
+.buildlog-home[data-theme="light"] .bl-arcade-shortcut:hover{border-color:rgba(153,117,54,.55);box-shadow:0 10px 24px rgba(62,48,30,.1),0 0 18px rgba(153,117,54,.08)}
+.buildlog-home[data-theme="light"] .bl-arcade-shortcut b{color:#28231b}
+.buildlog-home[data-theme="light"] .bl-arcade-shortcut small{color:#71695d}
+.buildlog-home[data-theme="light"] .bl-arcade-shortcut-icon{color:#936d2f;background:linear-gradient(145deg,rgba(201,164,91,.2),rgba(158,81,55,.09));border-color:rgba(153,117,54,.24)}
+.buildlog-home[data-theme="light"] .bl-arcade-shortcut-arrow{color:#936d2f}
+@media(max-width:600px){.buildlog-home .bl-arcade-shortcut{min-height:70px;margin:15px 0 20px;padding:12px 13px;gap:11px}.buildlog-home .bl-arcade-shortcut-icon{width:38px;height:38px;flex-basis:38px}.buildlog-home .bl-arcade-shortcut b{font-size:13px}}
