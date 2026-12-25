@@ -695,3 +695,15 @@ html[data-theme="light"] .phoenix-git-code button { border-color:rgba(201,164,91
 .pin-collab-status-help { margin: 14px 0; padding: 15px 17px; border: 1px solid rgba(201,164,91,.25); border-radius: 12px; background: rgba(201,164,91,.055); }
 .pin-collab-status-help b { display: block; margin-bottom: 5px; color: var(--dash-text); font-size: 13px; }
 .pin-collab-status-help p { margin: 4px 0 0; color: var(--dash-muted); font-size: 12px; line-height: 1.55; }
+
+
+/* Phoenix sidebar fit: keep the account/profile control visible with the Arcade link. */
+@media (min-width: 901px) {
+  .bl-sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .bl-brand { padding-bottom: 26px; flex-shrink: 0; }
+  .bl-nav-label, .bl-nav, .bl-sidebar-divider, .bl-sidebar-submit, .bl-sidebar-bottom { flex-shrink: 0; }
+  .bl-nav { gap: 3px; }
+  .bl-nav a { min-height: 39px; padding-top: 0; padding-bottom: 0; }
+  .bl-sidebar-divider { margin-top: 16px; margin-bottom: 14px; }
+  .bl-sidebar-bottom { margin-top: auto; padding-top: 10px; }
+}
