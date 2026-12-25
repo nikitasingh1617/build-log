@@ -1,50 +1,28 @@
 <!doctype html>
-<html lang="en" data-theme="dark"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0d0b15"><title>Phoenix — Offline Flight</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10041d">
+<title>Phoenix — Offline Arcade</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,system-ui,sans-serif}
-body{--bg:#0d0b15;--panel:#171322;--panel2:#211a30;--text:#f7f3ff;--muted:#b5adc5;--line:#ffffff22;min-height:100vh;padding:18px;background:radial-gradient(ellipse at 50% 0%,#4b245c66,transparent 48%),var(--bg);color:var(--text)}
-html[data-theme=light] body{--bg:#f1eee7;--panel:#fffdf8;--panel2:#eee8dc;--text:#28231d;--muted:#70685e;--line:#4a371e24;background:radial-gradient(ellipse at 50% 0%,#c09a5b33,transparent 48%),var(--bg)}
-main{width:min(1050px,100%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.brand{display:flex;align-items:center;gap:9px;font-size:11px;font-weight:950;letter-spacing:.13em}.flame{display:grid;place-items:center;width:32px;height:32px;border:1px solid #ff9b4c66;border-radius:9px;color:#ffad50;background:#ff9b4c16;font-size:18px}.actions{display:flex;align-items:center;gap:8px}.status{color:var(--muted);font-size:9px;font-weight:900;letter-spacing:.13em}.toggle,.retry{padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--panel);text-decoration:none;font-size:10px;font-weight:800;cursor:pointer}
-.intro{display:flex;align-items:end;justify-content:space-between;gap:16px;margin:5px 2px 12px}.intro h1{margin:0;color:var(--text);font-size:clamp(25px,4vw,36px);line-height:1.05;letter-spacing:-.04em}.intro h1 em{color:#ffad50;font-style:normal}.intro p{margin:7px 0 0;color:var(--muted);font-size:11px}
-.game-shell{position:relative;overflow:hidden;border:1px solid #ff9b4c88;border-radius:16px;background:#10091b;box-shadow:0 15px 55px #0006,0 0 30px #ff762b1c}.hud{position:absolute;z-index:2;top:13px;left:15px;right:15px;display:flex;justify-content:space-between;pointer-events:none}.pill{padding:7px 10px;border:1px solid #ffb45c55;border-radius:8px;color:#fff;background:#130b1de8;font-size:11px;font-weight:850}.pill b{color:#ffbd38}.stage{display:block;width:100%;height:clamp(260px,48vw,480px);touch-action:manipulation}
-.overlay{position:absolute;inset:0;z-index:3;display:flex;align-items:center;justify-content:center;padding:18px;background:#080411a8}.dialog{width:min(390px,94%);padding:24px 22px;text-align:center;border:1px solid #ff9b4c;border-radius:17px;background:linear-gradient(155deg,#1b1028,#0c0714);box-shadow:0 0 38px #ff6d2533;color:#fff}.birdmark{font-size:42px;filter:drop-shadow(0 0 13px #ff8a27)}.dialog h2{margin:5px 0;color:#ffad50;font-size:clamp(25px,5vw,36px);letter-spacing:.04em}.dialog p{margin:8px 0 16px;color:#d4c9df;font-size:12px;line-height:1.5}.start{padding:12px 23px;border:0;border-radius:9px;color:#251408;background:linear-gradient(110deg,#ffc15e,#ff7435);font-size:12px;font-weight:950;cursor:pointer}.help{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;padding:11px;color:#c7bbd4;font-size:10px}.help b{color:#ffb85b}.below{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px}.below p{margin:0;color:var(--muted);font-size:10px}.mini-links{display:flex;gap:8px;flex-wrap:wrap}.mini-links a{padding:8px 10px;border:1px solid var(--line);border-radius:8px;color:var(--text);background:var(--panel);text-decoration:none;font-size:10px;font-weight:800}
-@media(max-width:600px){body{padding:11px}.intro{align-items:flex-start;flex-direction:column}.stage{height:64vw;min-height:250px}.below{align-items:flex-start;flex-direction:column}.help{gap:9px}.pill{font-size:10px}}
-</style></head><body><main>
-<header class="top"><div class="brand"><span class="flame">♨</span> PHOENIX OFFLINE MODE</div><div class="actions"><span class="status">● READY TO FLY</span><button class="toggle" id="theme">Light mode</button><a class="retry" href="/">TRY PHOENIX ↗</a></div></header>
-<section class="intro"><div><h1>Your connection flew away.<br><em>So can you.</em></h1><p>Play Phoenix Flight while you get back online.</p></div></section>
-<section class="game-shell">
-<div class="hud"><span class="pill">✦ SCORE <b id="score">0</b></span><span class="pill">BEST <b id="best">0</b></span></div>
-<canvas class="stage" id="game" aria-label="Phoenix Flight offline game"></canvas>
-<div class="overlay" id="overlay"><div class="dialog"><div class="birdmark">🔥</div><h2>PHOENIX FLIGHT</h2><p>Rise through the skies. Dodge the shadow pillars and keep your flame alive.</p><p><b>SPACE</b> / <b>↑</b> / TAP to flap</p><button class="start" id="start">START FLIGHT</button></div></div>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,Arial,sans-serif;background:#100b18;color:#fff}
+body{padding:clamp(10px,2vw,22px);background:radial-gradient(ellipse at 50% 0%,#45204e 0,transparent 48%),#100b18}
+main{width:min(1180px,100%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px}
+.brand{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:900;letter-spacing:.12em}.mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ff8a2b88;border-radius:10px;background:#ff7b001c;color:#ffac42;font-size:19px}
+.actions{display:flex;align-items:center;gap:8px}.status{font-size:9px;font-weight:900;letter-spacing:.12em;color:#ffc16e}.btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid #ffffff25;border-radius:9px;background:#21182b;color:#fff;text-decoration:none;font-size:10px;font-weight:850}
+.intro{margin:8px 2px 12px}.intro h1{margin:0;font-size:clamp(24px,4vw,35px);line-height:1.08;letter-spacing:-.04em}.intro h1 em{color:#ffad50;font-style:normal}.intro p{margin:6px 0 0;color:#c5b8ce;font-size:11px}
+.game-frame{height:min(690px,calc(100dvh - 165px));min-height:350px;overflow:hidden;border:1px solid #ff8a2b;border-radius:16px;background:#08030f;box-shadow:0 0 32px #ff6b2525,0 18px 55px #0008}
+.game-frame iframe{display:block;width:100%;height:100%;border:0;background:#10041d}
+.note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;color:#b9adc3;font-size:10px}.note strong{color:#ffb85b}
+@media(max-width:600px){body{padding:10px}.top{align-items:flex-start}.status{display:none}.game-frame{height:calc(100dvh - 145px);min-height:300px;border-radius:12px}.note{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="brand"><span class="mark">🔥</span> PHOENIX OFFLINE MODE</div><div class="actions"><span class="status">● ORIGINAL GAME · READY</span><a class="btn" href="/">TRY PHOENIX AGAIN ↗</a></div></header>
+<section class="intro"><h1>Your connection flew away.<br><em>Your Phoenix didn't.</em></h1><p>Keep playing your original Phoenix: Sky Hunter while you reconnect.</p></section>
+<section class="game-frame" aria-label="Phoenix Sky Hunter game">
+<iframe title="Phoenix: Sky Hunter" src="/games/phoenix-coin/index.html" allow="autoplay; fullscreen"></iframe>
 </section>
-<div class="help"><span><b>SPACE / ↑</b> FLAP</span><span><b>P</b> PAUSE</span><span><b>TOUCH</b> TAP TO FLY</span><span><b>ESC</b> RESTART</span></div>
-<div class="below"><p>Offline mini-game · Your best score is saved on this device.</p><nav class="mini-links"><a href="/games/phoenix-coin/index.html">Sky Hunter</a><a href="/games/vighnaharta-run2d/index.html">Vighnaharta Run 2D</a></nav></div>
-</main>
-<script>
-(()=>{
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),overlay=document.getElementById('overlay'),start=document.getElementById('start'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best');
-let w=900,h=430,dpr=1,running=false,paused=false,score=0,best=0,bird={x:150,y:200,vy:0},pipes=[],last=0,spawn=0,raf=0;
-try{best=Number(localStorage.getItem('phoenix-flight-best')||0)}catch{}bestEl.textContent=best;
-function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);w=Math.max(320,r.width);h=Math.max(250,r.height);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
-function reset(){score=0;bird={x:Math.max(75,w*.17),y:h*.48,vy:0};pipes=[];spawn=0;scoreEl.textContent='0'}
-function flap(){if(!running){begin();return}if(!paused)bird.vy=-390}
-function begin(){cancelAnimationFrame(raf);reset();running=true;paused=false;overlay.style.display='none';last=performance.now();raf=requestAnimationFrame(loop)}
-function end(){running=false;overlay.style.display='flex';overlay.querySelector('h2').textContent='FLIGHT OVER';overlay.querySelector('p').textContent='Score: '+score+' · Tap fly again and beat your best.';start.textContent='FLY AGAIN'}
-function draw(){
- const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#160b2c');g.addColorStop(.55,'#53204e');g.addColorStop(1,'#c04b32');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
- for(let i=0;i<34;i++){const x=(i*137+29)%w,y=(i*71+17)%(h*.75);ctx.fillStyle='rgba(255,220,175,.35)';ctx.fillRect(x,y,2,2)}
- ctx.fillStyle='#25122d';ctx.beginPath();ctx.moveTo(0,h*.82);for(let x=0;x<=w;x+=60)ctx.lineTo(x,h*.7+Math.sin(x*.018)*24);ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.fill();
- pipes.forEach(p=>{ctx.fillStyle='#25152d';ctx.strokeStyle='#ff9b3d';ctx.lineWidth=2;ctx.fillRect(p.x,0,pw,p.top);ctx.strokeRect(p.x,0,pw,p.top);ctx.fillRect(p.x,p.top+gap,pw,h);ctx.strokeRect(p.x,p.top+gap,pw,h);ctx.fillStyle='#ff9b3d';ctx.fillRect(p.x-4,p.top-9,pw+8,9);ctx.fillRect(p.x-4,p.top+gap,pw+8,9)});
- ctx.save();ctx.translate(bird.x,bird.y);ctx.rotate(Math.max(-.45,Math.min(.65,bird.vy/600)));ctx.shadowColor='#ff8b26';ctx.shadowBlur=22;ctx.fillStyle='#ff9a19';ctx.beginPath();ctx.ellipse(0,0,22,14,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffc12d';ctx.beginPath();ctx.arc(14,-7,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffe33c';ctx.beginPath();ctx.moveTo(23,-7);ctx.lineTo(39,-2);ctx.lineTo(23,2);ctx.fill();ctx.restore();
-}
-const pw=48,gap=145;
-function loop(now){if(!running)return;const dt=Math.min((now-last)/1000,.035);last=now;if(!paused){bird.vy+=1050*dt;bird.y+=bird.vy*dt;spawn-=dt;if(spawn<=0){const top=55+Math.random()*(h-gap-130);pipes.push({x:w+10,top,passed:false});spawn=1.55}pipes.forEach(p=>{p.x-=230*dt;if(!p.passed&&p.x+pw<bird.x){p.passed=true;score++;scoreEl.textContent=score;if(score>best){best=score;bestEl.textContent=best;try{localStorage.setItem('phoenix-flight-best',best)}catch{}}}});pipes=pipes.filter(p=>p.x+pw>-5);if(bird.y>h-25||bird.y<20||pipes.some(p=>bird.x+14>p.x&&bird.x-14<p.x+pw&&(bird.y-11<p.top||bird.y+11>p.top+gap))){end();draw();return}}draw();raf=requestAnimationFrame(loop)}
-start.addEventListener('click',begin);canvas.addEventListener('pointerdown',e=>{e.preventDefault();flap()});window.addEventListener('keydown',e=>{if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();flap()}if(e.code==='KeyP'&&running)paused=!paused;if(e.code==='Escape'&&running)end()});
-window.addEventListener('resize',resize);resize();draw();
-})();
-</script>
-<script>
-const root=document.documentElement,theme=document.getElementById('theme');function setTheme(v){root.dataset.theme=v;theme.textContent=v==='dark'?'Light mode':'Dark mode';try{localStorage.setItem('phoenix-offline-theme',v)}catch{}}let saved='dark';try{saved=localStorage.getItem('phoenix-offline-theme')||'dark'}catch{}setTheme(saved);theme.addEventListener('click',()=>setTheme(root.dataset.theme==='dark'?'light':'dark'));
-</script></body></html>
+<footer class="note"><span><strong>PHOENIX: SKY HUNTER</strong> · Original game, original controls and artwork.</span><span>WASD / Arrow keys · P to pause</span></footer>
+</main></body></html>
