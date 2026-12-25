@@ -1,10 +1,11 @@
-const CACHE = "phoenix-arcade-v2";
+const CACHE = "phoenix-arcade-v3";
 const OFFLINE = "/offline.html";
 const GAME_FILES = [
   OFFLINE,
   "/games/phoenix-coin/index.html",
   "/games/phoenix-coin/game.js",
   "/games/phoenix-coin/style.css",
+  "/games/phoenix-coin/embed.css",
   "/games/phoenix-coin/assets/background.jpg",
   "/games/phoenix-coin/assets/coin.png",
   "/games/phoenix-coin/assets/phoenix.png",
