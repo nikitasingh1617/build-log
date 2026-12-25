@@ -1,7 +1,6 @@
-const CACHE = "phoenix-arcade-v3";
+const CACHE = "phoenix-arcade-v4";
 const OFFLINE = "/offline.html";
 const GAME_FILES = [
-  OFFLINE,
   "/games/phoenix-coin/index.html",
   "/games/phoenix-coin/game.js",
   "/games/phoenix-coin/style.css",
@@ -74,26 +73,57 @@ const GAME_FILES = [
   "/games/vighnaharta-run2d/assets/sounds/coin.mp3",
   "/games/vighnaharta-run2d/assets/sounds/caution.mp3",
   "/games/vighnaharta-run2d/assets/sounds/click.mp3",
-  "/games/vighnaharta-run2d/assets/sounds/bell.mp3",
+  "/games/vighnaharta-run2d/assets/sounds/bell.mp3"
 ];
+
+// Cache the fallback first. Optional game assets are cached independently so
+// one missing file can never prevent the offline page from being installed.
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(GAME_FILES)).then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.add(OFFLINE);
+    await Promise.allSettled(GAME_FILES.map(async path => {
+      try {
+        const response = await fetch(path, { cache: "reload" });
+        if (response.ok) await cache.put(path, response);
+      } catch {}
+    }));
+    await self.skipWaiting();
+  })());
 });
+
 self.addEventListener("activate", event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(
-    keys.filter(key => key.startsWith("phoenix-arcade-") && key !== CACHE).map(key => caches.delete(key))
-  )).then(() => self.clients.claim()));
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith("phoenix-arcade-") && key !== CACHE).map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
+
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/games/phoenix-coin/") || url.pathname.startsWith("/games/vighnaharta-run2d/")) {
-    event.respondWith(caches.match(request).then(cached => cached || fetch(request)));
+
+  if (request.mode === "navigate") {
+    event.respondWith((async () => {
+      try {
+        const response = await fetch(request);
+        return response;
+      } catch {
+        const cache = await caches.open(CACHE);
+        return (await cache.match(OFFLINE)) || Response.error();
+      }
+    })());
     return;
   }
-  if (request.mode === "navigate" && (url.pathname === "/" || url.pathname === "/arcade")) {
-    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE)));
+
+  if (url.pathname.startsWith("/games/phoenix-coin/") || url.pathname.startsWith("/games/vighnaharta-run2d/")) {
+    event.respondWith((async () => {
+      const cached = await caches.match(request);
+      if (cached) return cached;
+      try { return await fetch(request); } catch { return Response.error(); }
+    })());
   }
 });
