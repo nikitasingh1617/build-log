@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Flame, Gamepad2, Keyboard, Sparkles, Trophy, Zap } from "lucide-react";
+import { ArrowLeft, Flame, Gamepad2, Keyboard, Sparkles, Trophy, Zap } from "lucide-react";
 
 export default function ArcadePage() {
   return (
@@ -41,7 +41,7 @@ export default function ArcadePage() {
               <span className="pin-arcade-feature-pill"><span /> FEATURED</span>
             </div>
             <div className="pin-arcade-frame-wrap">
-              <iframe title="Phoenix: Sky Hunter game" src="/games/phoenix-coin/index.html" allow="autoplay" loading="eager" />
+              <iframe title="Phoenix: Sky Hunter" src="/games/phoenix-coin/index.html?embed=1" allow="autoplay" loading="eager" scrolling="no" />
             </div>
             <div className="pin-arcade-game-footer">
               <p>Fly through the ancient skies, collect treasures, dodge obstacles and survive the Inferno.</p>
