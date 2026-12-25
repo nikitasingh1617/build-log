@@ -3,6 +3,7 @@ import "./globals.css";
 import "./theme.css";
 import NotificationRuntime from "./components/NotificationRuntime";
 import GlobalBrand from "./components/GlobalBrand";
+import ServiceWorkerRegister from "./components/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
   title: "Phoenix Innovation Hub — Phoenix Innovation Network",
@@ -10,5 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`try{document.documentElement.dataset.theme=localStorage.getItem("build-log-theme")==="light"?"light":"dark"}catch(e){}`}}/></head><body><NotificationRuntime/><GlobalBrand/><div className="pin-main-content">{children}</div></body></html>;
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`try{document.documentElement.dataset.theme=localStorage.getItem("build-log-theme")==="light"?"light":"dark"}catch(e){}`}}/></head><body><ServiceWorkerRegister/><NotificationRuntime/><GlobalBrand/><div className="pin-main-content">{children}</div></body></html>;
 }
