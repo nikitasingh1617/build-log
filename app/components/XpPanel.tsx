@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
@@ -93,7 +93,7 @@ export default function XpPanel({ userId, own }: { userId: string; own: boolean 
         <summary><span><CircleHelp size={16} /> How to earn XP</span><ChevronDown size={16} className="pin-xp-rules-chevron" /></summary>
         <div className="pin-xp-rules-grid">
           <div><span className="pin-xp-rule-value">+20 XP</span><p>Publish a project <small>Up to 3 per day, once per repository</small></p></div>
-          <div><span className="pin-xp-rule-value">+5 XP</span><p>Receive an upvote <small>Self-upvotes don't count</small></p></div>
+          <div><span className="pin-xp-rule-value">+5 XP</span><p>Receive an upvote <small>Self-upvotes don&apos;t count</small></p></div>
           <div><span className="pin-xp-rule-value">+50 XP</span><p>Get a contribution merged <small>Up to 3 per day per project</small></p></div>
           <div><span className="pin-xp-rule-value">+10 XP</span><p>Merge a contribution <small>Up to 3 per day per project</small></p></div>
         </div>
