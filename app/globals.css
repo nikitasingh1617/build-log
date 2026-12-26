@@ -19,6 +19,7 @@ button, input { font: inherit; }
 button { cursor: pointer; }
 img { display: block; max-width: 100%; }
 ::selection { background: rgba(190, 55, 43, .34); color: #fff8e9; }
+.pin-form b::selection, .pin-form p::selection { color: #201d18; }
 
 /* PIN — Phoenix Innovation Network / Phoenix Innovation Hub
    Restrained obsidian, ivory, oxblood and antique-gold design system. */
