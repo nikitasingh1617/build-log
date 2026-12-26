@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import "./community.css";
 
 type Item = { id: string; title: string };
 type Data = { xp: number; projects: Item[]; requests: number; reviews: number; replies: number };
@@ -24,12 +25,24 @@ export default function Today({ userId }: { userId: string }) {
   }, [userId]);
 
   if (!data) return null;
+  const waiting = [
+    { count: data.requests, label: "Join requests", href: "/notifications" },
+    { count: data.reviews, label: "To review", href: "/notifications" },
+    { count: data.replies, label: "New replies", href: "/notifications" },
+  ];
   return (
-    <section className="pin-panel" style={{ marginBottom: 16 }}>
-      <b>Your day · {data.xp} XP</b>
-      <p>{data.requests + data.reviews + data.replies === 0 ? "Nothing is waiting on you." : <>Needs you: <Link href="/notifications">{data.requests} collaboration requests, {data.reviews} contributions to review, {data.replies} unread replies</Link></>}</p>
-      {data.projects.slice(0, 3).map((p) => <p key={p.id}><Link href={`/project/${p.id}`}>{p.title}</Link> · <Link href={`/stream?project=${p.id}`}>Post an update →</Link></p>)}
-      {!data.projects.length && <p><Link href="/submit">Publish your first project →</Link></p>}
+    <section className="cm-card cm-today">
+      <div className="cm-head">
+        <h2>Your day</h2>
+        <span className="cm-pill">{data.xp} XP</span>
+      </div>
+      <div className="cm-stats">
+        {waiting.map((w) => <Link key={w.label} href={w.href} className={w.count ? "hot" : undefined}><b>{w.count}</b><span>{w.label}</span></Link>)}
+      </div>
+      <ul className="cm-rows">
+        {data.projects.slice(0, 3).map((p) => <li key={p.id}><Link href={`/project/${p.id}`}>{p.title}</Link><Link className="cm-action" href={`/stream?project=${p.id}`}>Post update</Link></li>)}
+        {!data.projects.length && <li><span>Publish a project to start getting feedback.</span><Link className="cm-action" href="/submit">Publish</Link></li>}
+      </ul>
     </section>
   );
 }

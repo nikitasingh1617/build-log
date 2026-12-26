@@ -1,51 +1,47 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { ago, Avatar, KINDS, Name, type Person } from "./shared";
 
-type Entry = { id: string; kind: string; body: string; image_url: string | null; created_at: string; author: { username: string } | null };
+type Entry = { id: string; kind: string; body: string; image_url: string | null; created_at: string; author: Person };
 
-export default function ProjectJourney({ projectId, ownerId }: { projectId: string; ownerId: string }) {
-  const [supabase] = useState(createClient);
-  const [uid, setUid] = useState<string | null>(null);
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [body, setBody] = useState("");
-  const [note, setNote] = useState("");
+export default function ProjectJourney({ projectId, owner }: { projectId: string; owner: boolean }) {
+  const [db] = useState(createClient);
+  const [entries, setEntries] = useState<Entry[] | null>(null);
+  const [all, setAll] = useState(false);
 
-  const load = useCallback(async () => {
-    setUid((await supabase.auth.getUser()).data.user?.id || null);
-    const { data } = await supabase.from("posts").select("id, kind, body, image_url, created_at, author:profiles!posts_author_id_fkey(username)").eq("project_id", projectId).order("created_at").limit(100);
-    setEntries((data as unknown as Entry[]) || []);
-  }, [supabase, projectId]);
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void db.from("posts").select("id, kind, body, image_url, created_at, author:profiles!posts_author_id_fkey(username, full_name, avatar_url)")
+      .eq("project_id", projectId).order("created_at", { ascending: false }).limit(100)
+      .then(({ data }) => setEntries((data as unknown as Entry[]) || []));
+  }, [db, projectId]);
 
-  async function send(event: React.FormEvent) {
-    event.preventDefault();
-    const { error } = await supabase.from("posts").insert({ author_id: uid, project_id: projectId, kind: "review", body: body.trim() });
-    setNote(error ? error.message : "Thanks. The owner has been told.");
-    if (!error) { setBody(""); await load(); }
-  }
-
-  const canReview = uid && uid !== ownerId;
-  if (!entries.length && !canReview) return null;
+  const shown = all ? entries : entries?.slice(0, 5);
   return (
-    <section className="pin-panel" style={{ marginBottom: 16 }}>
-      <b>Project journey</b>
-      {entries.map((e) => (
-        <div key={e.id} style={{ margin: "10px 0" }}>
-          <p><b>{new Date(e.created_at).toLocaleDateString()}</b> · {e.kind === "review" ? `Feedback from @${e.author?.username || "member"}` : e.kind}</p>
-          <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{e.body}</p>
-          {e.image_url && <img src={e.image_url} alt="Screenshot" loading="lazy" style={{ maxWidth: "100%", maxHeight: 320, borderRadius: 8 }} />}
-          <Link href={`/stream?post=${e.id}`}>Reply →</Link>
-        </div>
-      ))}
-      {canReview && (
-        <form className="pin-form" onSubmit={send}>
-          <textarea aria-label="Feedback" placeholder="What works well? What would you improve?" rows={3} maxLength={1000} required value={body} onChange={(e) => setBody(e.target.value)} />
-          <button className="pin-primary" disabled={!body.trim()}>Give feedback</button>
-        </form>
+    <section className="cm-card">
+      <div className="cm-head">
+        <h2>Project journey</h2>
+        {owner && <Link className="cm-link" href={`/stream?project=${projectId}`}>Post an update →</Link>}
+      </div>
+      {!entries && <div className="cm-skeleton" aria-hidden />}
+      {entries?.length === 0 && <p className="cm-empty">{owner ? "Post your first update to start this project's story." : "No updates or feedback yet."}</p>}
+      {Boolean(shown?.length) && (
+        <ol className="cm-timeline">
+          {shown!.map((e) => (
+            <li key={e.id} className={e.kind}>
+              <Avatar who={e.author} small />
+              <div>
+                <p className="cm-meta"><Name who={e.author} /><em>{KINDS[e.kind]?.label}</em><span>{ago(e.created_at)}</span></p>
+                <p className="cm-body">{e.body}</p>
+                {e.image_url && <img src={e.image_url} alt="Screenshot" loading="lazy" />}
+                <Link className="cm-link" href={`/stream?post=${e.id}`}>Reply</Link>
+              </div>
+            </li>
+          ))}
+        </ol>
       )}
-      {note && <p role="status">{note}</p>}
+      {!all && (entries?.length || 0) > 5 && <button type="button" className="cm-more" onClick={() => setAll(true)}>Show all {entries!.length}</button>}
     </section>
   );
 }

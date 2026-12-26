@@ -1,7 +1,6 @@
 "use client";
 
 import Today from "@/app/components/community/Today";
-import HelpWanted from "@/app/components/community/HelpWanted";
 import StreamFeed from "@/app/components/community/StreamFeed";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -534,8 +533,6 @@ export default function Home() {
 
             {/* Discovery feed */}
             {user && <Today userId={user.id} />}
-
-            <HelpWanted />
 
             <section id="discover" className="bl-discover-section">
               <div className="bl-section-heading bl-discover-heading">
