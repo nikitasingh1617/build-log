@@ -1,6 +1,7 @@
 
 "use client";
 
+import OpenSourceHelp from "@/app/components/OpenSourceHelp";
 import { useRef, useEffect, useMemo, useState } from "react";
 import { readReadme } from "@/lib/readme";
 import type { FormEvent } from "react";
@@ -813,6 +814,14 @@ export default function SubmitProjectPage() {
                     Selecting a sharing option does not change its license.
                   </p>
                 </div>
+                {selectedRepo && !selectedRepo.license && (
+                  <OpenSourceHelp key={selectedRepo.id} fullName={selectedRepo.full_name} branch={selectedRepo.default_branch} onLicensed={(license) => {
+                    setSelectedRepo({ ...selectedRepo, license });
+                    setRepositories((all) => all.map((item) => (item.id === selectedRepo.id ? { ...item, license } : item)));
+                    setSharingMode("open_source");
+                    setError("");
+                  }} />
+                )}
               </div>
 
               {/* Collaboration */}

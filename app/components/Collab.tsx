@@ -60,17 +60,21 @@ export default function Collab({ project }: { project: Project }) {
       <div className="pin-collab-hero pin-collab-workspace-card"><div className="pin-collab-workspace-copy"><span className="pin-collab-kicker">PROJECT COLLABORATION</span><h2>{owner ? "Manage collaboration" : "Contribute to this project"}</h2><p>{owner ? "Manage contributor access and review submitted work in one place." : "Request access to contribute, then work from your own development environment."}</p></div>{repo && <div className="pin-collab-env-links"><a href={`https://github.dev/${repo}`} target="_blank" rel="noreferrer">github.dev <span>↗</span></a><a href={`https://stackblitz.com/github/${repo}`} target="_blank" rel="noreferrer">StackBlitz <span>↗</span></a><a href={`https://codespaces.new/${repo}`} target="_blank" rel="noreferrer">Codespaces <span>↗</span></a></div>}</div>
       {note && <p role="alert">{note}</p>}
       {!uid && <p><a href={`/auth/login?next=/project/${project.id}`}>Sign in</a> to ask the owner if you can contribute.</p>}
-      {uid && !owner && !mine && (
+      {uid && !owner && (!mine || ["declined", "revoked", "left"].includes(mine.status)) && (
         <div>
           <textarea aria-label="Message to the owner" maxLength={500} placeholder="Tell the owner what you would like to work on" value={text} onChange={(e) => setText(e.target.value)} />
           <button type="button" className="pin-primary" onClick={async () => {
-            const { error } = await supabase.from("collab_requests").insert({ project_id: project.id, requester_id: uid, message: text.trim() || null });
-            if (error) setNote(error.message); else await load();
-          }}>Request to collaborate</button>
+            await act({ action: "request", message: text });
+          }}>{mine ? "Ask to collaborate again" : "Request to collaborate"}</button>
         </div>
       )}
       {mine?.status === "pending" && <p>Your request is waiting for the owner.</p>}
       {mine?.status === "declined" && <p>The owner declined your request.</p>}
+      {mine?.status === "revoked" && <p>The owner removed your collaborator access.</p>}
+      {mine?.status === "left" && <p>You left this collaboration.</p>}
+      {(mine?.status === "pending" || mine?.status === "approved") && !owner && (
+        <button type="button" onClick={() => { if (window.confirm(mine.status === "pending" ? "Cancel your request?" : "Leave this collaboration?")) void act({ action: "leave" }); }}>{mine.status === "pending" ? "Cancel request" : "Leave collaboration"}</button>
+      )}
       {mine?.status === "approved" && (ready ? <><VsCodeClone projectId={project.id} /><details className="pin-legacy-editor"><summary>Prefer to work in the browser? Open the legacy editor</summary><div className="pin-legacy-editor-body"><Ide projectId={project.id} /></div></details></> : <div className="pin-collab-status-help"><b>Workspace temporarily unavailable</b><p>{readyError || "Phoenix could not verify the project owner's GitHub connection."}</p>{readyReason === "collaboration_closed" && <p>The owner can reopen collaboration in the project editor. Your approved request is still saved.</p>}</div>)}
 
       {owner && (
@@ -81,6 +85,11 @@ export default function Collab({ project }: { project: Project }) {
             <div key={r.id} className="pin-collab-row"><span><b>@{names[r.requester_id] || "member"}</b> wants to collaborate{r.message ? `: ${r.message}` : ""}</span>
               <button type="button" onClick={() => act({ action: "respond", requestId: r.id, approve: true })}>Approve</button>
               <button type="button" onClick={() => act({ action: "respond", requestId: r.id, approve: false })}>Decline</button></div>
+          ))}
+          {reqs.some((r) => r.status === "approved") && <h3>Collaborators</h3>}
+          {reqs.filter((r) => r.status === "approved").map((r) => (
+            <div key={r.id} className="pin-collab-row"><span><b>@{names[r.requester_id] || "member"}</b> has access</span>
+              <button type="button" onClick={() => { if (window.confirm(`Remove @${names[r.requester_id] || "member"} from this project? Work already submitted stays in the Review Center.`)) void act({ action: "revoke", requestId: r.id }); }}>Remove access</button></div>
           ))}
         </>
       )}

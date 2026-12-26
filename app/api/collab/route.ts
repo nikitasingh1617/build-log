@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { branchFor } from "@/lib/handles";
+import { branchFor, syncHandle } from "@/lib/handles";
 import { admin, decrypt, gh, githubTokenForUser, limited, repoOf, tooMany, verified } from "@/lib/collab";
 
-type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; reviewId?: string; path?: string; content?: string; message?: string; title?: string; changes?: { path?: unknown; content?: unknown }[] };
+type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; reviewId?: string; source?: string; path?: string; content?: string; message?: string; title?: string; changes?: { path?: unknown; content?: unknown }[] };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const safePath = (p = "") => {
   const clean = p.replace(/^\/+|\/+$/g, "");
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   if (!user) return fail("Sign in first.", 401);
   if (!(await verified(user.id))) return fail("Sign in again with GitHub two-factor authentication enabled.", 403);
 
-  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline", "approve_review", "reject_review", "merge_review", "prepare_vscode", "prepare_contributor_workspace"].includes(body.action);
+  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline", "approve_review", "reject_review", "merge_review", "prepare_vscode", "prepare_contributor_workspace", "request", "revoke", "leave"].includes(body.action);
   if (await limited(`collab:${user.id}`, 60, 60) || (writing && await limited(`collabw:${user.id}`, 15, 60))) return tooMany();
   const db = admin();
   const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode, collab_status").eq("id", body.projectId).maybeSingle();
@@ -85,7 +85,6 @@ export async function POST(request: Request) {
     if (check.status === 404) return NextResponse.json({ ready: false, reason: "repository", error: `GitHub account @${githubLogin} cannot see ${repo.owner}/${repo.repo}. Confirm that the repository URL is correct and that this account still has access.` });
     return NextResponse.json({ ready: false, reason: "github", error: `GitHub repository check failed (HTTP ${check.status}): ${message}` });
   }
-  if (project.sharing_mode !== "open_source" && project.collab_status !== "open") return fail("This project is not currently accepting new collaboration work.", 404);
 
   // Owner approval is an application/database action. It must not depend on
   // GitHub OAuth being configured; otherwise the owner can be locked out of
@@ -125,6 +124,40 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true });
   }
 
+
+  if (body.action === "revoke") {
+    if (!isOwner) return fail("Only the owner can do that.", 403);
+    if (!body.requestId) return fail("Choose a collaborator.");
+    const { data, error } = await db.from("collab_requests").update({ status: "revoked" })
+      .eq("id", body.requestId).eq("project_id", project.id).eq("status", "approved").select("id");
+    if (error) return fail("Could not remove access. Run migration 0017 and try again.", 500);
+    if (!data?.length) return fail("That person no longer has access. Refresh the page.", 409);
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "leave") {
+    const { data, error } = await db.from("collab_requests").update({ status: "left" })
+      .eq("project_id", project.id).eq("requester_id", user.id).in("status", ["pending", "approved"]).select("id");
+    if (error) return fail("Could not leave. Run migration 0017 and try again.", 500);
+    if (!data?.length) return fail("You have no active request on this project.", 409);
+    return NextResponse.json({ ok: true });
+  }
+
+  // Everything else by a non-owner needs the project to still be accepting work.
+  if (!isOwner && project.sharing_mode !== "open_source" && project.collab_status !== "open") return fail("This project is not currently accepting new collaboration work.", 404);
+
+  // First request, or asking again after being declined, removed or leaving.
+  if (body.action === "request") {
+    if (isOwner) return fail("You own this project.", 400);
+    if (await limited(`request:${user.id}`, 10, 3600)) return tooMany();
+    const message = (body.message || "").trim().slice(0, 500) || null;
+    const { data: existing } = await db.from("collab_requests").select("id, status").eq("project_id", project.id).eq("requester_id", user.id).maybeSingle();
+    if (existing && (existing.status === "pending" || existing.status === "approved")) return fail(`Your request is already ${existing.status}.`, 409);
+    const { error } = existing
+      ? await db.from("collab_requests").update({ status: "pending", message }).eq("id", existing.id)
+      : await db.from("collab_requests").insert({ project_id: project.id, requester_id: user.id, message });
+    if (error) return fail("Could not send your request. Please try again.", 500);
+    return NextResponse.json({ ok: true });
+  }
 
   // Contributor-owned fork preparation. This branch intentionally runs BEFORE
   // loading the project owner's token: contributors must never use it.
@@ -187,10 +220,9 @@ export async function POST(request: Request) {
     }
     const repoUrl = `https://github.com/${ownerLogin}/${repo.repo}.git`;
     const upstreamUrl = `https://github.com/${repo.owner}/${repo.repo}.git`;
-    const helperUrl = `phoenix://setup/?repo=${encodeURIComponent(repoUrl)}&upstream=${encodeURIComponent(upstreamUrl)}&branch=${encodeURIComponent(branch)}&target=${encodeURIComponent(targetBranch)}`;
     return NextResponse.json({
       ok: true, repoUrl, upstreamUrl, repoName: repo.repo, branch, targetBranch,
-      forkOwner: ownerLogin, helperUrl, displayName: profile?.display_name || profile?.full_name || ownerLogin
+      forkOwner: ownerLogin, displayName: profile?.display_name || profile?.full_name || ownerLogin
     });
   }
 
@@ -210,7 +242,7 @@ export async function POST(request: Request) {
   }
   const repoInfo = await repoResponse.json();
   // Open source projects need a license; projects open to collaborators only need a public repository.
-  if (repoInfo.private || (!repoInfo.license && project.sharing_mode === "open_source" && project.collab_status !== "open")) return fail("Only public repositories, with a license for open source projects, can be edited here.", 403);
+  if (repoInfo.private || (!isOwner && !repoInfo.license && project.sharing_mode === "open_source" && project.collab_status !== "open")) return fail("Only public repositories, with a license for open source projects, can be edited here.", 403);
 
   // Review Center reads are owner-only. The event log is authoritative; change_requests
   // remains the compatibility record used by the existing collaboration workflow.
@@ -228,7 +260,8 @@ export async function POST(request: Request) {
 
       // GitHub is authoritative for live pull-request state. Phoenix events remain
       // the immutable audit trail for approvals/rejections and merge actions.
-      const liveReviews = await Promise.all((reviews || []).map(async (r: { id: string; change_request_id: string; pr_number: number; target_branch: string }) => {
+      const current = (reviews || []).filter((r: { change_request_id: string }) => changeMap.get(r.change_request_id)?.status !== "superseded");
+      const liveReviews = await Promise.all(current.map(async (r: { id: string; change_request_id: string; pr_number: number; target_branch: string }) => {
         const liveResponse = await gh(token!, `${base}/pulls/${r.pr_number}`);
         if (!liveResponse.ok) {
           return { ...r, change: changeMap.get(r.change_request_id) || null, events: eventMap.get(r.id) || [], live: { available: false, state: "unknown", merged: false, mergeable: null, mergeable_state: "unknown", error: `GitHub status unavailable (HTTP ${liveResponse.status})` } };
@@ -326,6 +359,15 @@ export async function POST(request: Request) {
       }
       const { error: mergedEventError } = await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "merged", actor_id: user.id, payload: { repository_id: repoInfo.id, pr_number: review.pr_number, head_sha: approved.head_sha, original_base_sha: approved.original_base_sha, approved_target_sha: approved.target_sha, merged_sha: mergeData.sha || null, merged_at: new Date().toISOString() } });
       await db.from("change_requests").update({ status: "merged" }).eq("id", change.id);
+      // Without this, the next submission would repeat the squashed commits and conflict.
+      const head = pull.head?.ref as string | undefined;
+      if (mergeData.sha && head?.startsWith("pin/") && pull.head?.repo?.full_name === pull.base?.repo?.full_name) {
+        const headPath = head.split("/").map(encodeURIComponent).join("/");
+        const latest = await gh(token, `${base}/git/ref/heads/${headPath}`);
+        if (latest.ok && (await latest.json()).object?.sha === approved.head_sha) {
+          await gh(token, `${base}/git/refs/heads/${headPath}`, { method: "PATCH", body: JSON.stringify({ sha: mergeData.sha, force: true }) });
+        }
+      }
       if (mergedEventError) return fail("GitHub merged the contribution, but the merge event could not be saved. Contact support immediately.", 500);
       return NextResponse.json({ ok: true, mergeSha: mergeData.sha || null });
     }
@@ -476,22 +518,33 @@ export async function POST(request: Request) {
   if (body.action === "request_merge") {
     const title = (body.title || "").trim().slice(0, 120);
     if (!title) return fail("Add a title for your merge request.");
-    if (!branchRes.ok) return fail("Commit a change first.");
-    let pr = await gh(token, `${base}/pulls`, { method: "POST", body: JSON.stringify({ title, head: branch, base: defaultBranch, body: `Merge request from @${login}, submitted through Phoenix Innovation Hub.` }) });
+    let source = branch;
+    let headQuery = `${repo.owner}:${branch}`;
+    if (body.source === "fork") {
+      if (isOwner) return fail("Project owners work in their own repository.");
+      await syncHandle(user.id).catch(() => null);
+      const { data: fresh } = await db.from("profiles").select("username").eq("id", user.id).maybeSingle();
+      const forkBranch = branch.replace(/^pin\//, "phoenix/");
+      source = headQuery = `${fresh?.username || login}:${forkBranch}`;
+    } else if (!branchRes.ok) return fail("Commit a change first.");
+    let pr = await gh(token, `${base}/pulls`, { method: "POST", body: JSON.stringify({ title, head: source, base: defaultBranch, body: `Merge request from @${login}, submitted through Phoenix Innovation Hub.` }) });
     let data = await pr.json();
     if (pr.status === 422) {
-      pr = await gh(token, `${base}/pulls?state=open&head=${repo.owner}:${encodeURIComponent(branch)}`);
+      pr = await gh(token, `${base}/pulls?state=open&head=${encodeURIComponent(headQuery)}`);
       data = (await pr.json())[0];
     }
+    if (!data?.number && body.source === "fork") return fail("GitHub found nothing to submit. Commit and push your branch to your fork first.", 409);
     if (!data?.number || !data.head?.sha || !data.base?.sha || !data.base?.ref) return fail("GitHub did not return a complete pull request snapshot.", 502);
     // Pressing submit again on an unchanged pull request must not create a second review.
     const { data: same } = await db.from("contribution_reviews").select("id, change_requests!inner(status)").eq("project_id", project.id).eq("pr_number", data.number).eq("submitted_head_sha", data.head.sha).eq("original_base_sha", data.base.sha).eq("change_requests.status", "open").limit(1);
     if (same?.length) return NextResponse.json({ ok: true, reviewId: same[0].id });
-    const { data: inserted, error: insertError } = await db.from("change_requests").insert({ project_id: project.id, author_id: user.id, branch, title, pr_number: data.number, pr_url: data.html_url, head_sha: data.head.sha }).select("id").single();
+    const { data: inserted, error: insertError } = await db.from("change_requests").insert({ project_id: project.id, author_id: user.id, branch: source, title, pr_number: data.number, pr_url: data.html_url, head_sha: data.head.sha }).select("id").single();
     if (insertError || !inserted) return fail("Could not save the contribution request.", 500);
     const { data: review, error: reviewInsertError } = await db.from("contribution_reviews").insert({ change_request_id: inserted.id, project_id: project.id, author_id: user.id, repository_id: repoInfo.id, pr_number: data.number, target_branch: data.base.ref, submitted_head_sha: data.head.sha, original_base_sha: data.base.sha }).select("id").single();
     if (reviewInsertError || !review) return fail("The pull request was created, but its review record could not be saved. Contact the project owner.", 500);
     const { error: eventError } = await db.from("contribution_review_events").insert({ review_id: review.id, event_type: "submitted", actor_id: user.id, payload: { repository_id: repoInfo.id, pr_number: data.number, head_sha: data.head.sha, original_base_sha: data.base.sha, target_branch: data.base.ref, target_sha_at_submission: data.base.sha } });
+    // Only the newest version of a pull request stays open for review.
+    await db.from("change_requests").update({ status: "superseded" }).eq("project_id", project.id).eq("pr_number", data.number).eq("status", "open").neq("id", inserted.id);
     if (eventError) return fail("The pull request was created, but its submission event could not be saved. Contact the project owner.", 500);
     return NextResponse.json({ ok: true, reviewId: review.id });
   }

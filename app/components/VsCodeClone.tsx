@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { AlertCircle, ArrowUpRight, Check, Copy, ExternalLink, Github, Laptop, Loader2, LockKeyhole, Rocket, ShieldCheck, Terminal, Zap } from "lucide-react";
 
-type Prepared = { repoUrl: string; upstreamUrl: string; repoName: string; branch: string; targetBranch: string; forkOwner: string; helperUrl: string; displayName: string };
+type Prepared = { repoUrl: string; upstreamUrl: string; repoName: string; branch: string; targetBranch: string; forkOwner: string; displayName: string };
 const gitGuides = [
   { group: "Inspect", title: "Check your changes", command: "git status", detail: "See your current branch and which files have changed." },
   { group: "Inspect", title: "Review the diff", command: "git diff --stat", detail: "Get a quick summary of your edits before staging." },
@@ -20,6 +20,20 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const [tab, setTab] = useState("Inspect");
+  const [title, setTitle] = useState("");
+  const [submitted, setSubmitted] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function submitWork() {
+    setSending(true); setSubmitted("");
+    try {
+      const response = await fetch("/api/collab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "request_merge", source: "fork", projectId, title }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Could not submit your work.");
+      setSubmitted("Sent to the project owner for review."); setTitle("");
+    } catch (e) { setSubmitted(e instanceof Error ? e.message : "Could not submit your work."); }
+    finally { setSending(false); }
+  }
 
   async function prepare() {
     setBusy(true); setError("");
@@ -35,7 +49,7 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
           : `Phoenix returned an unexpected response (${response.status}). Please refresh and try again.`;
         throw new Error(message);
       }
-      if (!data || typeof data.helperUrl !== "string") {
+      if (!data || typeof data.repoUrl !== "string") {
         throw new Error("Phoenix returned an incomplete workspace response. Please refresh and try again.");
       }
       setPrepared(data as Prepared);
@@ -56,7 +70,7 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
       <div className="phoenix-dev-orbit phoenix-dev-orbit-one"/><div className="phoenix-dev-orbit phoenix-dev-orbit-two"/>
       <div className="phoenix-dev-topline"><span className="phoenix-dev-brand"><span className="phoenix-dev-mark">P</span> PHOENIX <i>DEVELOPER STUDIO</i></span><span className="phoenix-dev-secure"><ShieldCheck size={13}/> SECURE WORKFLOW</span></div>
       <div className="phoenix-dev-hero-grid">
-        <div className="phoenix-dev-copy"><div className="phoenix-dev-kicker"><Zap size={13}/> YOUR NEXT BUILD STARTS HERE</div><h2>Code without<br/><em>the setup hassle.</em></h2><p>Your own GitHub fork. Your own VS Code. One guided launch from Phoenix—then you&apos;re free to build.</p>
+        <div className="phoenix-dev-copy"><div className="phoenix-dev-kicker"><Zap size={13}/> YOUR NEXT BUILD STARTS HERE</div><h2>Code without<br/><em>the setup hassle.</em></h2><p>Your own GitHub fork. Your own VS Code. Prepare it here, clone it, and you&apos;re free to build.</p>
           <div className="phoenix-dev-hero-actions"><button className="phoenix-launch-btn" type="button" disabled={busy} onClick={() => void prepare()}>{busy ? <><Loader2 className="spin" size={17}/> Preparing your workspace</> : <><Rocket size={17}/> Prepare my VS Code <ArrowUpRight size={16}/></>}</button><span className="phoenix-dev-caption"><LockKeyhole size={12}/> Your GitHub identity. Your credentials. Your machine.</span></div>
         </div>
         <div className="phoenix-dev-terminal" aria-label="Workspace setup preview"><div className="phoenix-terminal-bar"><span/><span/><span/><b>phoenix · workspace</b><i>LOCAL</i></div><div className="phoenix-terminal-body"><div><small>01 / AUTHENTICATION</small><p><Check/> Contributor identity verified</p></div><div><small>02 / REPOSITORY</small><p><Github/> Personal fork prepared</p></div><div><small>03 / ENVIRONMENT</small><p><Laptop/> VS Code Desktop ready</p></div><div className="phoenix-terminal-prompt"><span>›</span> ready when you are<span className="phoenix-cursor">▌</span></div></div></div>
@@ -64,13 +78,24 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
       <div className="phoenix-dev-rail"><span><i/> GitHub-backed</span><span><i/> Fork-first collaboration</span><span><i/> No cloud IDE required</span></div>
     </div>
     {error && <div className="phoenix-dev-error" role="alert" aria-live="assertive"><span className="phoenix-dev-error-icon"><AlertCircle size={18}/></span><div className="phoenix-dev-error-copy"><b>We couldn&apos;t prepare your workspace</b><span>{error}</span>{error.includes("Connect your own GitHub") && <a href={`/auth/login?next=${encodeURIComponent(`/project/${projectId}`)}`}>Connect GitHub <ArrowUpRight size={13}/></a>}</div><button type="button" className="phoenix-dev-error-retry" onClick={() => void prepare()} disabled={busy}>{busy ? <Loader2 size={14} className="spin"/> : "Try again"}</button></div>}
-    {prepared && <div className="phoenix-workspace-ready"><div className="phoenix-ready-heading"><span className="phoenix-ready-icon"><Check size={20}/></span><div><small>WORKSPACE PREPARED</small><h3>You&apos;re cleared to build.</h3><p>We prepared your fork and branch. The local helper will finish the setup on your computer.</p></div></div>
+    {prepared && <div className="phoenix-workspace-ready"><div className="phoenix-ready-heading"><span className="phoenix-ready-icon"><Check size={20}/></span><div><small>WORKSPACE PREPARED</small><h3>You&apos;re cleared to build.</h3><p>We prepared your fork and branch. Clone it to start working.</p></div></div>
       <div className="phoenix-workspace-facts">{steps.map(s=><div key={s.n}><small>{s.n}</small><span>{s.title}</span><b>{s.detail}</b></div>)}</div>
-      <a className="phoenix-helper-launch" href={prepared.helperUrl}><Rocket size={17}/> Launch Phoenix Local Helper <ArrowUpRight size={16}/></a>
-      <p className="phoenix-helper-note"><ShieldCheck size={13}/> The helper asks for confirmation, uses your installed Git credentials, and never receives your GitHub token.</p>
-      <div className="phoenix-fallback"><span>Helper not installed?</span><a href="/downloads/phoenix-local-helper">Install the free Windows helper <ExternalLink size={12}/></a></div>
+      <a className="phoenix-helper-launch" href={`vscode://vscode.git/clone?url=${encodeURIComponent(prepared.repoUrl)}`}><Rocket size={17}/> Clone in VS Code <ArrowUpRight size={16}/></a>
+      <p className="phoenix-helper-note"><ShieldCheck size={13}/> You need Git and VS Code installed. After cloning, run these in the VS Code terminal, inside the project folder.</p>
+      <div className="phoenix-git-list">{[
+        { title: "Switch to your branch", command: `git checkout ${prepared.branch}` },
+        { title: "Link the original project", command: `git remote add upstream ${prepared.upstreamUrl}` },
+      ].map((step) => <article className="phoenix-git-item" key={step.title}><div className="phoenix-git-item-head"><span className="phoenix-git-description"><b>{step.title}</b></span></div><div className="phoenix-git-code"><code>{step.command}</code><button type="button" aria-label={`Copy ${step.title} command`} onClick={()=>void copy(step.command,step.title)}>{copied===step.title?<Check size={14}/>:<Copy size={14}/>} <span>{copied===step.title?"Copied":"Copy"}</span></button></div></article>)}</div>
+      <div className="phoenix-fallback"><span>Prefer the terminal?</span><code>git clone {prepared.repoUrl}</code></div>
       <a className="phoenix-repo-link" href={prepared.repoUrl.replace(/\.git$/, "")} target="_blank" rel="noreferrer">Open your fork on GitHub <ExternalLink size={13}/></a>
     </div>}
+    <div className="pin-panel pin-form">
+      <b>Finished? Send your work for review</b>
+      <p>Commit and push your branch to your fork first.</p>
+      <input aria-label="Title of your contribution" maxLength={120} placeholder="What did you change?" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <button type="button" className="pin-primary" disabled={sending || !title.trim()} onClick={() => void submitWork()}>{sending ? "Submitting…" : "Submit for review"}</button>
+      {submitted && <p role="status">{submitted}</p>}
+    </div>
     <div className="phoenix-git-assistant">
       <div className="phoenix-git-head"><div><div className="phoenix-dev-kicker"><Terminal size={13}/> YOUR SIDEKICK</div><h3>Git, made less intimidating.</h3><p>Useful commands, explained in plain English. Copy only what you need.</p></div><span className="phoenix-git-badge"><SparkleIcon/> GIT ASSISTANT</span></div>
       <div className="phoenix-git-tabs" role="tablist" aria-label="Git command categories">{["Inspect","Save","Publish","Sync"].map(t=><button key={t} type="button" role="tab" aria-selected={tab===t} className={tab===t?"active":""} onClick={()=>setTab(t)}>{t}</button>)}</div>
