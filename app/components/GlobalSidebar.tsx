@@ -22,7 +22,8 @@ export default function GlobalSidebar() {
   const pathname = usePathname();
   const dashboard = pathname === "/";
   const [open, setOpen] = useState(() => pathname === "/");
-  useEffect(() => { setOpen(pathname === "/"); }, [pathname]);
+  useEffect(() => { setOpen(false); }, [pathname]);
+  if (dashboard) return null;
   return <>
     <button className={`pin-sidebar-toggle${open ? " is-open" : ""}`} type="button" onClick={() => setOpen(v => !v)} aria-label={open ? "Close navigation sidebar" : "Open navigation sidebar"} aria-expanded={open}>
       {open ? <X size={20}/> : <Menu size={20}/>}<span>{open ? "Close menu" : "Menu"}</span>

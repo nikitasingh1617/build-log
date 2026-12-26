@@ -151,6 +151,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [dark, setDark] = useState(true);
   const [showIntro, setShowIntro] = useState(false);
+  const [dashboardSidebarOpen, setDashboardSidebarOpen] = useState(true);
 
   // Dark mode is the default. A saved light preference is still respected.
   useEffect(() => {
@@ -479,9 +480,12 @@ export default function Home() {
         </div>
       )}
 
-      <div className="bl-dashboard-shell">
+      <button type="button" className={`bl-dashboard-sidebar-toggle${dashboardSidebarOpen ? " is-open" : ""}`} onClick={() => setDashboardSidebarOpen(v => !v)} aria-label={dashboardSidebarOpen ? "Collapse dashboard sidebar" : "Expand dashboard sidebar"} aria-expanded={dashboardSidebarOpen}>
+        {dashboardSidebarOpen ? <span aria-hidden="true">×</span> : <span aria-hidden="true">☰</span>}
+      </button>
+      <div className={`bl-dashboard-shell${dashboardSidebarOpen ? "" : " is-sidebar-collapsed"}`}>
         {/* Left workspace navigation */}
-        <aside className="bl-sidebar">
+        <aside className="bl-sidebar" aria-hidden={!dashboardSidebarOpen}>
           <Brand />
 
           <div className="bl-nav-label">WORKSPACE</div>
