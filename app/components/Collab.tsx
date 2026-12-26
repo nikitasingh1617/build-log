@@ -51,13 +51,12 @@ export default function Collab({ project }: { project: Project }) {
     setNote("");
     try { await call({ projectId: project.id, ...body }); await load(); } catch (e) { setNote(e instanceof Error ? e.message : "Failed"); }
   };
-  const repo = project.github_repo_url?.trim().match(/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/)?.[1];
   const mine = reqs.find((r) => r.requester_id === uid);
   if (uid === undefined) return null;
 
   return (
     <section className="pin-collab">
-      <div className="pin-collab-hero pin-collab-workspace-card"><div className="pin-collab-workspace-copy"><span className="pin-collab-kicker">PROJECT COLLABORATION</span><h2>{owner ? "Manage collaboration" : "Contribute to this project"}</h2><p>{owner ? "Manage contributor access and review submitted work in one place." : "Request access to contribute, then work from your own development environment."}</p></div>{repo && <div className="pin-collab-env-links"><a href={`https://github.dev/${repo}`} target="_blank" rel="noreferrer">github.dev <span>↗</span></a><a href={`https://stackblitz.com/github/${repo}`} target="_blank" rel="noreferrer">StackBlitz <span>↗</span></a><a href={`https://codespaces.new/${repo}`} target="_blank" rel="noreferrer">Codespaces <span>↗</span></a></div>}</div>
+      <div className="pin-collab-hero pin-collab-workspace-card"><div className="pin-collab-workspace-copy"><span className="pin-collab-kicker">PROJECT COLLABORATION</span><h2>{owner ? "Manage collaboration" : "Contribute to this project"}</h2><p>{owner ? "Manage contributor access and review submitted work in one place." : "Request access to contribute, then work from your own development environment."}</p></div></div>
       {note && <p role="alert">{note}</p>}
       {!uid && <p><a href={`/auth/login?next=/project/${project.id}`}>Sign in</a> to ask the owner if you can contribute.</p>}
       {uid && !owner && (!mine || ["declined", "revoked", "left"].includes(mine.status)) && (
