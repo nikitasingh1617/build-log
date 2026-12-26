@@ -15,10 +15,6 @@ export default function XpPanel({ userId, own }: { userId: string; own: boolean 
   const [awards, setAwards] = useState<Award[]>([]);
 
   useEffect(() => {
-    if (!own) {
-      setAwards([]);
-      return;
-    }
     let active = true;
     void createClient()
       .from("xp_events")
@@ -34,9 +30,9 @@ export default function XpPanel({ userId, own }: { userId: string; own: boolean 
 
   return (
     <section className="pin-panel" style={{ marginTop: 16 }}>
-      {own && awards.length > 0 && (
+      <b>{own ? "Your recent XP" : "Recent XP"}</b>
+      {awards.length > 0 ? (
         <>
-          <b>Your recent XP</b>
           <ul style={{ margin: "8px 0 16px" }}>
             {awards.map((award) => (
               <li key={award.id}>
@@ -45,6 +41,8 @@ export default function XpPanel({ userId, own }: { userId: string; own: boolean 
             ))}
           </ul>
         </>
+      ) : (
+        <p style={{ margin: "8px 0 16px" }}>No XP awards yet.</p>
       )}
       <details>
         <summary>How to earn XP</summary>

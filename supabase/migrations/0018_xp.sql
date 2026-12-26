@@ -19,8 +19,9 @@ alter table public.xp_events enable row level security;
 revoke all on public.xp_events from anon, authenticated;
 grant select on public.xp_events to authenticated;
 drop policy if exists "Read own XP" on public.xp_events;
-create policy "Read own XP" on public.xp_events
-  for select to authenticated using (user_id = auth.uid());
+drop policy if exists "Read public XP history" on public.xp_events;
+create policy "Read public XP history" on public.xp_events
+  for select to authenticated using (true);
 
 create or replace function public.xp_total()
 returns trigger language plpgsql security definer set search_path = public as $$
@@ -170,7 +171,9 @@ begin
     select 1 from public.profiles
     where lower(username) = lower(student_username) and id <> new.id
   ) then
-    student_username := student_username || '-' || left(new.id::text, 5);
+    -- Give the new account a collision-proof temporary handle. syncHandle()
+    -- will replace it with the current GitHub login after authentication.
+    student_username := 'student_' || replace(new.id::text, '-', '');
   end if;
   insert into public.profiles(id, username, full_name, avatar_url, rep_points)
   values (

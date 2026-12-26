@@ -755,3 +755,126 @@ html[data-theme="light"] .pin-arcade-page{--arc-bg:#f1eee7;--arc-panel:#fffdf8;-
 .buildlog-home[data-theme="light"] .bl-arcade-shortcut-icon{color:#936d2f;background:linear-gradient(145deg,rgba(201,164,91,.2),rgba(158,81,55,.09));border-color:rgba(153,117,54,.24)}
 .buildlog-home[data-theme="light"] .bl-arcade-shortcut-arrow{color:#936d2f}
 @media(max-width:600px){.buildlog-home .bl-arcade-shortcut{min-height:70px;margin:15px 0 20px;padding:12px 13px;gap:11px}.buildlog-home .bl-arcade-shortcut-icon{width:38px;height:38px;flex-basis:38px}.buildlog-home .bl-arcade-shortcut b{font-size:13px}}
+
+/* Phoenix Developer Studio — complete light-mode color treatment. */
+html[data-theme="light"] .phoenix-dev-suite {
+  color: #28231b;
+  --phoenix-light-bg: #fbf9f4;
+  --phoenix-light-panel: #f3efe6;
+  --phoenix-light-border: rgba(74, 57, 32, .16);
+  --phoenix-light-text: #28231b;
+  --phoenix-light-muted: #6e6558;
+  --phoenix-light-gold: #805b27;
+}
+html[data-theme="light"] .phoenix-dev-hero {
+  border-color: rgba(143, 105, 49, .24);
+  background: radial-gradient(ellipse at 84% 20%, rgba(190, 133, 76, .13), transparent 40%), linear-gradient(128deg, #fffdf8 0%, #f5efe3 58%, #f8f6ef 100%);
+  box-shadow: 0 18px 48px rgba(70, 53, 28, .09);
+}
+html[data-theme="light"] .phoenix-dev-brand,
+html[data-theme="light"] .phoenix-dev-copy h2 { color: #29241c; }
+html[data-theme="light"] .phoenix-dev-brand i,
+html[data-theme="light"] .phoenix-dev-kicker,
+html[data-theme="light"] .phoenix-dev-copy h2 em,
+html[data-theme="light"] .phoenix-dev-rail i { color: #805b27; }
+html[data-theme="light"] .phoenix-dev-secure,
+html[data-theme="light"] .phoenix-dev-copy>p,
+html[data-theme="light"] .phoenix-dev-caption,
+html[data-theme="light"] .phoenix-dev-rail { color: #6e6558; }
+html[data-theme="light"] .phoenix-dev-rail { border-top-color: rgba(74,57,32,.14); }
+html[data-theme="light"] .phoenix-dev-orbit { border-color: rgba(143,105,49,.13); }
+html[data-theme="light"] .phoenix-dev-orbit-one { box-shadow: 0 0 0 35px rgba(143,105,49,.025), 0 0 0 75px rgba(143,105,49,.018); }
+html[data-theme="light"] .phoenix-dev-terminal {
+  border-color: rgba(74,57,32,.18);
+  background: #fffdf8;
+  box-shadow: 0 14px 34px rgba(70,53,28,.12);
+}
+html[data-theme="light"] .phoenix-terminal-bar {
+  border-bottom-color: rgba(74,57,32,.12);
+  background: #eee8dc;
+}
+html[data-theme="light"] .phoenix-terminal-bar b,
+html[data-theme="light"] .phoenix-terminal-body p { color: #393329; }
+html[data-theme="light"] .phoenix-terminal-bar i { color: #547047; }
+html[data-theme="light"] .phoenix-terminal-body small { color: #805b27; }
+html[data-theme="light"] .phoenix-terminal-prompt { border-top-color: rgba(74,57,32,.14); color: #62594c; }
+html[data-theme="light"] .phoenix-terminal-prompt>span:first-child,
+html[data-theme="light"] .phoenix-cursor { color: #805b27; }
+html[data-theme="light"] .phoenix-workspace-ready,
+html[data-theme="light"] .phoenix-git-assistant {
+  border-color: var(--phoenix-light-border);
+  background: var(--phoenix-light-bg);
+  color: var(--phoenix-light-text);
+  box-shadow: 0 12px 32px rgba(70,53,28,.07);
+}
+html[data-theme="light"] .phoenix-ready-icon { background: rgba(83,119,68,.12); color: #4e7041; }
+html[data-theme="light"] .phoenix-ready-heading small,
+html[data-theme="light"] .phoenix-workspace-facts small { color: #805b27; }
+html[data-theme="light"] .phoenix-ready-heading h3,
+html[data-theme="light"] .phoenix-workspace-facts b,
+html[data-theme="light"] .phoenix-git-head h3 { color: #28231b; }
+html[data-theme="light"] .phoenix-ready-heading p,
+html[data-theme="light"] .phoenix-workspace-facts span,
+html[data-theme="light"] .phoenix-git-head p,
+html[data-theme="light"] .phoenix-helper-note,
+html[data-theme="light"] .phoenix-fallback { color: #6e6558; }
+html[data-theme="light"] .phoenix-workspace-facts>div {
+  border-color: rgba(74,57,32,.15);
+  background: #f3efe6;
+}
+html[data-theme="light"] .phoenix-helper-note svg { color: #557449; }
+html[data-theme="light"] .phoenix-fallback { border-top-color: rgba(74,57,32,.14); }
+html[data-theme="light"] .phoenix-fallback a,
+html[data-theme="light"] .phoenix-repo-link { color: #795522; }
+html[data-theme="light"] .phoenix-git-badge {
+  border-color: rgba(128,91,39,.25);
+  background: rgba(190,145,75,.09);
+  color: #795522;
+}
+html[data-theme="light"] .phoenix-git-tabs button {
+  border-color: rgba(74,57,32,.16);
+  background: #f6f2e9;
+  color: #62594c;
+}
+html[data-theme="light"] .phoenix-git-tabs button:hover,
+html[data-theme="light"] .phoenix-git-tabs button.active {
+  border-color: rgba(128,91,39,.38);
+  background: #eee4d2;
+  color: #493619;
+}
+html[data-theme="light"] .phoenix-git-item {
+  border-color: rgba(74,57,32,.15);
+  background: #f8f5ee;
+  color: #28231b;
+}
+html[data-theme="light"] .phoenix-git-item:hover { border-color: rgba(128,91,39,.35); background: #f4efe5; }
+html[data-theme="light"] .phoenix-git-step { border-color: rgba(128,91,39,.28); color: #795522; }
+html[data-theme="light"] .phoenix-git-description small { color: #6e6558; }
+html[data-theme="light"] .phoenix-git-code {
+  border-color: rgba(74,57,32,.14);
+  background: #eee9df;
+}
+html[data-theme="light"] .phoenix-git-code code { color: #43331d; }
+html[data-theme="light"] .phoenix-git-code button {
+  border-color: rgba(128,91,39,.30);
+  background: #e4d6bc;
+  color: #573d18;
+}
+html[data-theme="light"] .phoenix-git-code button:hover { background: #d9c7a6; }
+html[data-theme="light"] .phoenix-git-footer { color: #6e6558; }
+html[data-theme="light"] .phoenix-git-footer svg { color: #557449; }
+html[data-theme="light"] .phoenix-git-footer span { color: #795522; }
+html[data-theme="light"] .phoenix-dev-error {
+  border-color: rgba(159,66,49,.24);
+  background: #fbefeb;
+  color: #762f25;
+  box-shadow: 0 8px 24px rgba(90,43,30,.06);
+}
+html[data-theme="light"] .phoenix-dev-error-icon { border-color: rgba(159,66,49,.18); background: #f5dfd8; color: #963f30; }
+html[data-theme="light"] .phoenix-dev-error-copy>b { color: #762f25; }
+html[data-theme="light"] .phoenix-dev-error-copy>span { color: #76564e; }
+html[data-theme="light"] .phoenix-dev-error a { color: #795522; }
+html[data-theme="light"] .phoenix-dev-error-retry { border-color: rgba(128,91,39,.25); background: #eee1cc; color: #573d18; }
+html[data-theme="light"] .phoenix-dev-error-retry:hover { background: #e4d3b5; }
+html[data-theme="light"] .phoenix-launch-btn,
+html[data-theme="light"] .phoenix-helper-launch { box-shadow: 0 7px 20px rgba(125,84,35,.16); }
