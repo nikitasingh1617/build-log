@@ -51,6 +51,13 @@ interface ProjectCardProps {
 export default function ProjectCard({ project, index, voted, voting, onUpvote }: ProjectCardProps) {
   const isOpenSource = project.sharing_mode === "open_source";
   const artwork = getArtwork(project);
+  // GitHub's primary language is also sometimes stored in tags (often lowercase).
+  // Hide that duplicate and de-duplicate tags without regard to letter casing.
+  const primaryLanguage = (project.github_language || "").trim().toLocaleLowerCase();
+  const visibleTags = (project.tags || []).filter((tag, index, all) => {
+    const normalized = tag.trim().toLocaleLowerCase();
+    return normalized && normalized !== primaryLanguage && all.findIndex((item) => item.trim().toLocaleLowerCase() === normalized) === index;
+  }).slice(0, 2);
 
   return (
     <article className={`bl-project-card tone-${artwork.tone}`}>
@@ -79,7 +86,7 @@ export default function ProjectCard({ project, index, voted, voting, onUpvote }:
 
         <div className="bl-project-bottom">
           <div className="bl-project-tags">
-            {(project.tags || []).slice(0, 2).map((tag) => <span key={tag}>{tag}</span>)}
+            {visibleTags.map((tag) => <span key={tag}>{tag}</span>)}
             {project.github_language && <span className="bl-language-tag"><i style={{ background: languageColors[project.github_language] || "#8992a5" }} />{project.github_language}</span>}
           </div>
           <div className="bl-project-links">

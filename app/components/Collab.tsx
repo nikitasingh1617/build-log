@@ -27,6 +27,8 @@ export default function Collab({ project }: { project: Project }) {
   const [names, setNames] = useState<Record<string, string>>({});
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
+  const [confirmation, setConfirmation] = useState<{ title: string; message: string; confirmLabel: string; danger?: boolean; action: Record<string, unknown> } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const owner = uid === project.author_id;
 
   const load = useCallback(async () => {
@@ -52,6 +54,13 @@ export default function Collab({ project }: { project: Project }) {
     try { await call({ projectId: project.id, ...body }); await load(); } catch (e) { setNote(e instanceof Error ? e.message : "Failed"); }
   };
   const mine = reqs.find((r) => r.requester_id === uid);
+  const confirmAction = async () => {
+    if (!confirmation || confirmBusy) return;
+    setConfirmBusy(true);
+    await act(confirmation.action);
+    setConfirmBusy(false);
+    setConfirmation(null);
+  };
   if (uid === undefined) return null;
 
   return (
@@ -72,7 +81,13 @@ export default function Collab({ project }: { project: Project }) {
       {mine?.status === "revoked" && <p>The owner removed your collaborator access.</p>}
       {mine?.status === "left" && <p>You left this collaboration.</p>}
       {(mine?.status === "pending" || mine?.status === "approved") && !owner && (
-        <button type="button" onClick={() => { if (window.confirm(mine.status === "pending" ? "Cancel your request?" : "Leave this collaboration?")) void act({ action: "leave" }); }}>{mine.status === "pending" ? "Cancel request" : "Leave collaboration"}</button>
+        <button type="button" className={mine.status === "approved" ? "pin-collab-action pin-collab-action-danger" : "pin-collab-action pin-collab-action-muted"} onClick={() => setConfirmation({
+          title: mine.status === "pending" ? "Cancel collaboration request?" : "Leave this collaboration?",
+          message: mine.status === "pending" ? "Your request will be cancelled. You can ask to collaborate again later." : "You will lose access to this project's collaboration workspace. Your submitted contributions will remain available for review.",
+          confirmLabel: mine.status === "pending" ? "Cancel request" : "Leave collaboration",
+          danger: true,
+          action: { action: "leave" },
+        })}>{mine.status === "pending" ? "Cancel request" : "Leave collaboration"}</button>
       )}
       {mine?.status === "approved" && (ready ? <><VsCodeClone projectId={project.id} /><details className="pin-legacy-editor"><summary>Prefer to work in the browser? Open the legacy editor</summary><div className="pin-legacy-editor-body"><Ide projectId={project.id} /></div></details></> : <div className="pin-collab-status-help"><b>Workspace temporarily unavailable</b><p>{readyError || "Phoenix could not verify the project owner's GitHub connection."}</p>{readyReason === "collaboration_closed" && <p>The owner can reopen collaboration in the project editor. Your approved request is still saved.</p>}</div>)}
 
@@ -82,13 +97,13 @@ export default function Collab({ project }: { project: Project }) {
           {!ready && <div className="pin-collab-owner-enable"><b>{readyReason === "collaboration_closed" ? "Collaboration is currently closed" : "GitHub connection needs attention"}</b><p>{readyError || "Phoenix could not verify your GitHub connection."} Your existing contributor approvals and review history are preserved.</p>{readyReason === "collaboration_closed" ? <a className="pin-primary" href={`/project/${project.id}/edit`}>Review collaboration setting</a> : <a className="pin-primary" href={`/auth/login?collab=1&next=/project/${project.id}`}>Reconnect GitHub with public repository write access</a>}</div>}
           {reqs.filter((r) => r.status === "pending").map((r) => (
             <div key={r.id} className="pin-collab-row"><span><b>@{names[r.requester_id] || "member"}</b> wants to collaborate{r.message ? `: ${r.message}` : ""}</span>
-              <button type="button" onClick={() => act({ action: "respond", requestId: r.id, approve: true })}>Approve</button>
-              <button type="button" onClick={() => act({ action: "respond", requestId: r.id, approve: false })}>Decline</button></div>
+              <button type="button" className="pin-collab-action pin-collab-action-approve" onClick={() => void act({ action: "respond", requestId: r.id, approve: true })}>Approve</button>
+              <button type="button" className="pin-collab-action pin-collab-action-muted" onClick={() => setConfirmation({ title: "Decline this request?", message: `@${names[r.requester_id] || "member"} will be notified that their collaboration request was declined.`, confirmLabel: "Decline request", danger: true, action: { action: "respond", requestId: r.id, approve: false } })}>Decline</button></div>
           ))}
           {reqs.some((r) => r.status === "approved") && <h3>Collaborators</h3>}
           {reqs.filter((r) => r.status === "approved").map((r) => (
             <div key={r.id} className="pin-collab-row"><span><b>@{names[r.requester_id] || "member"}</b> has access</span>
-              <button type="button" onClick={() => { if (window.confirm(`Remove @${names[r.requester_id] || "member"} from this project? Work already submitted stays in the Review Center.`)) void act({ action: "revoke", requestId: r.id }); }}>Remove access</button></div>
+              <button type="button" className="pin-collab-action pin-collab-action-danger" onClick={() => setConfirmation({ title: "Remove collaborator access?", message: `@${names[r.requester_id] || "member"} will lose access to this project's workspace. Work already submitted will stay in the Review Center.`, confirmLabel: "Remove access", danger: true, action: { action: "revoke", requestId: r.id } })}>Remove access</button></div>
           ))}
         </>
       )}
@@ -97,6 +112,19 @@ export default function Collab({ project }: { project: Project }) {
         <a href={`/project/${project.id}/reviews`}>Open Review Center <span>↗</span></a>
       </div>}
       {!owner && changes.filter((c) => c.author_id === uid).map((c) => <div key={c.id} className="pin-collab-row"><span><b>{c.title}</b> ({c.status})</span><a href={c.pr_url} target="_blank" rel="noreferrer">View contribution</a></div>)}
+      {confirmation && (
+        <div className="pin-confirm" role="alertdialog" aria-modal="true" aria-labelledby="collab-confirm-title" aria-describedby="collab-confirm-message" onKeyDown={(event) => { if (event.key === "Escape" && !confirmBusy) setConfirmation(null); }}>
+          <div>
+            <span className="pin-confirm-eyebrow">PHOENIX · CONFIRM ACTION</span>
+            <h3 id="collab-confirm-title">{confirmation.title}</h3>
+            <p id="collab-confirm-message">{confirmation.message}</p>
+            <footer>
+              <button type="button" disabled={confirmBusy} onClick={() => setConfirmation(null)}>Keep as is</button>
+              <button type="button" className={confirmation.danger ? "solid danger-solid" : "solid"} disabled={confirmBusy} onClick={() => void confirmAction()}>{confirmBusy ? "Please wait…" : confirmation.confirmLabel}</button>
+            </footer>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
