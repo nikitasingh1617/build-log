@@ -1,4 +1,4 @@
-const CACHE = "phoenix-arcade-v6";
+const CACHE = "phoenix-arcade-v5";
 const OFFLINE = "/offline.html";
 const GAME_FILES = [
   "/games/phoenix-coin/assets/background.jpg",
@@ -147,39 +147,4 @@ self.addEventListener("fetch", event => {
       }
     })());
   }
-});
-
-// Push payloads are displayed by the service worker so alerts can surface
-// while the Phoenix tab is in the background or the app is not open.
-self.addEventListener("push", event => {
-  let payload = {};
-  try { payload = event.data ? event.data.json() : {}; } catch (_) {
-    try { payload = { body: event.data ? event.data.text() : "You have a new Phoenix update." }; } catch (_) {}
-  }
-  const title = payload.title || "Phoenix Innovation Hub";
-  const options = {
-    body: payload.body || "You have a new update.",
-    icon: payload.icon || "/phoenix-mark.webp",
-    badge: payload.badge || "/phoenix-mark.webp",
-    tag: payload.tag || payload.id || "phoenix-update",
-    data: { href: payload.href || "/notifications" },
-    renotify: false
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
-});
-
-self.addEventListener("notificationclick", event => {
-  event.notification.close();
-  const target = new URL(event.notification.data && event.notification.data.href || "/notifications", self.location.origin).href;
-  event.waitUntil((async () => {
-    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const client of windows) {
-      if ("focus" in client) {
-        await client.focus();
-        if ("navigate" in client) await client.navigate(target);
-        return;
-      }
-    }
-    if (self.clients.openWindow) await self.clients.openWindow(target);
-  })());
 });
