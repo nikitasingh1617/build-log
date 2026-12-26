@@ -223,6 +223,13 @@ export default function MessagesPage() {
     };
   }, [supabase, router, loadData]);
 
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get("conversation");
+    if (!target || !conversations.length) return;
+    const match = conversations.find((conversation) => conversation.id === target);
+    if (match) setActiveConversation(match);
+  }, [conversations]);
+
   // Subscribe to messages in the currently open conversation.
   // The initial fetch runs after the subscription is created so new messages
   // arriving during the fetch are not missed.

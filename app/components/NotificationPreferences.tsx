@@ -13,7 +13,7 @@ const categories: { key: string; title: string; description: string; Icon: Lucid
   { key: "project_updated", title: "Project updates", description: "Changes to projects you follow.", Icon: FolderKanban },
   { key: "collaboration", title: "Collaboration requests", description: "Requests, acceptances and collaboration decisions.", Icon: Users },
   { key: "contributions", title: "Contributions & pull requests", description: "New submissions and review or merge decisions.", Icon: GitPullRequest },
-  { key: "messages", title: "Messages", description: "New direct or project messages when an event creates an alert.", Icon: MessageCircle },
+  { key: "messages", title: "Messages", description: "New direct, project and group messages.", Icon: MessageCircle },
   { key: "announcements", title: "Platform announcements", description: "Important Phoenix-wide notices.", Icon: Megaphone },
 ];
 
@@ -35,6 +35,7 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
   return <button type="button" role="switch" aria-checked={checked} aria-label={label}
     onClick={() => onChange(!checked)} className={`pin-notice-switch${checked ? " is-on" : ""}`}>
     <span />
+    <b className="pin-notice-switch-state">{checked ? "ON" : "OFF"}</b>
   </button>;
 }
 
@@ -124,7 +125,7 @@ export default function NotificationPreferences() {
   const quietInvalid = Boolean(prefs.quiet_start) !== Boolean(prefs.quiet_end);
   const delivery = [
     { key: "in_app_enabled" as const, title: "In-app notifications", detail: "Keep alerts in your Phoenix notification centre.", Icon: Bell },
-    { key: "desktop_enabled" as const, title: "Desktop notifications", detail: "Show browser alerts while Phoenix is open.", Icon: Monitor },
+    { key: "desktop_enabled" as const, title: "Desktop notifications", detail: "Show browser alerts when Phoenix receives activity.", Icon: Monitor },
     { key: "sound_enabled" as const, title: "Notification sound", detail: "Play a short tone when a new alert arrives.", Icon: Volume2 },
   ];
 
@@ -189,7 +190,7 @@ export default function NotificationPreferences() {
 
     <footer className="pin-notice-footer">
       <div className="pin-notice-status" role="status" aria-live="polite">{status}
-        <small>Desktop alerts work while Phoenix is open. Background push while the browser is closed isn&apos;t configured yet.</small>
+        <small>Desktop alerts require browser permission. Background delivery requires Web Push server configuration and an active browser subscription.</small>
       </div>
       <button type="button" className="pin-notice-save" onClick={() => void save()} disabled={!userId || saving || quietInvalid || !dirty}>
         <Save size={16}/>{saving ? "Saving…" : "Save preferences"}
