@@ -89,11 +89,11 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
       <div className="phoenix-fallback"><span>Prefer the terminal?</span><code>git clone {prepared.repoUrl}</code></div>
       <a className="phoenix-repo-link" href={prepared.repoUrl.replace(/\.git$/, "")} target="_blank" rel="noreferrer">Open your fork on GitHub <ExternalLink size={13}/></a>
     </div>}
-    <div className="pin-panel pin-form">
-      <b>Finished? Send your work for review</b>
-      <p>Commit and push your branch to your fork first.</p>
-      <input aria-label="Title of your contribution" maxLength={120} placeholder="What did you change?" value={title} onChange={(e) => setTitle(e.target.value)} />
-      <button type="button" className="pin-primary" disabled={sending || !title.trim()} onClick={() => void submitWork()}>{sending ? "Submitting…" : "Submit for review"}</button>
+    <div className="pin-panel pin-form" aria-label="Submit your contribution for review">
+      <b>Ready to contribute? Submit your work</b>
+      <p>Commit and push your changes to your personal GitHub fork first. Then add a short title here. Phoenix will open a GitHub pull request so the project owner can review and merge your contribution.</p>
+      <input aria-label="Title of your contribution" maxLength={120} placeholder="Briefly describe your contribution" value={title} onChange={(e) => setTitle(e.target.value)} />
+      <button type="button" className="pin-primary" disabled={sending || !title.trim()} onClick={() => void submitWork()}>{sending ? "Creating pull request…" : "Create pull request"}</button>
       {submitted && <p role="status">{submitted}</p>}
     </div>
     <div className="phoenix-git-assistant">
