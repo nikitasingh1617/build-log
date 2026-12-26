@@ -7,12 +7,7 @@ import { fetchLeaderboard } from './cloud.js';
 
 window.__save = save;
 
-/* Kill any stale service worker from earlier tests */
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.getRegistrations().then(regs => {
-    regs.forEach(r => { try { r.unregister(); } catch (e) {} });
-  }).catch(() => {});
-}
+/* Keep the site-level Phoenix service worker registered. It provides the shared offline fallback. */
 
 /* Prefetch the leaderboard at boot so it's ready when the user opens it */
 setTimeout(() => {
