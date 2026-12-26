@@ -2,6 +2,7 @@
 
 import NeedsFeedback from "@/app/components/community/NeedsFeedback";
 import "@/app/components/community/community.css";
+import StuckList from "@/app/components/community/StuckList";
 import HelpWanted from "@/app/components/community/HelpWanted";
 import { safeUrl } from "@/lib/url";
 import Link from "next/link";
@@ -70,7 +71,7 @@ function getExplorePreview(project: Project) {
   if (/game|gaming|unity|unreal/.test(text)) return "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=85";
   if (/hardware|robot|iot|embedded/.test(text)) return "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=85";
   if (/shop|store|commerce|payment/.test(text)) return "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1200&q=85";
-  if (/mobile|android|ios|flutter/.test(text)) return "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9?auto=format&fit=crop&w=1200&q=85";
+  if (/mobile|android|ios|flutter/.test(text)) return "https://images.unsplash.com/photo-1512941937669-90a1b58e7e9c?auto=format&fit=crop&w=1200&q=85";
   if (/design|figma|creative|ui|ux/.test(text)) return "https://images.unsplash.com/photo-1558655146-d09347e92766?auto=format&fit=crop&w=1200&q=85";
   return previewImages[0];
 }
@@ -88,6 +89,7 @@ export default function ExplorePage() {
 
   const supabase = useMemo(() => createClient(), []);
   const [view, setView] = useState("projects");
+  useEffect(() => { const wanted = new URLSearchParams(window.location.search).get("view"); if (wanted === "help" || wanted === "feedback") { setView(wanted); window.setTimeout(() => document.getElementById("views")?.scrollIntoView(), 300); } }, []);
   const showProjects = () => { setView("projects"); window.setTimeout(() => document.getElementById("discover")?.scrollIntoView({ behavior: "smooth" })); };
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
@@ -280,10 +282,10 @@ export default function ExplorePage() {
         )}
 
         <div className="px-4 sm:px-7">
-          <nav className="cm-tabs" aria-label="Explore views">
-            {[["projects", "Projects"], ["tasks", "Open tasks"], ["feedback", "Needs feedback"]].map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}
+          <nav id="views" className="cm-tabs" aria-label="Explore views">
+            {[["projects", "Projects"], ["help", "Needs help"], ["feedback", "Needs feedback"]].map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}
           </nav>
-          {view !== "projects" && <div className="cm-panel">{view === "tasks" ? <HelpWanted /> : <NeedsFeedback />}</div>}
+          {view !== "projects" && <div className="cm-panel">{view === "help" ? <><StuckList /><HelpWanted /></> : <NeedsFeedback />}</div>}
         </div>
 
         {view === "projects" && (

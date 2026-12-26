@@ -35,3 +35,12 @@
 @keyframes hw-pulse { to { opacity:.45; } }
 @media (prefers-reduced-motion:reduce) { .hw-skeleton,.hw-spin { animation:none; } }
 @media (max-width:520px) { .hw { padding:16px; } .hw-form { grid-template-columns:minmax(0,1fr); } }
+.hw a.hw-ghost { display:inline-flex; align-items:center; }
+.hw-state { color:var(--dash-muted); font-size:12px; font-weight:700; }
+.hw-taken { background:rgba(212,151,58,.16); color:var(--pin-gold-soft); }
+.hw-offer, .hw-request { display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:center; gap:8px; padding-top:12px; border-top:1px solid var(--dash-border); }
+.hw-offer input { flex:1 1 200px; min-width:0; min-height:38px; padding:0 12px; border:1px solid var(--dash-border); border-radius:10px; background:var(--dash-panel); color:inherit; }
+.hw-offer .hw-primary, .hw-request .hw-primary { min-height:34px; }
+.hw-request p { flex:1 1 180px; min-width:0; margin:0; font-size:13px; overflow-wrap:anywhere; }
+.hw-request p a { color:var(--pin-gold-soft); font-weight:700; }
+.hw-request p span { display:block; color:var(--dash-muted); }

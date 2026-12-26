@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -12,6 +12,8 @@ export default function FeedbackBox({ projectId, userId, onSent }: { projectId: 
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => { if (window.location.hash === "#feedback") document.getElementById("feedback")?.scrollIntoView(); }, []);
 
   function start(text: string) {
     setSent(false);

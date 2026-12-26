@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Bell, CheckCheck, ExternalLink, Inbox, Loader2, RefreshCw, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { categoryFor } from "@/lib/notification-rules";
 
 type Notice = { id: string; project_id: string | null; event_type: string; title: string; body: string; href: string | null; created_at: string; read_at: string | null; dismissed_at: string | null };
 const dateLabel = (value: string) => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
@@ -24,7 +25,6 @@ export default function NotificationsPage() {
     ]);
     if (loadError) setError(loadError.message);
     else {
-      const categoryFor = (eventType: string) => eventType.includes("collab") ? "collaboration" : eventType.includes("change") || eventType.includes("contribution") || eventType.includes("pull") ? "contributions" : eventType.includes("message") ? "messages" : eventType.includes("announcement") ? "announcements" : eventType === "project_created" || eventType === "project_published" ? "project_published" : "project_updated";
       const categories = (preference?.enabled_categories || {}) as Record<string, boolean>;
       const visibleRows = preference?.in_app_enabled === false ? [] : (data || []).filter((n) => categories[categoryFor(n.event_type)] !== false);
       setRows(visibleRows as Notice[]);
