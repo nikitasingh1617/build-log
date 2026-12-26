@@ -778,7 +778,7 @@ html[data-theme="light"] .pin-collab .pin-collab-action-danger { color:#a92f35; 
 html[data-theme="light"] .pin-confirm > div { background:#fffdf8; }
 
 /* XP activity table */
-.pin-main-content .pin-xp-panel { margin-top:16px; overflow:hidden; padding:0; border:1px solid var(--dash-border); border-radius:20px; background:var(--dash-panel); color:var(--dash-text); }
+.pin-main-content .pin-xp-panel { margin:16px 0 24px; overflow:hidden; padding:0; border:1px solid var(--dash-border); border-radius:20px; background:var(--dash-panel); color:var(--dash-text); }
 .pin-xp-heading { display:flex; align-items:center; justify-content:space-between; gap:24px; padding:25px 28px 22px; }
 .pin-xp-heading-copy { min-width:0; }
 .pin-xp-eyebrow { display:inline-flex; align-items:center; gap:7px; margin-bottom:9px; color:#c5a15d; font-size:10px; font-weight:800; letter-spacing:.16em; }
