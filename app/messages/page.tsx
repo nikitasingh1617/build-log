@@ -405,13 +405,22 @@ export default function MessagesPage() {
         if (createError) throw createError;
 
         conversation = created as Conversation;
+      }
 
+      // Also repairs a chat whose members failed to save the first time.
+      const { data: members, error: readError } = await supabase
+        .from("conversation_members")
+        .select("user_id")
+        .eq("conversation_id", conversation.id);
+
+      if (readError) throw readError;
+
+      const missing = [currentUserId, other.id].filter((id) => !members?.some((m) => m.user_id === id));
+
+      if (missing.length) {
         const { error: memberError } = await supabase
           .from("conversation_members")
-          .insert([
-            { conversation_id: conversation.id, user_id: currentUserId },
-            { conversation_id: conversation.id, user_id: other.id },
-          ]);
+          .insert(missing.map((id) => ({ conversation_id: conversation!.id, user_id: id })));
 
         if (memberError) throw memberError;
       }

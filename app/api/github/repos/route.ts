@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { limited, tooMany } from "@/lib/collab";
+import { syncHandle } from "@/lib/handles";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -30,6 +31,8 @@ export async function GET() {
 
     if (await limited(`repos:${user.id}`, 20, 60)) return tooMany();
 
+    const current = await syncHandle(user.id).catch(() => null);
+
     // Public repository discovery does not require a GitHub OAuth access token.
     // Resolve the GitHub login belonging to THIS Phoenix user, then query only
     // repositories owned by that login. Never use a shared/admin GitHub token.
@@ -48,6 +51,7 @@ export async function GET() {
       ?.find((identity) => identity.provider === "github")
       ?.identity_data?.user_name;
     const candidates = [
+      current,
       profile?.username,
       metadata.user_name,
       metadata.preferred_username,

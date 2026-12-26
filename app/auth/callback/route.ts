@@ -1,6 +1,7 @@
 import { admin, decrypt, encrypt } from "@/lib/collab";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { syncHandle } from "@/lib/handles";
 import { getSiteUrl } from "@/lib/supabase/site-url";
 
 export const dynamic = "force-dynamic";
@@ -95,11 +96,25 @@ const siteUrl =
     ));
   }
 
-  if (!twoFactorEnabled) {
+  // 2FA is required to join. People who already passed are not checked again.
+  const { data: member, error: memberError } = await admin()
+    .from("member_checks").select("user_id").eq("user_id", session.user.id).maybeSingle();
+
+  if (!member && !twoFactorEnabled) {
     await supabase.auth.signOut({ scope: "local" });
     return noStore(NextResponse.redirect(
       new URL("/auth/mfa?reason=two_factor_disabled", siteUrl)
     ));
+  }
+
+  if (!member) {
+    const { error } = await admin().from("member_checks").upsert({ user_id: session.user.id }, { onConflict: "user_id", ignoreDuplicates: true });
+    // A missing table only means migration 0016 has not been run yet.
+    if (error && memberError?.code !== "PGRST205" && memberError?.code !== "42P01") {
+      console.error("Could not record the 2FA check:", error.message);
+      await supabase.auth.signOut({ scope: "local" });
+      return noStore(NextResponse.redirect(new URL("/auth/mfa?reason=verification_unavailable", siteUrl)));
+    }
   }
 
   // Save collaboration credentials only after account and MFA verification.
@@ -148,14 +163,8 @@ const siteUrl =
     }
   }
 
-  // GitHub handles can be renamed, so refresh the stored one on every sign-in.
-  // A failure here is logged and never blocks the sign-in.
-  if (githubLogin && session) {
-    for (const column of ["username", "github_username"]) {
-      const { error } = await supabase.from("profiles").update({ [column]: githubLogin }).eq("id", session.user.id);
-      if (error) console.error(`Could not sync GitHub handle to ${column}:`, error.message);
-    }
-  }
+  // GitHub usernames can be renamed. A failure here never blocks the sign-in.
+  if (session) await syncHandle(session.user.id).catch((error) => console.error("Could not sync GitHub handle:", error));
 
   const destination = new URL(nextPath, siteUrl);
   if (collaborationRequested) {

@@ -46,6 +46,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => cancelAnimationFrame(frame);
   }, []);
 
+  // Picks up a GitHub rename without signing in again. The server limits this to once a minute.
+  useEffect(() => { void fetch("/api/github/sync", { method: "POST" }).catch(() => undefined); }, [pathname]);
+
   useEffect(() => { setPageOpen(false); setDrawer(false); }, [pathname]);
 
   const open = dashboard ? dashboardOpen : pageOpen;

@@ -41,6 +41,12 @@ export async function limited(key: string, max: number, seconds: number) {
   }
 }
 export const clientIp = (request: Request) => request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
+// True once the person passed the 2FA check. Before migration 0016 exists, nobody is blocked here.
+export async function verified(userId: string) {
+  const { data, error } = await admin().from("member_checks").select("user_id").eq("user_id", userId).maybeSingle();
+  if (error) return error.code === "PGRST205" || error.code === "42P01";
+  return Boolean(data);
+}
 export const tooMany = () => new Response(JSON.stringify({ error: "Too many requests. Please wait a minute and try again." }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "60" } });
 
 

@@ -164,6 +164,14 @@ export default function ProfilePage() {
       }
 
       if (!profileData) {
+        // The link may use an older or newer GitHub username.
+        const found = await fetch(`/api/github/sync?login=${encodeURIComponent(username)}`)
+          .then((res) => res.json()).catch(() => null);
+        if (!active) return;
+        if (found?.username && found.username !== username) {
+          window.location.replace(`/profile/${encodeURIComponent(found.username)}`);
+          return;
+        }
         setProfile(null);
         setLoading(false);
         return;

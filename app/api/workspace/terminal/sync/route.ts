@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { admin, limited } from "@/lib/collab";
+import { admin, limited, verified } from "@/lib/collab";
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const safePath = (value: unknown) => {
@@ -16,6 +16,7 @@ export async function POST(request: Request) {
   if (origin && new URL(origin).host !== request.headers.get("host")) return fail("Bad origin.", 403);
   const user = (await (await createClient()).auth.getUser()).data.user;
   if (!user) return fail("Sign in first.", 401);
+  if (!(await verified(user.id))) return fail("Sign in again with GitHub two-factor authentication enabled.", 403);
   if (await limited(`terminal-sync:${user.id}`, 120, 60)) return fail("Workspace sync is rate limited. Please slow down.", 429);
   const body = await request.json().catch(() => null) as { projectId?: string; path?: string; action?: string; content?: string } | null;
   const path = safePath(body?.path);

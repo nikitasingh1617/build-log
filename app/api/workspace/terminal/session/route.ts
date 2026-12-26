@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { admin, githubTokenForUser, gh, limited, repoOf } from "@/lib/collab";
+import { branchFor } from "@/lib/handles";
+import { admin, githubTokenForUser, gh, limited, repoOf, verified } from "@/lib/collab";
 
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -9,6 +10,7 @@ export async function POST(request: Request) {
   if (origin && new URL(origin).host !== request.headers.get("host")) return fail("Bad origin.", 403);
   const user = (await (await createClient()).auth.getUser()).data.user;
   if (!user) return fail("Sign in first.", 401);
+  if (!(await verified(user.id))) return fail("Sign in again with GitHub two-factor authentication enabled.", 403);
   if (await limited(`terminal-session:${user.id}`, 5, 60)) return fail("Too many terminal sessions. Wait a minute and try again.", 429);
 
   const body = await request.json().catch(() => null) as { projectId?: string } | null;
@@ -36,7 +38,7 @@ export async function POST(request: Request) {
   if (repoInfo.private || (!repoInfo.license && project.sharing_mode === "open_source" && project.collab_status !== "open")) return fail("The repository must be public, and open-source projects must have a license.", 403);
   const { data: profile } = await db.from("profiles").select("username").eq("id", user.id).maybeSingle();
   const login = profile?.username || "contributor";
-  const branch = `pin/${login.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
+  const branch = await branchFor(user.id, login);
 
   let response: Response;
   try {

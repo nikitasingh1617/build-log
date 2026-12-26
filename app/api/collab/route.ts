@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { admin, decrypt, gh, githubTokenForUser, limited, repoOf, tooMany } from "@/lib/collab";
+import { branchFor } from "@/lib/handles";
+import { admin, decrypt, gh, githubTokenForUser, limited, repoOf, tooMany, verified } from "@/lib/collab";
 
 type Body = { action?: string; projectId?: string; requestId?: string; approve?: boolean; changeId?: string; reviewId?: string; path?: string; content?: string; message?: string; title?: string; changes?: { path?: unknown; content?: unknown }[] };
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 const safePath = (p = "") => {
   const clean = p.replace(/^\/+|\/+$/g, "");
   // Workflow files can run code with repository secrets, so they are never editable here.
-  return p.length > 300 || clean.split("/").some((part) => part === ".." || part.toLowerCase() === ".git") || /^\.github(\/|$)/i.test(clean) ? null : clean;
+  return p.length > 300 || (clean !== "" && clean.split("/").some((part) => !part || part === "." || part === ".." || part.toLowerCase() === ".git")) || /^\.github(\/|$)/i.test(clean) ? null : clean;
 };
 
 export async function POST(request: Request) {
@@ -15,10 +16,12 @@ export async function POST(request: Request) {
   if (origin && new URL(origin).host !== request.headers.get("host")) return fail("Bad origin.", 403);
   const body = (await request.json().catch(() => null)) as Body | null;
   if (!body?.projectId || !body.action) return fail("Bad request.");
+  if ([body.path, body.message, body.title, body.content].some((v) => v != null && typeof v !== "string")) return fail("Bad request.");
   const user = (await (await createClient()).auth.getUser()).data.user;
   if (!user) return fail("Sign in first.", 401);
+  if (!(await verified(user.id))) return fail("Sign in again with GitHub two-factor authentication enabled.", 403);
 
-  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline", "approve_review", "reject_review", "merge_review", "prepare_vscode"].includes(body.action);
+  const writing = ["commit", "commit_many", "delete", "request_merge", "respond", "merge", "decline", "approve_review", "reject_review", "merge_review", "prepare_vscode", "prepare_contributor_workspace"].includes(body.action);
   if (await limited(`collab:${user.id}`, 60, 60) || (writing && await limited(`collabw:${user.id}`, 15, 60))) return tooMany();
   const db = admin();
   const { data: project } = await db.from("projects").select("id, author_id, github_repo_url, sharing_mode, collab_status").eq("id", body.projectId).maybeSingle();
@@ -166,7 +169,7 @@ export async function POST(request: Request) {
     }
     const { data: profile } = await db.from("profiles").select("username, display_name, full_name").eq("id", user.id).maybeSingle();
     const safeLogin = String(profile?.username || ownerLogin).toLowerCase().replace(/[^a-z0-9-]/g, "-").slice(0, 48) || "contributor";
-    const branch = `phoenix/${safeLogin}`;
+    const branch = (await branchFor(user.id, safeLogin)).replace(/^pin\//, "phoenix/");
     const branchPath = `/repos/${ownerLogin}/${repo.repo}/git/ref/heads/${branch.split("/").map(encodeURIComponent).join("/")}`;
     const existingBranch = await gh(contributorToken, branchPath);
     if (!existingBranch.ok && existingBranch.status !== 404) return fail("Could not inspect your fork branch on GitHub.", 502);
@@ -275,6 +278,8 @@ export async function POST(request: Request) {
     const decisive = (priorEvents || []).find((event: { event_type: string }) => event.event_type !== "merge_failed");
     if (body.action === "approve_review") {
       if (change.status !== "open" || pull.state !== "open" || pull.merged) return fail("Only an open, unmerged contribution can be approved.", 409);
+      // Only the first 100 changed files are shown here, so never approve what the owner could not see.
+      if (pull.changed_files > 100) return fail("This pull request changes more than 100 files. Review and merge it on GitHub.", 409);
       const targetResponse = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(review.target_branch).replace(/%2F/g, "/")}`);
       if (!targetResponse.ok) return fail("Could not verify the current target branch.", 502);
       const targetSha = (await targetResponse.json()).object?.sha as string | undefined;
@@ -335,7 +340,7 @@ export async function POST(request: Request) {
   }
   const { data: me } = await db.from("profiles").select("username, full_name").eq("id", user.id).maybeSingle();
   const login = me?.username || "contributor";
-  const branch = `pin/${login.toLowerCase().replace(/[^a-z0-9-]/g, "-")}`;
+  const branch = await branchFor(user.id, login);
   const defaultBranch: string = repoInfo.default_branch;
   const branchRes = await gh(token, `${base}/git/ref/heads/${encodeURIComponent(branch).replace(/%2F/g, "/")}`);
   const ref = branchRes.ok ? branch : defaultBranch;
@@ -479,6 +484,9 @@ export async function POST(request: Request) {
       data = (await pr.json())[0];
     }
     if (!data?.number || !data.head?.sha || !data.base?.sha || !data.base?.ref) return fail("GitHub did not return a complete pull request snapshot.", 502);
+    // Pressing submit again on an unchanged pull request must not create a second review.
+    const { data: same } = await db.from("contribution_reviews").select("id, change_requests!inner(status)").eq("project_id", project.id).eq("pr_number", data.number).eq("submitted_head_sha", data.head.sha).eq("original_base_sha", data.base.sha).eq("change_requests.status", "open").limit(1);
+    if (same?.length) return NextResponse.json({ ok: true, reviewId: same[0].id });
     const { data: inserted, error: insertError } = await db.from("change_requests").insert({ project_id: project.id, author_id: user.id, branch, title, pr_number: data.number, pr_url: data.html_url, head_sha: data.head.sha }).select("id").single();
     if (insertError || !inserted) return fail("Could not save the contribution request.", 500);
     const { data: review, error: reviewInsertError } = await db.from("contribution_reviews").insert({ change_request_id: inserted.id, project_id: project.id, author_id: user.id, repository_id: repoInfo.id, pr_number: data.number, target_branch: data.base.ref, submitted_head_sha: data.head.sha, original_base_sha: data.base.sha }).select("id").single();
