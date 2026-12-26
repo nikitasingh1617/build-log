@@ -1,5 +1,6 @@
  "use client";
 
+import HelpWanted from "@/app/components/community/HelpWanted";
 import { safeUrl } from "@/lib/url";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -26,6 +27,7 @@ type Project = {
   github_license_spdx_id: string | null;
   sharing_mode: string | null;
   votes: number;
+  week: number;
   maker: string;
   username: string;
   avatar: string | null;
@@ -103,12 +105,22 @@ export default function ExplorePage() {
 
   useEffect(() => {
     let active = true;
+    // Supabase returns at most 1,000 rows a time, so read upvotes in pages.
+    async function allVotes() {
+      const rows: { project_id: string; created_at?: string | null }[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from("project_upvotes").select("*").range(from, from + 999);
+        if (error) return { data: null, error };
+        rows.push(...data);
+        if (data.length < 1000) return { data: rows, error: null };
+      }
+    }
     async function load() {
       setLoading(true);
       setError("");
       const [projectResult, voteResult] = await Promise.all([
         supabase.from("projects").select("id, author_id, title, tagline, description, github_repo_url, live_demo_url, thumbnail_url, tags, collab_status, created_at, github_language, github_license_spdx_id, sharing_mode").order("created_at", { ascending: false }),
-        supabase.from("project_upvotes").select("project_id"),
+        allVotes(),
       ]);
       if (!active) return;
       if (projectResult.error) { setError(projectResult.error.message); setLoading(false); return; }
@@ -124,12 +136,16 @@ export default function ExplorePage() {
       }
       const profileMap = new Map(profiles.map(p => [p.id, p]));
       const counts = new Map<string, number>();
+      const recent = new Map<string, number>();
+      const weekAgo = Date.now() - 7 * 86400000;
+      (voteResult.data || []).forEach(v => { if (v.created_at && Date.parse(v.created_at) > weekAgo) recent.set(v.project_id, (recent.get(v.project_id) || 0) + 1); });
       (voteResult.data || []).forEach(v => counts.set(v.project_id, (counts.get(v.project_id) || 0) + 1));
       setProjects(raw.map(p => {
         const maker = profileMap.get(p.author_id);
         return {
           ...p,
           votes: counts.get(p.id) || 0,
+          week: recent.get(p.id) || 0,
           maker: maker?.full_name || maker?.username || "NIAT Builder",
           username: maker?.username || "student",
           avatar: maker?.avatar_url || null,
@@ -164,13 +180,13 @@ export default function ExplorePage() {
         (sharing === "all" || (p.sharing_mode || "showcase") === sharing) &&
         (!collabOnly || p.collab_status === "open");
     }).sort((a, b) =>
-      sort === "trending" ? b.votes - a.votes || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      sort === "trending" ? b.week - a.week || b.votes - a.votes || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       : sort === "az" ? a.title.localeCompare(b.title)
       : new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
   }, [projects, search, category, language, tag, sharing, collabOnly, sort]);
 
-  const trending = useMemo(() => [...projects].sort((a, b) => b.votes - a.votes || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 4), [projects]);
+  const trending = useMemo(() => [...projects].sort((a, b) => b.week - a.week || b.votes - a.votes || new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 4), [projects]);
   const clearFilters = () => {
     setSearch(""); setLanguage("all"); setTag("all"); setSharing("all");
     setCollabOnly(false); setSort("trending"); setCategory("all");
@@ -258,6 +274,8 @@ export default function ExplorePage() {
             </div>
           </section>
         )}
+
+        <div className="mx-auto max-w-[1480px] px-4 sm:px-7"><HelpWanted /><p className="mb-6"><Link href="/stream">Projects and builders waiting for a reply: open Build Stream →</Link></p></div>
 
         <section id="discover" className="mx-auto max-w-[1480px] px-4 pb-16 sm:px-7">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">

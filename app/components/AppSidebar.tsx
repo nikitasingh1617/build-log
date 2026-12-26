@@ -18,7 +18,7 @@ const links = [
   { href: "/notifications", label: "Notifications", Icon: Bell },
   { href: "/updates", label: "All Updates", Icon: Sparkles },
   { href: "/leaderboard", label: "Leaderboard", Icon: Trophy },
-  { href: "/#activity", label: "Build stream", Icon: Zap },
+  { href: "/stream", label: "Build stream", Icon: Zap },
   { href: "/about", label: "About PIN", Icon: Info },
   { href: "/settings", label: "Settings", Icon: Settings },
 ];

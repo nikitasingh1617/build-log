@@ -11,6 +11,7 @@ const awardMeta: Record<string, { label: string; icon: typeof Rocket; tone: stri
   upvote: { label: "Received an upvote", icon: ThumbsUp, tone: "upvote" },
   merge: { label: "Contribution merged", icon: GitMerge, tone: "merge" },
   review: { label: "Merged a contribution", icon: Award, tone: "review" },
+  solution: { label: "Solved someone\'s problem", icon: Award, tone: "review" },
 };
 
 function formatDate(value: string) {

@@ -1,4 +1,5 @@
 "use client";
+import HelpWanted from "@/app/components/community/HelpWanted";
 import { safeUrl } from "@/lib/url";
 
 import Link from "next/link";
@@ -469,6 +470,7 @@ export default function ProjectDetailsPage() {
         </div>
       </div>
       {project && <ProjectMedia project={project} />}
+      {project && <HelpWanted projectId={project.id} owner={user?.id === project.author_id} />}
       {project && (project.sharing_mode === "open_source" || project.collab_status === "open" || user?.id === project.author_id) && <Collab project={project} />}
     </main>
   );

@@ -1,5 +1,8 @@
 "use client";
 
+import Today from "@/app/components/community/Today";
+import HelpWanted from "@/app/components/community/HelpWanted";
+import StreamFeed from "@/app/components/community/StreamFeed";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -530,6 +533,10 @@ export default function Home() {
             </Link>
 
             {/* Discovery feed */}
+            {user && <Today userId={user.id} />}
+
+            <HelpWanted />
+
             <section id="discover" className="bl-discover-section">
               <div className="bl-section-heading bl-discover-heading">
                 <div><span className="bl-section-kicker">OPEN PROJECTS</span><h2>Explore the community</h2></div>
@@ -622,11 +629,8 @@ export default function Home() {
                 <div><span className="bl-section-kicker">COMMUNITY STREAM</span><h2>What&apos;s happening</h2></div>
                 <Github size={19} />
               </div>
-              <div className="bl-activity-card">
-                <span className="bl-activity-icon"><Zap size={18} /></span>
-                <div><b>GitHub activity</b><p>Push and release events will appear here when webhook ingestion is connected.</p></div>
-                <span className="bl-in-progress">IN PROGRESS</span>
-              </div>
+              <StreamFeed preview />
+              <a href="/stream">Open Build Stream →</a>
             </section>
 
             <footer className="bl-dashboard-footer">
