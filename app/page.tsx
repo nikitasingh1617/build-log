@@ -20,6 +20,8 @@ import {
   Trophy,
   Users,
   Zap,
+  Menu,
+  X,
 } from "lucide-react";
 import { Settings } from "lucide-react";
 import Brand from "./components/Brand";
@@ -151,6 +153,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [dark, setDark] = useState(true);
   const [showIntro, setShowIntro] = useState(false);
+  const [dashboardSidebarOpen, setDashboardSidebarOpen] = useState(true);
 
   // Dark mode is the default. A saved light preference is still respected.
   useEffect(() => {
@@ -479,7 +482,7 @@ export default function Home() {
         </div>
       )}
 
-      <div className="bl-dashboard-shell">
+      <div className={`bl-dashboard-shell${dashboardSidebarOpen ? "" : " bl-sidebar-collapsed"}`}>
         {/* Left workspace navigation */}
         <aside className="bl-sidebar">
           <Brand />
@@ -531,6 +534,7 @@ export default function Home() {
         {/* Main workspace */}
         <div className="bl-main-column">
           <header className="bl-topbar">
+            <button type="button" className="bl-dashboard-menu-toggle" onClick={() => setDashboardSidebarOpen(value => !value)} aria-label={dashboardSidebarOpen ? "Collapse dashboard sidebar" : "Expand dashboard sidebar"} aria-expanded={dashboardSidebarOpen}>{dashboardSidebarOpen ? <X size={19} /> : <Menu size={19} />}</button>
             <div className="bl-topbar-search">
               <Search size={17} />
               <input
