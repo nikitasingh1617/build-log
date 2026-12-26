@@ -68,7 +68,7 @@ export default function VsCodeClone({ projectId }: { projectId: string }) {
       <div className="phoenix-workspace-facts">{steps.map(s=><div key={s.n}><small>{s.n}</small><span>{s.title}</span><b>{s.detail}</b></div>)}</div>
       <a className="phoenix-helper-launch" href={prepared.helperUrl}><Rocket size={17}/> Launch Phoenix Local Helper <ArrowUpRight size={16}/></a>
       <p className="phoenix-helper-note"><ShieldCheck size={13}/> The helper asks for confirmation, uses your installed Git credentials, and never receives your GitHub token.</p>
-      <div className="phoenix-fallback"><span>Helper not installed?</span><a href="/downloads/phoenix-local-helper">Install the free Windows helper <ExternalLink size={12}/></a></div>
+      <div className="phoenix-fallback"><span>Helper not installed?</span><a href="/downloads/phoenix-local-helper.zip" download>Install the free Windows helper <ExternalLink size={12}/></a></div>
       <a className="phoenix-repo-link" href={prepared.repoUrl.replace(/\.git$/, "")} target="_blank" rel="noreferrer">Open your fork on GitHub <ExternalLink size={13}/></a>
     </div>}
     <div className="phoenix-git-assistant">

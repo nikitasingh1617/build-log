@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import OpenSourceHelp from "@/app/components/OpenSourceHelp";
 import { createClient } from "@/lib/supabase/client";
 
 const fields = [
@@ -18,6 +19,8 @@ export default function EditProjectPage() {
   const [image, setImage] = useState<File | null>(null);
   const [message, setMessage] = useState("Loading…");
   const [busy, setBusy] = useState(false);
+  const [repoInfo, setRepoInfo] = useState<{ full_name: string; default_branch: string; license: { name: string; spdx_id: string } | null } | null>(null);
+  const [openSource, setOpenSource] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
@@ -28,6 +31,9 @@ export default function EditProjectPage() {
       setRow(data);
       setForm(Object.fromEntries(fields.map(([key]) => [key, data[key] || ""])));
       setMessage("");
+      setOpenSource(data.sharing_mode === "open_source");
+      const name = data.github_repo_url?.match(/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/)?.[1];
+      if (name) await fetch(`https://api.github.com/repos/${name}`).then((res) => (res.ok ? res.json() : null)).then(setRepoInfo).catch(() => undefined);
     })();
   }, [id]);
 
@@ -44,6 +50,14 @@ export default function EditProjectPage() {
     setMessage("");
     const supabase = createClient();
     const changes: Record<string, string | null> = Object.fromEntries(shown.map(([key]) => [key, form[key].trim() || (key === "title" || key === "description" ? "" : null)]));
+    // Only touch the sharing mode when the owner changed it.
+    if (openSource !== (row.sharing_mode === "open_source")) {
+      changes.sharing_mode = openSource ? "open_source" : "showcase";
+      if (openSource && repoInfo?.license) {
+        changes.github_license_name = repoInfo.license.name;
+        changes.github_license_spdx_id = repoInfo.license.spdx_id;
+      }
+    }
     if (image) {
       const path = `${row.author_id}/${crypto.randomUUID()}.${image.name.split(".").pop()?.toLowerCase() || "jpg"}`;
       const { error } = await supabase.storage.from("project-images").upload(path, image, { contentType: image.type });
@@ -73,6 +87,13 @@ export default function EditProjectPage() {
                 : <input required={key === "title"} maxLength={max} value={form[key]} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />}
             </label>
           ))}
+          <label>Sharing
+            <select value={openSource ? "open_source" : "showcase"} onChange={(e) => setOpenSource(e.target.value === "open_source")}>
+              <option value="showcase">Showcase</option>
+              <option value="open_source" disabled={!repoInfo?.license && row.sharing_mode !== "open_source"}>Open source{!repoInfo?.license ? " (needs a license)" : ""}</option>
+            </select>
+          </label>
+          {repoInfo && !repoInfo.license && <OpenSourceHelp fullName={repoInfo.full_name} branch={repoInfo.default_branch} onLicensed={(license) => { setRepoInfo({ ...repoInfo, license }); setOpenSource(true); }} />}
           <label>New cover image<input type="file" accept="image/*" onChange={(e) => setImage(e.target.files?.[0] || null)} /></label>
           <button className="pin-primary" disabled={busy}>{busy ? "Saving…" : "Save changes"}</button>
           <Link href={`/project/${id}`}>Cancel</Link>
