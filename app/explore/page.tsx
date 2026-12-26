@@ -1,5 +1,6 @@
  "use client";
 
+import NeedsFeedback from "@/app/components/community/NeedsFeedback";
 import HelpWanted from "@/app/components/community/HelpWanted";
 import { safeUrl } from "@/lib/url";
 import Link from "next/link";
@@ -275,7 +276,7 @@ export default function ExplorePage() {
           </section>
         )}
 
-        <div className="mx-auto max-w-[1480px] px-4 sm:px-7"><HelpWanted /><p className="mb-6"><Link href="/stream">Projects and builders waiting for a reply: open Build Stream →</Link></p></div>
+        <div className="mx-auto max-w-[1480px] px-4 sm:px-7"><HelpWanted /><NeedsFeedback /><p className="mb-6"><Link href="/stream">Projects and builders waiting for a reply: open Build Stream →</Link></p></div>
 
         <section id="discover" className="mx-auto max-w-[1480px] px-4 pb-16 sm:px-7">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">

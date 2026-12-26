@@ -1,4 +1,5 @@
 "use client";
+import ProjectJourney from "@/app/components/community/ProjectJourney";
 import HelpWanted from "@/app/components/community/HelpWanted";
 import { safeUrl } from "@/lib/url";
 
@@ -470,6 +471,7 @@ export default function ProjectDetailsPage() {
         </div>
       </div>
       {project && <ProjectMedia project={project} />}
+      {project && <ProjectJourney projectId={project.id} ownerId={project.author_id} />}
       {project && <HelpWanted projectId={project.id} owner={user?.id === project.author_id} />}
       {project && (project.sharing_mode === "open_source" || project.collab_status === "open" || user?.id === project.author_id) && <Collab project={project} />}
     </main>
