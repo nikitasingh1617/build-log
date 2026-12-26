@@ -80,7 +80,7 @@ img { display: block; max-width: 100%; }
 
 /* Main application frame */
 .bl-dashboard { background: var(--dash-bg) !important; color: var(--dash-text); }
-.bl-dashboard-shell { display: grid; grid-template-columns: 248px minmax(0,1fr) 286px; min-height: 100vh; max-width: 1920px; margin: 0 auto; }
+.bl-dashboard-shell { display: grid; grid-template-columns: minmax(0,1fr) 286px; min-height: 100vh; max-width: 1920px; margin: 0 auto; }
 .bl-sidebar { position: sticky; top: 0; height: 100vh; min-height: 620px; display: flex; flex-direction: column; padding: 26px 17px 18px; background: var(--dash-panel); border-right: 1px solid var(--dash-border); }
 .bl-brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 38px; color: var(--dash-text); }
 .bl-brand-mark { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border: 1px solid rgba(201,164,91,.48); border-radius: 12px; background: #1c1712; color: var(--pin-gold-soft); font-size: 13px; font-weight: 850; letter-spacing: -.08em; box-shadow: inset 0 1px rgba(255,255,255,.06); }
@@ -318,7 +318,7 @@ img { display: block; max-width: 100%; }
 
 /* Responsive layout */
 @media (max-width: 1380px) {
-  .bl-dashboard-shell { grid-template-columns: 224px minmax(0,1fr); }
+  .bl-dashboard-shell { grid-template-columns: minmax(0,1fr); }
   .bl-right-rail { display: none; }
 }
 @media (max-width: 900px) {
@@ -755,25 +755,3 @@ html[data-theme="light"] .pin-arcade-page{--arc-bg:#f1eee7;--arc-panel:#fffdf8;-
 .buildlog-home[data-theme="light"] .bl-arcade-shortcut-icon{color:#936d2f;background:linear-gradient(145deg,rgba(201,164,91,.2),rgba(158,81,55,.09));border-color:rgba(153,117,54,.24)}
 .buildlog-home[data-theme="light"] .bl-arcade-shortcut-arrow{color:#936d2f}
 @media(max-width:600px){.buildlog-home .bl-arcade-shortcut{min-height:70px;margin:15px 0 20px;padding:12px 13px;gap:11px}.buildlog-home .bl-arcade-shortcut-icon{width:38px;height:38px;flex-basis:38px}.buildlog-home .bl-arcade-shortcut b{font-size:13px}}
-
-/* Shared dashboard navigation frame on non-dashboard routes. */
-.pin-app-frame{min-height:100vh;display:flex;background:var(--pin-bg);color:var(--pin-fg)}
-.pin-app-frame .pin-shared-sidebar{position:fixed;inset:0 auto 0 0;width:248px;min-height:100vh;z-index:60;overflow-y:auto}
-.pin-app-frame .pin-app-content{position:relative;flex:1;min-width:0;min-height:100vh}
-.pin-app-frame.is-open .pin-app-content{margin-left:248px}
-.pin-app-frame.is-closed .pin-app-content{margin-left:0}
-.pin-app-frame .pin-main-content{margin-left:0;min-height:100vh}
-.pin-sidebar-toggle{position:fixed;z-index:80;top:14px;left:14px;width:40px;height:40px;display:grid;place-items:center;border:1px solid var(--pin-line);border-radius:8px;background:var(--pin-surface);color:var(--pin-fg);box-shadow:0 4px 18px #0002}
-.pin-app-frame.is-open .pin-sidebar-toggle{left:258px}
-.pin-app-frame .pin-page{padding-top:70px}
-.pin-app-frame .pin-global-sidebar{display:none}
-@media(max-width:900px){.pin-app-frame .pin-shared-sidebar{width:min(290px,85vw)}.pin-app-frame.is-open .pin-app-content{margin-left:0}.pin-app-frame.is-open:after{content:"";position:fixed;inset:0;background:#0008;z-index:50}.pin-app-frame.is-open .pin-shared-sidebar{z-index:70}.pin-app-frame.is-open .pin-sidebar-toggle{left:min(300px,calc(85vw + 10px))}}
-.bl-dashboard-sidebar-toggle{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border:1px solid var(--dash-border-strong);border-radius:8px;background:var(--dash-panel);color:var(--dash-text);font-size:21px;line-height:1;cursor:pointer}
-.bl-dashboard-shell.sidebar-closed{grid-template-columns:0 minmax(0,1fr) 286px}
-.bl-dashboard-shell.sidebar-closed>.bl-sidebar{display:none}
-.bl-dashboard-shell.sidebar-closed>.bl-main-column{grid-column:2}
-@media(max-width:1100px){.bl-dashboard-shell.sidebar-closed{grid-template-columns:0 minmax(0,1fr)} }
-@media(max-width:900px){.bl-dashboard-shell.sidebar-closed{display:block}.bl-dashboard-shell.sidebar-closed>.bl-sidebar{display:none}}
-.pin-shared-sidebar .bl-brand{display:flex;align-items:center;gap:10px;padding:0 8px 34px;color:var(--dash-text);font-size:13px;font-weight:800;letter-spacing:.04em}
-.pin-shared-sidebar .bl-brand img{width:42px;height:42px;object-fit:contain}
-.pin-shared-sidebar .bl-brand b{display:block;color:var(--pin-accent);font-size:10px;letter-spacing:.12em}

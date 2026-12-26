@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { Bell, MessageCircle, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { categoryFor, isQuietNow } from "@/lib/notification-rules";
+import { syncPush } from "@/lib/push-client";
 
 type Preferences = {
   enabled_categories: Record<string, boolean>;
@@ -11,80 +14,146 @@ type Preferences = {
   quiet_start: string | null;
   quiet_end: string | null;
 };
+type Notice = { id: string; event_type: string; title: string; body: string; href: string | null };
 
-const categoryFor = (eventType: string) => {
-  if (eventType.includes("collab")) return "collaboration";
-  if (eventType.includes("change") || eventType.includes("contribution") || eventType.includes("pull")) return "contributions";
-  if (eventType.includes("message")) return "messages";
-  if (eventType.includes("announcement")) return "announcements";
-  if (eventType === "project_created" || eventType === "project_published") return "project_published";
-  if (eventType.includes("project") || eventType.includes("update")) return "project_updated";
-  return "announcements";
+const defaults: Preferences = {
+  enabled_categories: {}, in_app_enabled: true, desktop_enabled: false, sound_enabled: true,
+  quiet_start: null, quiet_end: null,
 };
 
-function isQuietNow(start: string | null, end: string | null) {
-  if (!start || !end) return false;
-  const now = new Date();
-  const current = now.getHours() * 60 + now.getMinutes();
-  const toMinutes = (v: string) => {
-    const [h, m] = v.split(":").map(Number);
-    return h * 60 + m;
+// Browsers only allow sound after the person has interacted with the page,
+// so one audio context is created and unlocked on the first click or key press.
+let audio: AudioContext | null = null;
+function unlockAudio() {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === "suspended") void audio.resume();
+  } catch { /* Audio is optional. */ }
+}
+async function chime() {
+  unlockAudio();
+  if (!audio) return;
+  try {
+    if (audio.state === "suspended") await audio.resume();
+    [[880, 0], [1174.7, 0.13]].forEach(([frequency, delay]) => {
+      const start = audio!.currentTime + delay;
+      const oscillator = audio!.createOscillator();
+      const gain = audio!.createGain();
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.14, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.3);
+      oscillator.connect(gain); gain.connect(audio!.destination);
+      oscillator.start(start); oscillator.stop(start + 0.3);
+    });
+  } catch { /* Audio is browser-controlled. */ }
+}
+
+async function showDesktop(notice: Notice, silent: boolean) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const options = {
+    body: notice.body || "You have a new Phoenix notification.",
+    icon: "/phoenix-mark.webp",
+    tag: `phoenix-${notice.id}`, // same tag as the push copy, so it never appears twice
+    silent,
+    data: { href: notice.href },
   };
-  const a = toMinutes(start), b = toMinutes(end);
-  return a <= b ? current >= a && current < b : current >= a || current < b;
+  try {
+    const registration = await navigator.serviceWorker?.getRegistration("/");
+    if (registration) return await registration.showNotification(notice.title, options);
+    const popup = new Notification(notice.title, options);
+    popup.onclick = () => { window.focus(); if (notice.href) window.location.href = notice.href; };
+  } catch (error) {
+    console.warn("[Phoenix] Desktop notification failed", error);
+  }
 }
 
 export default function NotificationRuntime() {
+  const [toasts, setToasts] = useState<Notice[]>([]);
+  const dismiss = useCallback((id: string) => setToasts((list) => list.filter((t) => t.id !== id)), []);
+
   useEffect(() => {
+    window.addEventListener("pointerdown", unlockAudio);
+    window.addEventListener("keydown", unlockAudio);
+    return () => {
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("keydown", unlockAudio);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (window.self !== window.top) return; // embedded previews must not alert a second time
     const supabase = createClient();
     let channel: ReturnType<typeof supabase.channel> | null = null;
     let active = true;
+    const timers: number[] = [];
+
+    const loadPrefs = async (userId: string) => {
+      const { data } = await supabase.from("notification_preferences")
+        .select("enabled_categories,in_app_enabled,desktop_enabled,sound_enabled,quiet_start,quiet_end")
+        .eq("user_id", userId).maybeSingle();
+      return (data || defaults) as Preferences;
+    };
 
     const start = async () => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!active || !user) return;
+
+      // Register this device for closed-app delivery if alerts were already allowed.
+      void loadPrefs(user.id).then((prefs) => { if (prefs.desktop_enabled) void syncPush(); });
+
       channel = supabase.channel(`phoenix-desktop-alerts-${user.id}`)
         .on("postgres_changes", {
           event: "INSERT", schema: "public", table: "notifications",
           filter: `recipient_id=eq.${user.id}`,
         }, async (payload) => {
-          const notice = payload.new as { event_type?: string; title?: string; body?: string; href?: string };
-          const { data } = await supabase.from("notification_preferences")
-            .select("enabled_categories,in_app_enabled,desktop_enabled,sound_enabled,quiet_start,quiet_end")
-            .eq("user_id", user.id).maybeSingle();
-          const prefs = (data || {
-            enabled_categories: { project_published: true, project_updated: true, collaboration: true, contributions: true, messages: true, announcements: true },
-            in_app_enabled: true, desktop_enabled: false, sound_enabled: false,
-            quiet_start: null, quiet_end: null,
-          }) as Preferences;
-          const category = categoryFor(notice.event_type || "");
-          if (prefs.enabled_categories?.[category] === false || isQuietNow(prefs.quiet_start, prefs.quiet_end)) return;
+          const notice = payload.new as Notice;
 
-          if (prefs.desktop_enabled && typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-            const n = new Notification(notice.title || "Phoenix update", {
-              body: notice.body || "You have a new Phoenix notification.",
-              icon: "/phoenix-mark.webp",
-              tag: `phoenix-${notice.event_type || "update"}`,
-            });
-            if (notice.href) n.onclick = () => { window.focus(); window.location.href = notice.href!; };
+          // Already reading this chat: mark it seen instead of alerting.
+          const openChat = document.documentElement.dataset.activeChat;
+          if (openChat && notice.href === `/messages?chat=${openChat}` && document.hasFocus()) {
+            await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", notice.id);
+            return;
           }
-          if (prefs.sound_enabled) {
+
+          const prefs = await loadPrefs(user.id);
+          if (!active) return;
+          if (prefs.enabled_categories?.[categoryFor(notice.event_type || "")] === false) return;
+          if (isQuietNow(prefs.quiet_start, prefs.quiet_end)) return;
+
+          if (prefs.in_app_enabled) {
+            setToasts((list) => [...list.filter((t) => t.id !== notice.id), notice].slice(-3));
+            timers.push(window.setTimeout(() => dismiss(notice.id), 7000));
+          }
+          if (prefs.desktop_enabled) void showDesktop(notice, !prefs.sound_enabled || prefs.in_app_enabled);
+          if (prefs.sound_enabled && prefs.in_app_enabled) {
+            // With several tabs open, only the first one to get here plays the sound.
+            let first = true;
             try {
-              const Ctx = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-              if (Ctx) {
-                const ctx = new Ctx(); const oscillator = ctx.createOscillator(); const gain = ctx.createGain();
-                oscillator.connect(gain); gain.connect(ctx.destination); oscillator.frequency.value = 660;
-                gain.gain.setValueAtTime(0.045, ctx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
-                oscillator.start(); oscillator.stop(ctx.currentTime + 0.12);
-                oscillator.onended = () => void ctx.close();
-              }
-            } catch { /* Audio is optional and browser-controlled. */ }
+              first = localStorage.getItem("pin-last-chime") !== notice.id;
+              localStorage.setItem("pin-last-chime", notice.id);
+            } catch { /* storage unavailable */ }
+            if (first) void chime();
           }
         }).subscribe();
     };
     void start();
-    return () => { active = false; if (channel) void supabase.removeChannel(channel); };
-  }, []);
-  return null;
+    return () => {
+      active = false;
+      timers.forEach((t) => window.clearTimeout(t));
+      if (channel) void supabase.removeChannel(channel);
+    };
+  }, [dismiss]);
+
+  if (!toasts.length) return null;
+  return <div className="pin-toast-stack" aria-live="polite">
+    {toasts.map((toast) => (
+      <div className="pin-toast" key={toast.id}>
+        <a href={toast.href || "/notifications"}>
+          <span className="pin-toast-icon">{toast.event_type.includes("message") ? <MessageCircle size={18} /> : <Bell size={18} />}</span>
+          <span className="pin-toast-copy"><strong>{toast.title}</strong><small>{toast.body}</small></span>
+        </a>
+        <button type="button" onClick={() => dismiss(toast.id)} aria-label="Dismiss notification"><X size={15} /></button>
+      </div>
+    ))}
+  </div>;
 }

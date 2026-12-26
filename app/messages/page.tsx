@@ -456,6 +456,30 @@ export default function MessagesPage() {
   });
 
 
+  // Opened from a notification: /messages?chat=<conversation id>.
+  const handledChat = useRef(false);
+  useEffect(() => {
+    const target = new URLSearchParams(window.location.search).get("chat");
+    if (!target || !user || loading || handledChat.current) return;
+    handledChat.current = true;
+    window.history.replaceState(null, "", "/messages");
+    void supabase.from("conversations").select("*").eq("id", target).maybeSingle().then(({ data }) => {
+      const conversation = data as Conversation | null;
+      if (!conversation) return;
+      const project = projects.find((p) => p.id === conversation.project_id) || null;
+      setActiveProject(conversation.type === "project" ? project : null);
+      setTab(conversation.type === "project" ? "project" : "direct");
+      setActiveConversation(conversation);
+    });
+  }, [supabase, user, loading, projects]);
+
+  // Lets the notification runtime stay quiet for the chat you are reading.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (activeConversation?.id) root.dataset.activeChat = activeConversation.id;
+    return () => { delete root.dataset.activeChat; };
+  }, [activeConversation?.id]);
+
   const openProjectDiscussion = async (project: Project) => {
     if (!user) {
       setError("Please sign in to open a project discussion.");

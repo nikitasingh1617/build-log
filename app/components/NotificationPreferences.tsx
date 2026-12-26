@@ -7,13 +7,14 @@ import {
   Users, type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { syncPush } from "@/lib/push-client";
 
 const categories: { key: string; title: string; description: string; Icon: LucideIcon }[] = [
   { key: "project_published", title: "New public projects", description: "When a new showcase project is published.", Icon: Sparkles },
   { key: "project_updated", title: "Project updates", description: "Changes to projects you follow.", Icon: FolderKanban },
   { key: "collaboration", title: "Collaboration requests", description: "Requests, acceptances and collaboration decisions.", Icon: Users },
   { key: "contributions", title: "Contributions & pull requests", description: "New submissions and review or merge decisions.", Icon: GitPullRequest },
-  { key: "messages", title: "Messages", description: "New direct or project messages when an event creates an alert.", Icon: MessageCircle },
+  { key: "messages", title: "Messages", description: "New direct, group and project messages.", Icon: MessageCircle },
   { key: "announcements", title: "Platform announcements", description: "Important Phoenix-wide notices.", Icon: Megaphone },
 ];
 
@@ -27,14 +28,15 @@ type Prefs = {
 };
 const defaults: Prefs = {
   enabled_categories: Object.fromEntries(categories.map(({ key }) => [key, true])),
-  in_app_enabled: true, desktop_enabled: false, sound_enabled: false,
+  in_app_enabled: true, desktop_enabled: false, sound_enabled: true,
   quiet_start: "", quiet_end: "",
 };
 
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return <button type="button" role="switch" aria-checked={checked} aria-label={label}
     onClick={() => onChange(!checked)} className={`pin-notice-switch${checked ? " is-on" : ""}`}>
-    <span />
+    <span className="pin-notice-switch-state" aria-hidden="true">{checked ? "On" : "Off"}</span>
+    <span className="pin-notice-switch-track" aria-hidden="true"><span className="pin-notice-switch-knob" /></span>
   </button>;
 }
 
@@ -63,7 +65,7 @@ export default function NotificationPreferences() {
         enabled_categories: { ...defaults.enabled_categories, ...(row.enabled_categories || {}) },
         in_app_enabled: row.in_app_enabled ?? true,
         desktop_enabled: row.desktop_enabled ?? false,
-        sound_enabled: row.sound_enabled ?? false,
+        sound_enabled: row.sound_enabled ?? true,
         quiet_start: row.quiet_start?.slice(0, 5) || "",
         quiet_end: row.quiet_end?.slice(0, 5) || "",
       });
@@ -103,29 +105,34 @@ export default function NotificationPreferences() {
     const next = { ...prefs, desktop_enabled: result === "granted" };
     setPrefs(next); setDirty(true);
     if (result === "granted") {
-      setStatus("Browser permission granted. Save your preferences to keep this setting.");
       await save(next);
+      const push = await syncPush();
+      setStatus(push.ok ? "Alerts are on, including when Phoenix is closed." : `Alerts are on while Phoenix is open. Closed-app delivery is not ready: ${push.reason}`);
     } else {
       setStatus("Permission wasn't granted. You can change it in your browser's site settings.");
     }
   }
 
-  function testDesktop() {
+  async function testDesktop() {
     if (!("Notification" in window) || Notification.permission !== "granted") {
       setStatus("Allow desktop notifications first."); return;
     }
-    new Notification("Phoenix notification test", {
-      body: "Desktop notifications are working while Phoenix is open.",
-      icon: "/phoenix-mark.webp",
-    });
-    setStatus("Test notification sent.");
+    const options = { body: "Desktop notifications are working.", icon: "/phoenix-mark.webp" };
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration("/");
+      if (registration) await registration.showNotification("Phoenix notification test", options);
+      else new Notification("Phoenix notification test", options);
+      setStatus("Test sent. If nothing appeared, allow notifications for your browser in your computer's settings and turn off Do Not Disturb.");
+    } catch {
+      setStatus("This browser blocked the test notification.");
+    }
   }
 
   const quietInvalid = Boolean(prefs.quiet_start) !== Boolean(prefs.quiet_end);
   const delivery = [
-    { key: "in_app_enabled" as const, title: "In-app notifications", detail: "Keep alerts in your Phoenix notification centre.", Icon: Bell },
-    { key: "desktop_enabled" as const, title: "Desktop notifications", detail: "Show browser alerts while Phoenix is open.", Icon: Monitor },
-    { key: "sound_enabled" as const, title: "Notification sound", detail: "Play a short tone when a new alert arrives.", Icon: Volume2 },
+    { key: "in_app_enabled" as const, title: "In-app notifications", detail: "Pop alerts down from the top of the screen inside Phoenix.", Icon: Bell },
+    { key: "desktop_enabled" as const, title: "Desktop notifications", detail: "Show system pop-ups, even when Phoenix is closed.", Icon: Monitor },
+    { key: "sound_enabled" as const, title: "Notification sound", detail: "Play a chime when a new alert arrives.", Icon: Volume2 },
   ];
 
   return <section className="pin-notifications-settings" aria-labelledby="notice-settings-title">
@@ -189,7 +196,7 @@ export default function NotificationPreferences() {
 
     <footer className="pin-notice-footer">
       <div className="pin-notice-status" role="status" aria-live="polite">{status}
-        <small>Desktop alerts work while Phoenix is open. Background push while the browser is closed isn&apos;t configured yet.</small>
+        <small>Press &quot;Allow alerts&quot; once on each device. If your browser is fully quit, alerts arrive when it next runs, unless it is allowed to run in the background.</small>
       </div>
       <button type="button" className="pin-notice-save" onClick={() => void save()} disabled={!userId || saving || quietInvalid || !dirty}>
         <Save size={16}/>{saving ? "Saving…" : "Save preferences"}

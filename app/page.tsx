@@ -4,13 +4,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
-  Bell,
   Code2,
-  Compass,
   Flame,
   Gamepad2,
   Github,
-  MessageCircle,
   Moon,
   Plus,
   RefreshCw,
@@ -21,11 +18,10 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { Settings } from "lucide-react";
-import Brand from "./components/Brand";
+import { MenuButton } from "./components/AppShell";
 import CollabNotice from "./components/CollabNotice";
 import UnreadNotice from "./components/UnreadNotice";
-import { Badge, useUnread } from "./messages/extras";
+import { useUnread } from "./messages/extras";
 import { createClient } from "@/lib/supabase/client";
 import ProjectCard from "./components/ProjectCard";
 
@@ -151,7 +147,6 @@ export default function Home() {
   const [error, setError] = useState("");
   const [dark, setDark] = useState(true);
   const [showIntro, setShowIntro] = useState(false);
-  const [dashboardSidebarOpen, setDashboardSidebarOpen] = useState(true);
 
   // Dark mode is the default. A saved light preference is still respected.
   useEffect(() => {
@@ -480,59 +475,11 @@ export default function Home() {
         </div>
       )}
 
-      <div className={`bl-dashboard-shell ${dashboardSidebarOpen ? "sidebar-open" : "sidebar-closed"}`}>
-        {/* Left workspace navigation */}
-        <aside className="bl-sidebar">
-          <Brand />
-
-          <div className="bl-nav-label">WORKSPACE</div>
-          <nav className="bl-nav">
-            <Link className="active" href="/"><Compass size={17} />Dashboard</Link>
-            <Link href="/arcade"><Gamepad2 size={17} />Phoenix Arcade</Link>
-            <a href="/explore"><Search size={17} />Explore</a>
-            <a href="/messages"><MessageCircle size={17} />Messages<Badge n={unreadTotal} /></a>
-            <Link href="/notifications"><Bell size={17} />Notifications</Link>
-            <Link href="/updates"><Sparkles size={17} />All Updates</Link>
-            <a href="/leaderboard"><Trophy size={17} />Leaderboard</a>
-            <a href="#activity"><Zap size={17} />Build stream</a>
-            <a href="/about"><Compass size={17} />About PIN</a>
-            <a href="/settings"><Settings size={17} />Settings</a>
-          </nav>
-
-          <div className="bl-sidebar-divider" />
-          <div className="bl-nav-label">CREATE</div>
-          <a href="/submit" className="bl-sidebar-submit">
-            <span className="bl-submit-icon"><Plus size={17} /></span>
-            <span className="bl-submit-copy"><b>Create a project</b><small>Share what you&apos;re building</small></span>
-            <ArrowUpRight size={15} className="bl-submit-arrow" />
-          </a>
-
-          <div className="bl-sidebar-bottom">
-            {user ? (
-              <a
-                href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`}
-                className="bl-account"
-              >
-                <span className="bl-account-avatar">
-                  {profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : (profile?.username || user.user_metadata?.user_name || "B").slice(0, 1).toUpperCase()}
-                </span>
-                <span><b>{profile?.full_name || profile?.username || "Your account"}</b><small>View profile</small></span>
-                <ArrowUpRight size={14} />
-              </a>
-            ) : (
-              <a href="/auth" className="bl-account bl-account-guest">
-                <span className="bl-account-avatar">PIN</span>
-                <span><b>Join Phoenix Innovation Hub</b><small>Sign in with GitHub</small></span>
-                <ArrowUpRight size={14} />
-              </a>
-            )}
-          </div>
-        </aside>
-
+      <div className="bl-dashboard-shell">
         {/* Main workspace */}
         <div className="bl-main-column">
           <header className="bl-topbar">
-            <button type="button" className="bl-dashboard-sidebar-toggle" onClick={() => setDashboardSidebarOpen(v => !v)} aria-label={dashboardSidebarOpen ? "Close sidebar" : "Open sidebar"} aria-expanded={dashboardSidebarOpen}>{dashboardSidebarOpen ? "‹" : "☰"}</button>
+            <MenuButton />
             <div className="bl-topbar-search">
               <Search size={17} />
               <input

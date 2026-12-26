@@ -14,15 +14,19 @@ export function useUnread(supabase: SupabaseClient, userId?: string, activeId?: 
     const channel = supabase.channel(`unread-${userId}-${Math.random()}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => setTick((t) => t + 1))
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [supabase, userId]);
+    const refresh = () => { if (!activeId) setTick((t) => t + 1); };
+    window.addEventListener("pin-chat-read", refresh);
+    return () => { window.removeEventListener("pin-chat-read", refresh); void supabase.removeChannel(channel); };
+  }, [supabase, userId, activeId]);
   useEffect(() => {
     if (!userId) return;
     (async () => {
       if (activeId) await supabase.from("conversation_reads").upsert({ user_id: userId, conversation_id: activeId, last_read_at: new Date().toISOString() });
       if (activeId) await supabase.from("conversation_reads").update({ hidden: false }).eq("user_id", userId).eq("conversation_id", activeId);
+      if (activeId) await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("recipient_id", userId).eq("href", `/messages?chat=${activeId}`).is("read_at", null);
       const { data } = await supabase.rpc("unread_counts");
       setUnread(Object.fromEntries(((data || []) as { conversation_id: string; total: number }[]).map((r) => [r.conversation_id, Number(r.total)])));
+      if (activeId) window.dispatchEvent(new Event("pin-chat-read"));
     })();
   }, [supabase, userId, activeId, seen, tick]);
   return unread;

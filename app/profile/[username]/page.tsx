@@ -27,6 +27,7 @@ import {
   Check,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { forgetPush } from "@/lib/push-client";
 
 type Profile = {
   id: string;
@@ -243,6 +244,7 @@ export default function ProfilePage() {
 
     try {
       // Clears the Supabase session and the sb-*-auth-token cookies in the browser.
+      await forgetPush();
       const { error: signOutError } = await supabase.auth.signOut({
         scope: "local",
       });

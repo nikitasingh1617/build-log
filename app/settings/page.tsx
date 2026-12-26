@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { applyTheme, useTheme } from "@/lib/theme";
 import { ArrowUpRight, Check, LogOut, Moon, Sun } from "lucide-react";
+import { forgetPush } from "@/lib/push-client";
 import NotificationPreferences from "../components/NotificationPreferences";
 
 const fields = [["full_name", "Full name"], ["campus", "Campus"], ["bio", "Bio"]] as const;
@@ -50,6 +51,7 @@ export default function SettingsPage() {
 
   async function signOut(scope: "local" | "global") {
     setBusy(true);
+    await forgetPush();
     const { error } = await createClient().auth.signOut({ scope });
     if (error) {
       setMessage(error.message);

@@ -148,3 +148,39 @@ self.addEventListener("fetch", event => {
     })());
   }
 });
+
+
+// Background push: runs even when no Phoenix tab is open.
+self.addEventListener("push", event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) {}
+  event.waitUntil((async () => {
+    // A focused Phoenix window already handles the alert itself (see NotificationRuntime).
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (windows.some(client => client.focused)) return;
+    await self.registration.showNotification(data.title || "Phoenix update", {
+      body: data.body || "You have a new Phoenix notification.",
+      icon: "/phoenix-mark.webp",
+      tag: `phoenix-${data.id || "update"}`,
+      silent: Boolean(data.silent),
+      data: { href: data.href || "/notifications" }
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  let target = new URL(event.notification.data?.href || "/notifications", self.location.origin);
+  if (target.origin !== self.location.origin) target = new URL("/notifications", self.location.origin);
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      try {
+        await client.focus();
+        await client.navigate(target.href);
+        return;
+      } catch (_) {}
+    }
+    await self.clients.openWindow(target.href);
+  })());
+});
