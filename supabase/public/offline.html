@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10041d">
+<title>Phoenix — Offline Arcade</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,Arial,sans-serif;background:#100b18;color:#fff}
+body{padding:clamp(10px,2vw,22px);background:radial-gradient(ellipse at 50% 0%,#45204e 0,transparent 48%),#100b18}
+main{width:min(1180px,100%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px}
+.brand{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:900;letter-spacing:.12em}.mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ff8a2b88;border-radius:10px;background:#ff7b001c;color:#ffac42;font-size:19px}
+.actions{display:flex;align-items:center;gap:8px}.status{font-size:9px;font-weight:900;letter-spacing:.12em;color:#ffc16e}.btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid #ffffff25;border-radius:9px;background:#21182b;color:#fff;text-decoration:none;font-size:10px;font-weight:850}
+.intro{margin:8px 2px 12px}.intro h1{margin:0;font-size:clamp(24px,4vw,35px);line-height:1.08;letter-spacing:-.04em}.intro h1 em{color:#ffad50;font-style:normal}.intro p{margin:6px 0 0;color:#c5b8ce;font-size:11px}
+.game-frame{height:min(690px,calc(100dvh - 165px));min-height:350px;overflow:hidden;border:1px solid #ff8a2b;border-radius:16px;background:#08030f;box-shadow:0 0 32px #ff6b2525,0 18px 55px #0008}
+.game-frame iframe{display:block;width:100%;height:100%;border:0;background:#10041d}
+.note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;color:#b9adc3;font-size:10px}.note strong{color:#ffb85b}
+@media(max-width:600px){body{padding:10px}.top{align-items:flex-start}.status{display:none}.game-frame{height:calc(100dvh - 145px);min-height:300px;border-radius:12px}.note{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body><main>
+<header class="top"><div class="brand"><span class="mark">🔥</span> PHOENIX OFFLINE MODE</div><div class="actions"><span class="status">● ORIGINAL GAME · READY</span><a class="btn" href="/">TRY PHOENIX AGAIN ↗</a></div></header>
+<section class="intro"><h1>Your connection flew away.<br><em>Your Phoenix didn't.</em></h1><p>Keep playing your original Phoenix: Sky Hunter while you reconnect.</p></section>
+<section class="game-frame" aria-label="Phoenix Sky Hunter game">
+<iframe title="Phoenix: Sky Hunter" src="/games/phoenix-coin/index.html" allow="autoplay; fullscreen"></iframe>
+</section>
+<footer class="note"><span><strong>PHOENIX: SKY HUNTER</strong> · Original game, original controls and artwork.</span><span>WASD / Arrow keys · P to pause</span></footer>
+</main></body></html>

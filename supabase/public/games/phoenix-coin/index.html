@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    >
+
+    <title>Phoenix: Sky Hunter</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="embed.css">
+
+</head>
+
+
+<body>
+
+
+    <!-- =========================
+         ROTATE PHONE MESSAGE
+    ========================== -->
+
+    <div id="rotate-message">
+
+        <div class="rotate-icon">
+            📱
+        </div>
+
+        <h2>
+            ROTATE YOUR PHONE
+        </h2>
+
+        <p>
+            Phoenix: Sky Hunter is best
+            played in landscape mode.
+        </p>
+
+        <div class="rotate-arrow">
+            🔄
+        </div>
+
+    </div>
+
+
+
+    <!-- =========================
+         GAME
+    ========================== -->
+
+    <main id="game-container">
+
+
+        <!-- =========================
+             HUD
+        ========================== -->
+
+        <div id="hud">
+
+            <div class="hud-item">
+                🪙
+                <span>Score</span>
+                <strong id="score">0</strong>
+            </div>
+
+
+            <div class="hud-item">
+                ❤️
+                <span>Lives</span>
+                <strong id="lives">3</strong>
+            </div>
+
+
+            <div class="hud-item">
+                🔥
+                <span>Level</span>
+                <strong id="level">1</strong>
+            </div>
+
+
+            <div class="hud-item combo">
+                ⚡
+                <span>Combo</span>
+                <strong id="combo">0</strong>
+            </div>
+
+        </div>
+
+
+
+        <!-- =========================
+             CANVAS
+        ========================== -->
+
+        <canvas id="gameCanvas"></canvas>
+
+
+
+        <!-- =========================
+             START SCREEN
+        ========================== -->
+
+        <section
+            id="start-screen"
+            class="screen"
+        >
+
+            <div class="title-fire">
+                🔥
+            </div>
+
+            <h1>PHOENIX</h1>
+
+            <h2>SKY HUNTER</h2>
+
+            <p>
+                Fly through the ancient skies,
+                collect treasures and survive
+                the Inferno.
+            </p>
+
+
+            <div class="controls">
+
+                <h3>🎮 CONTROLS</h3>
+
+                <p>
+                    <strong>W A S D</strong>
+                    or
+                    <strong>Arrow Keys</strong>
+                </p>
+
+                <p>
+                    🦅 Move the Phoenix
+                </p>
+
+                <p>
+                    <strong>P</strong> — Pause
+                </p>
+
+                <p class="mobile-control">
+                    📱 On mobile — drag your finger
+                    to fly
+                </p>
+
+            </div>
+
+
+            <div class="warning">
+
+                ⚠️ The longer you survive,
+                the harder it gets!
+
+            </div>
+
+
+            <button id="start-button">
+
+                🔥 START FLIGHT
+
+            </button>
+
+        </section>
+
+
+
+        <!-- =========================
+             GAME OVER
+        ========================== -->
+
+        <section
+            id="game-over-screen"
+            class="screen hidden"
+        >
+
+            <div class="game-over-icon">
+                💀
+            </div>
+
+            <h1>FLIGHT OVER</h1>
+
+            <p>
+                The Inferno has claimed
+                the Phoenix.
+            </p>
+
+
+            <div class="final-score">
+
+                SCORE
+
+                <strong id="final-score">
+                    0
+                </strong>
+
+            </div>
+
+
+            <button id="restart-button">
+
+                🔄 FLY AGAIN
+
+            </button>
+
+        </section>
+
+
+
+        <!-- =========================
+             PAUSE
+        ========================== -->
+
+        <div
+            id="pause-message"
+            class="hidden"
+        >
+
+            <div>
+                ⏸️
+            </div>
+
+            <strong>
+                PAUSED
+            </strong>
+
+            <small>
+                Press P to continue
+            </small>
+
+        </div>
+
+
+
+        <!-- =========================
+             LEVEL MESSAGE
+        ========================== -->
+
+        <div
+            id="level-message"
+            class="hidden"
+        >
+
+            <span>
+                🔥
+            </span>
+
+            <strong>
+                LEVEL UP!
+            </strong>
+
+            <small id="level-text">
+                LEVEL 2
+            </small>
+
+        </div>
+
+
+
+        <!-- =========================
+             COMBO MESSAGE
+        ========================== -->
+
+        <div
+            id="combo-message"
+            class="hidden"
+        >
+
+            🔥 COMBO x
+
+            <span id="combo-popup">
+                5
+            </span>
+
+        </div>
+
+
+    </main>
+
+
+
+    <!-- =========================
+         INSTRUCTIONS
+    ========================== -->
+
+    <div id="instructions">
+
+        <span>
+            🕹️
+            <strong>WASD / Arrows</strong>
+            Move
+        </span>
+
+        <span>
+            🪙
+            Catch treasures
+        </span>
+
+        <span>
+            ⚠️
+            Dodge obstacles
+        </span>
+
+        <span>
+            P
+            Pause
+        </span>
+
+    </div>
+
+
+
+    <script src="game.js"></script>
+
+</body>
+
+</html>

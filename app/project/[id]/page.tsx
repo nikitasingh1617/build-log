@@ -413,7 +413,7 @@ export default function ProjectDetailsPage() {
                       )}
                       {maker?.bio && <p className={`mt-4 text-xs leading-5 ${muted}`}>{maker.bio}</p>}
                       {maker?.campus && <p className={`mt-3 text-xs ${muted}`}>{maker.campus}</p>}
-                      {maker && <p className="mt-4 text-xs font-bold text-orange-300">{maker.rep_points || 0} XP</p>}
+                      {maker && <p className="mt-4 text-xs font-bold text-orange-300">{maker.rep_points || 0} reputation points</p>}
                     </div>
 
                     <div className={`rounded-2xl border ${border} ${panel} p-5`}>
@@ -469,7 +469,7 @@ export default function ProjectDetailsPage() {
         </div>
       </div>
       {project && <ProjectMedia project={project} />}
-      {project && (project.sharing_mode === "open_source" || project.collab_status === "open" || user?.id === project.author_id) && <Collab project={project} />}
+      {(project?.sharing_mode === "open_source" || project?.collab_status === "open") && <Collab project={project} />}
     </main>
   );
 }

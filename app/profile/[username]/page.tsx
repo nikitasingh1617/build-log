@@ -6,7 +6,6 @@ import type { FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import ProjectCards from "@/app/components/ProjectCards";
-import XpPanel from "@/app/components/XpPanel";
 import {
   Github,
   ArrowUpRight,
@@ -455,7 +454,7 @@ export default function ProfilePage() {
       bg: "bg-amber-500/10",
     },
     {
-      label: "XP",
+      label: "Reputation",
       value: profile.rep_points || 0,
       icon: Trophy,
       color: "text-orange-400",
@@ -612,8 +611,6 @@ export default function ProfilePage() {
             );
           })}
         </section>
-
-        <XpPanel userId={profile.id} own={isOwner} />
 
         {/* Contribution activity */}
         <section className={`mb-10 rounded-2xl border ${panel} p-5 sm:p-7`}>
