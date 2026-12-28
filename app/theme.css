@@ -835,3 +835,7 @@ html[data-theme="light"] .pin-xp-recent-total strong, html[data-theme="light"] .
   .pin-xp-rules summary { padding:15px 17px; }
   .pin-xp-rules-grid { grid-template-columns:1fr; padding:0 17px 17px; }
 }
+
+/* Inbox fills the screen */
+.pin-chat-wrap { padding:16px; max-width:none; }
+@media (min-width:1024px) { .pin-chat-grid { height:calc(100dvh - 32px); } }

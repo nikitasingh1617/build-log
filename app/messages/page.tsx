@@ -482,6 +482,20 @@ export default function MessagesPage() {
     });
   }, [supabase, user, loading, projects]);
 
+  // On wide screens, open straight to the chat with the newest message.
+  const openedLatest = useRef(false);
+  useEffect(() => {
+    if (!user || loading || openedLatest.current || !conversations.length) return;
+    openedLatest.current = true;
+    const query = new URLSearchParams(window.location.search);
+    if (query.has("chat") || query.has("with") || !window.matchMedia("(min-width: 1024px)").matches) return;
+    const ids = conversations.filter((c) => c.type !== "project").map((c) => c.id);
+    void supabase.from("messages").select("conversation_id").in("conversation_id", ids).order("created_at", { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
+      const latest = conversations.find((c) => c.id === data?.conversation_id);
+      if (latest) setActiveConversation((current) => current || latest);
+    });
+  }, [supabase, user, loading, conversations]);
+
   // Lets the notification runtime stay quiet for the chat you are reading.
   useEffect(() => {
     const root = document.documentElement;
@@ -627,25 +641,7 @@ export default function MessagesPage() {
       className="pin-adapt pin-chat min-h-screen bg-[var(--dash-bg)] text-[var(--dash-text)]"
     >
       <div className="pin-chat-wrap mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-7">
-        <header className="mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            
-
-            <h1 className="mt-3 text-3xl font-black tracking-tight">
-              Your conversations
-              <span className="text-orange-300">.</span>
-            </h1>
-
-            <p className="mt-1 text-sm text-slate-400">
-              Meet builders, exchange ideas, and make things together.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 rounded-xl border border-[var(--dash-border)] bg-white/[0.04] px-3 py-2 text-xs text-slate-400">
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-            Phoenix Innovation Hub community
-          </div>
-        </header>
+        <h1 className="sr-only">Messages</h1>
 
         {error && (
           <div className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-300">

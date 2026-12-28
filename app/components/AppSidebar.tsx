@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Bell, Compass, Gamepad2, Info, MessageCircle, Plus, Search, Settings, Sparkles, Trophy, Zap } from "lucide-react";
+import { ArrowUpRight, Bell, Compass, Gamepad2, Info, MessageCircle, Plus, Search, Settings, Trophy, Zap } from "lucide-react";
 import Brand from "./Brand";
 import { Badge, useUnread } from "../messages/extras";
+import { useAlerts } from "@/lib/use-alerts";
 import { createClient } from "@/lib/supabase/client";
 
 type Account = { id: string; githubName: string; username: string | null; full_name: string | null; avatar_url: string | null };
@@ -16,7 +17,6 @@ const links = [
   { href: "/explore", label: "Explore", Icon: Search },
   { href: "/messages", label: "Messages", Icon: MessageCircle },
   { href: "/notifications", label: "Notifications", Icon: Bell },
-  { href: "/updates", label: "All Updates", Icon: Sparkles },
   { href: "/leaderboard", label: "Leaderboard", Icon: Trophy },
   { href: "/stream", label: "Community", Icon: Zap },
   { href: "/about", label: "About PIN", Icon: Info },
@@ -28,6 +28,8 @@ export default function AppSidebar() {
   const supabase = useMemo(() => createClient(), []);
   const [account, setAccount] = useState<Account | null>(null);
   const unreadTotal = Object.values(useUnread(supabase, account?.id)).reduce((a, b) => a + b, 0);
+
+  const alerts = useAlerts(account?.id);
 
   useEffect(() => {
     let alive = true;
@@ -55,6 +57,7 @@ export default function AppSidebar() {
           <Link key={href} href={href} className={pathname === href ? "active" : undefined}>
             <Icon size={17} />{label}
             {href === "/messages" && <Badge n={unreadTotal} />}
+            {href === "/notifications" && <Badge n={alerts} />}
           </Link>
         ))}
       </nav>
