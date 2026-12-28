@@ -839,3 +839,6 @@ html[data-theme="light"] .pin-xp-recent-total strong, html[data-theme="light"] .
 /* Inbox fills the screen */
 .pin-chat-wrap { padding:16px; max-width:none; }
 @media (min-width:1024px) { .pin-chat-grid { height:calc(100dvh - 32px); } }
+
+/* Leaderboard rows must fit narrow phones */
+@media (max-width:480px) { .pin-rank-row { min-width:0; max-width:100%; grid-template-columns:auto minmax(0,1fr) auto; gap:8px; } .pin-rank-row > * { min-width:0; overflow-wrap:anywhere; } .pin-rank-row > svg:last-child { display:none; } }

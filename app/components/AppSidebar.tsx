@@ -17,6 +17,7 @@ const links = [
   { href: "/explore", label: "Explore", Icon: Search },
   { href: "/messages", label: "Messages", Icon: MessageCircle },
   { href: "/notifications", label: "Notifications", Icon: Bell },
+  { href: "/search", label: "Search", Icon: Search },
   { href: "/updates", label: "All Updates", Icon: Sparkles },
   { href: "/leaderboard", label: "Leaderboard", Icon: Trophy },
   { href: "/stream", label: "Community", Icon: Zap },
