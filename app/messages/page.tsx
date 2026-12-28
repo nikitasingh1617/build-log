@@ -220,7 +220,7 @@ export default function MessagesPage() {
 
           supabase
             .from("profiles")
-            .select("id, username, full_name, avatar_url, bio, github_username, reputation")
+            .select("id, username, full_name, avatar_url, bio, github_username")
             .order("username"),
 
           supabase
