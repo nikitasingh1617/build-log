@@ -1,1404 +1,672 @@
-
 "use client";
 
+import Today from "@/app/components/community/Today";
+import { useConfirm } from "@/app/components/ConfirmProvider";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
-  Hash,
-  Loader2,
-  MessageCircle,
-  MessagesSquare,
+  Code2,
+  Flame,
+  Gamepad2,
+  
+  Moon,
   Plus,
+  RefreshCw,
   Search,
-  Send,
+  Sparkles,
+  Sun,
+  Trophy,
+  Users,
+  Zap,
 } from "lucide-react";
-import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, useUnread } from "./extras";
-import { ChatMenu, useChatState } from "./controls";
-import { useRouter } from "next/navigation";
+import { MenuButton } from "./components/AppShell";
+import CollabNotice from "./components/CollabNotice";
+import UnreadNotice from "./components/UnreadNotice";
+import { useUnread } from "./messages/extras";
 import { createClient } from "@/lib/supabase/client";
-import { useConfirm } from "@/app/components/ConfirmProvider";
+import ProjectCard from "./components/ProjectCard";
 
-type Profile = {
+// Types and helpers can stay in this file or be moved to a types file
+export type Project = {
+  id: string;
+  author_id: string;
+  title: string;
+  tagline: string | null;
+  description: string | null;
+  github_repo_url: string | null;
+  live_demo_url: string | null;
+  thumbnail_url: string | null;
+  tags: string[] | null;
+  collab_status: string | null;
+  campus: string | null;
+  created_at: string;
+  github_language: string | null;
+  github_license_name: string | null;
+  github_license_spdx_id: string | null;
+  sharing_mode: string | null;
+  votes: number;
+  maker: string;
+  username: string;
+  avatar: string | null;
+};
+
+export type Profile = {
   id: string;
   username: string;
   full_name: string | null;
   avatar_url: string | null;
-  bio?: string | null;
-  campus?: string | null;
-  rep_points?: number | null;
-  github_username?: string | null;
-  status_text?: string | null;
+  rep_points: number;
+  projectCount?: number;
+  totalUpvotes?: number;
+  achievementBadges?: string[];
 };
 
-type Conversation = {
-  id: string;
-  type: "direct" | "project" | "group";
-  name?: string | null;
-  project_id: string | null;
-  created_at: string;
+const languageColors: Record<string, string> = {
+  JavaScript: "#f1e05a",
+  TypeScript: "#3178c6",
+  Python: "#3572A5",
+  Java: "#b07219",
+  HTML: "#e34c26",
+  CSS: "#dc2626",
+  Rust: "#dea584",
+  Go: "#00ADD8",
+  C: "#8b949e",
+  "C++": "#f34b7d",
+  PHP: "#4F5D95",
+  Ruby: "#cc342d",
+  Swift: "#F05138",
 };
 
-type Project = {
-  id: string;
-  title: string;
-  author_id: string;
-};
+const accents = [
+  "from-red-600/25 via-amber-500/10 to-transparent",
+  "from-orange-500/20 via-amber-500/10 to-transparent",
+  "from-emerald-500/20 via-orange-500/10 to-transparent",
+  "from-orange-500/20 via-red-500/10 to-transparent",
+];
 
-type ChatAttachment = { path: string; name: string; type: string; size: number; url?: string };
-type ChatMessage = {
-  id: string;
-  conversation_id: string;
-  sender_id: string;
-  content: string;
-  created_at: string;
-  reply_to?: string | null;
-  edited_at?: string | null;
-  reactions?: { user_id: string; emoji: string }[];
-  pins?: { message_id: string; pinned_by: string }[];
-  attachments?: ChatAttachment[];
-};
+// Generates a lightweight, relevant-looking cover locally for projects without
+// an uploaded thumbnail. No third-party image requests or slow remote placeholders.
+function projectArtwork(project: Pick<Project, "title" | "tagline" | "github_language" | "tags">): string {
+  const palettes = [
+    ["#6d4aff", "#11b8c7", "#17112f"],
+    ["#e05b9b", "#7655f5", "#21132f"],
+    ["#12a889", "#4e78ed", "#0d2430"],
+    ["#f08a45", "#d64e75", "#29182a"],
+    ["#438be8", "#24c4b5", "#10243b"],
+  ];
+  const seedText = `${project.title}${project.github_language || ""}${(project.tags || []).join("")}`;
+  let hash = 0;
+  for (let i = 0; i < seedText.length; i++) hash = (hash * 31 + seedText.charCodeAt(i)) | 0;
+  const [a, b, base] = palettes[Math.abs(hash) % palettes.length];
+  const title = project.title.replace(/[&<>"']/g, " ").slice(0, 34);
+  const label = (project.github_language || project.tags?.[0] || "NIAT BUILDER PROJECT")
+    .replace(/[&<>"']/g, " ").slice(0, 26);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480" width="900" height="480">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${base}"/><stop offset="1" stop-color="#090d1d"/></linearGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
+    <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="1"/></pattern>
+    <filter id="blur"><feGaussianBlur stdDeviation="38"/></filter>
+  </defs>
+  <rect width="900" height="480" fill="url(#bg)"/><rect width="900" height="480" fill="url(#grid)"/>
+  <circle cx="700" cy="120" r="170" fill="${a}" opacity=".35" filter="url(#blur)"/><circle cx="250" cy="390" r="150" fill="${b}" opacity=".28" filter="url(#blur)"/>
+  <path d="M560 35L830 175L700 420L430 280Z" fill="url(#glow)" opacity=".17" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M600 85L770 175L680 340L510 250Z" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+  <circle cx="675" cy="215" r="86" fill="none" stroke="url(#glow)" stroke-width="3"/><circle cx="675" cy="215" r="58" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="2"/>
+  <path d="M625 215h100M675 165v100M640 180l70 70M710 180l-70 70" stroke="#fff" stroke-opacity=".5" stroke-width="2"/>
+  <rect x="58" y="58" width="8" height="8" rx="4" fill="${b}"/><text x="82" y="66" fill="#fff" fill-opacity=".72" font-family="Arial,sans-serif" font-size="16" letter-spacing="5">${label.toUpperCase()}</text>
+  <text x="58" y="360" fill="#fff" font-family="Arial,sans-serif" font-size="46" font-weight="700">${title}</text>
+  <text x="60" y="397" fill="#fff" fill-opacity=".62" font-family="Arial,sans-serif" font-size="17" letter-spacing="3">BUILT AT NIAT  /  BUILD LOG</text>
+  </svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
 
-const initials = (name: string) =>
-  (name || "?").trim().slice(0, 1).toUpperCase();
-
-export default function MessagesPage() {
-  const { confirm } = useConfirm();
-  const supabase = useMemo(() => createClient(), []);
-  const router = useRouter();
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const draftRef = useRef<HTMLTextAreaElement>(null);
-  const emojiButtonRef = useRef<HTMLButtonElement>(null);
-  const emojiPickerRef = useRef<HTMLDivElement>(null);
-  const [emojiPosition, setEmojiPosition] = useState<{ left: number; top: number } | null>(null);
-
-  const [user, setUser] = useState<{ id: string } | null>(null);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [members, setMembers] = useState<Record<string, Profile[]>>({});
-  const [info, setInfo] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [activeConversation, setActiveConversation] =
-    useState<Conversation | null>(null);
-  const [activeProject, setActiveProject] = useState<Project | null>(null);
-  const [tab, setTab] = useState<"direct" | "project">("direct");
-  const [draft, setDraft] = useState("");
-  const [search, setSearch] = useState("");
-  const [messageSearch, setMessageSearch] = useState("");
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
-  const [editingMessage, setEditingMessage] = useState<string | null>(null);
-  const [emojiOpen, setEmojiOpen] = useState(false);
-  const [quickOpen, setQuickOpen] = useState(false);
-  const [quickQuery, setQuickQuery] = useState("");
-  const [typing, setTyping] = useState(false);
-  const [onlineMembers, setOnlineMembers] = useState(0);
-  const [queuedAttachments, setQueuedAttachments] = useState<ChatAttachment[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const [recording, setRecording] = useState(false);
-  const [micPromptOpen, setMicPromptOpen] = useState(false);
-  const [micPromptError, setMicPromptError] = useState("");
-  const [profileEditorOpen, setProfileEditorOpen] = useState(false);
-  const [profileSaving, setProfileSaving] = useState(false);
-  const [profileEditError, setProfileEditError] = useState("");
-  const [profileEdit, setProfileEdit] = useState({ full_name: "", bio: "", campus: "", status_text: "", github_username: "" });
-  const mediaRecorder = useRef<MediaRecorder | null>(null);
-  const recordingChunks = useRef<Blob[]>([]);
-  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const presenceChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const [sending, setSending] = useState(false);
-  const [pinningMessage, setPinningMessage] = useState<string | null>(null);
-  const reactionLocks = useRef<Set<string>>(new Set());
-  const [starting, setStarting] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [realtimeStatus, setRealtimeStatus] = useState("idle");
+export default function Home() {
+  const { notify } = useConfirm();
 
   useEffect(() => {
-    if (!emojiOpen) return;
-    const closeOutside = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (emojiButtonRef.current?.contains(target) || emojiPickerRef.current?.contains(target)) return;
-      setEmojiOpen(false);
+    const syncTheme = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (next === "dark" || next === "light") setDark(next === "dark");
     };
-    const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setEmojiOpen(false); };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("keydown", closeEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("keydown", closeEscape);
-    };
-  }, [emojiOpen]);
+    window.addEventListener("pin-theme-change", syncTheme);
+    return () => window.removeEventListener("pin-theme-change", syncTheme);
+  }, []);
 
-  const toggleEmojiPicker = () => {
-    if (emojiOpen) { setEmojiOpen(false); return; }
-    const rect = emojiButtonRef.current?.getBoundingClientRect();
-    if (rect) {
-      const width = 248;
-      setEmojiPosition({
-        left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
-        top: Math.max(12, rect.top - 270),
+  const supabase = useMemo(() => createClient(), []);
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [leaderboard, setLeaderboard] = useState<Profile[]>([]);
+  const [user, setUser] = useState<any>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const unreadTotal = Object.values(useUnread(supabase, user?.id)).reduce((a, b) => a + b, 0);
+  const [userVotes, setUserVotes] = useState<string[]>([]);
+  const [sort, setSort] = useState<"trending" | "newest">("newest");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<"all" | "open_source" | "showcase">("all");
+  const [loading, setLoading] = useState(true);
+  const [voting, setVoting] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [dark, setDark] = useState(true);
+  const [showIntro, setShowIntro] = useState(false);
+
+  // Dark mode is the default. A saved light preference is still respected.
+  useEffect(() => {
+    const saved = localStorage.getItem("build-log-theme");
+    setDark(saved !== "light");
+    document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+    document.documentElement.dataset.theme = saved === "light" ? "light" : "dark";
+  }, []);
+
+  // Short Phoenix Innovation Hub identity intro: once per browser tab, never blocks the app.
+  useEffect(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const alreadySeen = sessionStorage.getItem("build-log-intro-seen");
+    if (reduceMotion || alreadySeen) return;
+
+    setShowIntro(true);
+    sessionStorage.setItem("build-log-intro-seen", "1");
+    const timer = window.setTimeout(() => setShowIntro(false), 1450);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Reveal real content as it enters the viewport; gracefully fall back if unsupported.
+  useEffect(() => {
+    const root = document.querySelector(".buildlog-home");
+    if (!root) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || !("IntersectionObserver" in window)) return;
+
+    root.classList.add("bl-motion-ready");
+    const targets = root.querySelectorAll(
+      ".community-ribbon, #discover > div, #discover article, #leaderboard"
+    );
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("bl-in-view");
+          observer.unobserve(entry.target);
+        }
       });
-    }
-    setEmojiOpen(true);
-  };
+    }, { threshold: 0.12, rootMargin: "0px 0px -35px 0px" });
 
-  const handledLink = useRef(false);
-  const [suggest, setSuggest] = useState(false);
-  const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
-  const [version, setVersion] = useState(0);
-  const chatState = useChatState(supabase, user?.id, activeConversation?.id, version);
-  const visibleMessages = messages.filter((m) => m.created_at > (chatState[m.conversation_id]?.cleared_at || ""));
-  const searchedMessages = messageSearch.trim()
-    ? visibleMessages.filter((m) => m.content.toLowerCase().includes(messageSearch.trim().toLowerCase()))
-    : visibleMessages;
-  const pinnedMessages = visibleMessages.filter((m) => m.pins?.length);
-  const unread = useUnread(supabase, user?.id, activeConversation?.id, messages.length);
-  const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
+    targets.forEach((target) => {
+      target.classList.add("bl-reveal");
+      observer.observe(target);
+    });
+    return () => observer.disconnect();
+  }, []);
 
-  const loadMessages = useCallback(
-    async (conversationId: string) => {
-      const { data, error: messageError } = await supabase
-        .from("messages")
-        .select("id, conversation_id, sender_id, content, created_at, reply_to, edited_at, reactions:message_reactions(user_id, emoji), pins:message_pins(message_id, pinned_by), attachments")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true });
 
-      if (messageError) {
-        setError(messageError.message);
-        return;
-      }
+  const loadData = useCallback(async (userId?: string) => {
+    setLoading(true);
+    setError("");
 
-      const fetched = (data || []) as ChatMessage[];
-      await Promise.all(fetched.map(async (message) => {
-        message.attachments = await Promise.all((message.attachments || []).map(async (attachment) => {
-          const { data: signed } = await supabase.storage.from("chat-attachments").createSignedUrl(attachment.path, 60 * 60);
-          return { ...attachment, url: signed?.signedUrl };
-        }));
-      }));
-      setMessages((current) => {
-        const currentForConversation = current.filter(
-          (message) => message.conversation_id === conversationId
-        );
-        const byId = new Map<string, ChatMessage>();
-
-        [...fetched, ...currentForConversation].forEach((message) => {
-          byId.set(message.id, message);
-        });
-
-        return [...byId.values()].sort(
-          (a, b) =>
-            new Date(a.created_at).getTime() -
-            new Date(b.created_at).getTime()
-        );
-      });
-    },
-    [supabase]
-  );
-
-  const loadData = useCallback(
-    async (userId: string) => {
-      setLoading(true);
-      setError("");
-
-      const [memberResult, profileResult, projectResult] =
+    try {
+      const [projectResult, leaderboardResult, voteResult] =
         await Promise.all([
           supabase
-            .from("conversation_members")
-            .select("conversation_id, user_id")
-            .eq("user_id", userId),
+            .from("projects")
+            .select(
+              "id, author_id, title, tagline, description, github_repo_url, live_demo_url, thumbnail_url, tags, collab_status, campus, created_at, github_language, github_license_name, github_license_spdx_id, sharing_mode"
+            )
+            .order("created_at", { ascending: false }),
 
           supabase
             .from("profiles")
-            .select("id, username, full_name, avatar_url, bio, campus, rep_points, github_username, status_text")
-            .order("username"),
+            .select("id, username, full_name, avatar_url, rep_points")
+            .order("rep_points", { ascending: false })
+            .limit(5),
 
           supabase
-            .from("projects")
-            .select("id, title, author_id")
-            .order("created_at", { ascending: false }),
+            .from("project_upvotes")
+            .select("project_id, user_id"),
         ]);
 
-      if (memberResult.error) setError(memberResult.error.message);
-      if (profileResult.error) setError(profileResult.error.message);
-      if (projectResult.error) setError(projectResult.error.message);
+      if (projectResult.error) throw projectResult.error;
+      if (leaderboardResult.error) throw leaderboardResult.error;
+      if (voteResult.error) throw voteResult.error;
 
-      const profileRows = (profileResult.data || []) as Profile[];
-      setProfiles(profileRows);
-      setProjects((projectResult.data || []) as Project[]);
+      const rawProjects = projectResult.data || [];
+      const votes = voteResult.data || [];
+      const authors = [...new Set(rawProjects.map((p) => p.author_id))];
 
-      const ids = [
-        ...new Set(
-          (memberResult.data || []).map((row) => row.conversation_id)
-        ),
-      ];
+      let authorProfiles: Profile[] = [];
 
-      if (ids.length) {
-        const { data: conversationRows, error: conversationError } =
-          await supabase
-            .from("conversations")
-            .select("*")
-            .in("id", ids)
-            .order("created_at", { ascending: false });
+      if (authors.length > 0) {
+        const { data, error: profileError } = await supabase
+          .from("profiles")
+          .select("id, username, full_name, avatar_url, rep_points")
+          .in("id", authors);
 
-        if (conversationError) setError(conversationError.message);
-
-        const rows = (conversationRows || []) as Conversation[];
-        setConversations(rows);
-
-        const { data: allMembers } = await supabase
-          .from("conversation_members")
-          .select("conversation_id, user_id")
-          .in("conversation_id", ids);
-
-        const profileMap = new Map(
-          profileRows.map((profile) => [profile.id, profile])
-        );
-
-        const grouped: Record<string, Profile[]> = {};
-
-        (allMembers || []).forEach((member) => {
-          const profile = profileMap.get(member.user_id);
-
-          if (profile) {
-            grouped[member.conversation_id] = [
-              ...(grouped[member.conversation_id] || []),
-              profile,
-            ];
-          }
-        });
-
-        setMembers(grouped);
-      } else {
-        setConversations([]);
-        setMembers({});
+        if (profileError) throw profileError;
+        authorProfiles = data || [];
       }
 
+      const profileMap = new Map(
+        authorProfiles.map((p) => [p.id, p])
+      );
+
+      const enrichedProjects: Project[] = rawProjects.map((p) => {
+        const author = profileMap.get(p.author_id);
+
+        return {
+          ...p,
+          votes: votes.filter((v) => v.project_id === p.id).length,
+          maker: author?.full_name || author?.username || "NIAT Builder",
+          username: author?.username || "student",
+          avatar: author?.avatar_url || null,
+        };
+      });
+
+      setProjects(enrichedProjects);
+
+      const rankedProfiles: Profile[] = (leaderboardResult.data || []).map((builder) => {
+        const builderProjects = enrichedProjects.filter(
+          (project) => project.author_id === builder.id
+        );
+        const projectCount = builderProjects.length;
+        const totalUpvotes = builderProjects.reduce(
+          (sum, project) => sum + project.votes,
+          0
+        );
+        const hasLicensedOpenSource = builderProjects.some(
+          (project) =>
+            project.sharing_mode === "open_source" &&
+            Boolean(project.github_license_spdx_id)
+        );
+
+        const achievementBadges: string[] = [];
+        if (projectCount >= 1) achievementBadges.push("First Launch");
+        if (totalUpvotes >= 10) achievementBadges.push("Community Love");
+        if (hasLicensedOpenSource) achievementBadges.push("Open Source Hero");
+
+        return {
+          ...builder,
+          projectCount,
+          totalUpvotes,
+          achievementBadges,
+        };
+      });
+
+      setLeaderboard(rankedProfiles);
+
+      if (userId) {
+        setUserVotes(
+          votes
+            .filter((v) => v.user_id === userId)
+            .map((v) => v.project_id)
+        );
+      } else {
+        setUserVotes([]);
+      }
+    } catch (err: any) {
+      console.error("Phoenix Innovation Hub loading error:", err);
+      setError(err.message || "Could not load projects.");
+    } finally {
       setLoading(false);
-    },
-    [supabase]
-  );
+    }
+  }, [supabase]);
 
   useEffect(() => {
-    let alive = true;
+    let active = true;
 
-    (async () => {
+    async function initialize() {
       const {
         data: { user: currentUser },
       } = await supabase.auth.getUser();
 
-      if (!alive) return;
-
-      if (!currentUser) {
-        router.replace("/auth/login");
-        return;
-      }
-
-      setUser({ id: currentUser.id });
-      await loadData(currentUser.id);
-    })();
-
-    return () => {
-      alive = false;
-    };
-  }, [supabase, router, loadData]);
-
-  // Subscribe to messages in the currently open conversation.
-  // The initial fetch runs after the subscription is created so new messages
-  // arriving during the fetch are not missed.
-  useEffect(() => {
-    const conversationId = activeConversation?.id;
-
-    if (!conversationId) {
-      setMessages([]);
-      setRealtimeStatus("idle");
-      return;
-    }
-
-    let active = true;
-    setRealtimeStatus("connecting");
-
-    const channel = supabase
-      .channel(`messages-${conversationId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "messages",
-          filter: `conversation_id=eq.${conversationId}`,
-        },
-        (payload) => {
-          if (!active) return;
-
-          const incoming = payload.new as ChatMessage;
-
-          setMessages((current) => {
-            const currentForConversation = current.filter(
-              (message) => message.conversation_id === conversationId
-            );
-
-            if (
-              currentForConversation.some(
-                (message) => message.id === incoming.id
-              )
-            ) {
-              return currentForConversation;
-            }
-
-            return [...currentForConversation, incoming].sort(
-              (a, b) =>
-                new Date(a.created_at).getTime() -
-                new Date(b.created_at).getTime()
-            );
-          });
-        }
-      )
-      .subscribe((status, err) => {
-        console.info("[Phoenix Innovation Hub] Messages Realtime:", status, err || "");
-        if (active) setRealtimeStatus(status);
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error("[Phoenix Innovation Hub] Messages Realtime error:", err || status);
-        }
-      });
-
-    const fetchInitialMessages = async () => {
-      const { data, error: messageError } = await supabase
-        .from("messages")
-        .select("id, conversation_id, sender_id, content, created_at")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true });
-
       if (!active) return;
 
-      if (messageError) {
-        setError(messageError.message);
-        return;
+      setUser(currentUser);
+
+      if (currentUser) {
+        const { data } = await supabase
+          .from("profiles")
+          .select("*")
+          .eq("id", currentUser.id)
+          .maybeSingle();
+
+        if (active) setProfile(data);
       }
 
-      const fetched = (data || []) as ChatMessage[];
+      if (active) await loadData(currentUser?.id);
+    }
 
-      setMessages((current) => {
-        const currentForConversation = current.filter(
-          (message) => message.conversation_id === conversationId
-        );
-        const byId = new Map<string, ChatMessage>();
+    initialize();
 
-        [...fetched, ...currentForConversation].forEach((message) => {
-          byId.set(message.id, message);
-        });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
 
-        return [...byId.values()].sort(
-          (a, b) =>
-            new Date(a.created_at).getTime() -
-            new Date(b.created_at).getTime()
-        );
-      });
-    };
+      const currentUser = session?.user || null;
+      setUser(currentUser);
 
-    void fetchInitialMessages();
+      if (!currentUser) {
+        setProfile(null);
+        setUserVotes([]);
+      }
+
+      // Never run Supabase queries directly inside this callback (it can
+      // deadlock the auth lock). Defer them to the next tick.
+      setTimeout(() => {
+        if (!active) return;
+        if (currentUser) {
+          supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", currentUser.id)
+            .maybeSingle()
+            .then(({ data }) => {
+              if (active) setProfile(data);
+            });
+        }
+        loadData(currentUser?.id);
+      }, 0);
+    });
 
     return () => {
       active = false;
-      void supabase.removeChannel(channel);
+      subscription.unsubscribe();
     };
-  }, [activeConversation?.id, supabase]);
+  }, [supabase, loadData]);
 
-  // When another student adds this user to a conversation, refresh the
-  // conversation list so the new chat appears without a page refresh.
-  useEffect(() => {
-    if (!user?.id) return;
-
-    const channel = supabase
-      .channel(`conversation-members-${user.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "conversation_members",
-          filter: `user_id=eq.${user.id}`,
-        },
-        () => {
-          void loadData(user.id);
-        }
-      )
-      .subscribe((status, err) => {
-        console.info("[Phoenix Innovation Hub] Conversation-list Realtime:", status, err || "");
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-          console.error("[Phoenix Innovation Hub] Conversation-list Realtime error:", err || status);
-        }
-      });
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [user?.id, supabase, loadData]);
-
-  useEffect(() => {
-    const onShortcut = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setQuickOpen(true);
-      }
-      if (event.key === "Escape") { setQuickOpen(false); setQuickQuery(""); }
-    };
-    window.addEventListener("keydown", onShortcut);
-    return () => window.removeEventListener("keydown", onShortcut);
-  }, []);
-
-  useEffect(() => {
-    if (!activeConversation || !user) { setTyping(false); setOnlineMembers(0); return; }
-    const channel = supabase.channel(`presence-${activeConversation.id}`, { config: { presence: { key: user.id } } });
-    presenceChannel.current = channel;
-    channel.on("presence", { event: "sync" }, () => {
-      const state = channel.presenceState() as Record<string, Array<{ user_id?: string }>>;
-      // Supabase presence includes our own tracked session. Only count other members.
-      const otherIds = new Set(Object.values(state).flat().map((presence) => presence.user_id).filter((id): id is string => Boolean(id && id !== user.id)));
-      setOnlineMembers(otherIds.size);
-    }).on("broadcast", { event: "typing" }, ({ payload }) => {
-      if (payload?.user_id !== user.id) {
-        setTyping(true);
-        if (typingTimer.current) clearTimeout(typingTimer.current);
-        typingTimer.current = setTimeout(() => setTyping(false), 1800);
-      }
-    }).subscribe(async (status) => {
-      if (status === "SUBSCRIBED") await channel.track({ user_id: user.id, online_at: new Date().toISOString() });
-    });
-    return () => {
-      if (typingTimer.current) clearTimeout(typingTimer.current);
-      presenceChannel.current = null;
-      void supabase.removeChannel(channel);
-      setTyping(false);
-      setOnlineMembers(0);
-    };
-  }, [activeConversation?.id, user?.id, supabase]);
-
-  const broadcastTyping = () => {
-    if (!activeConversation || !user) return;
-    void presenceChannel.current?.send({
-      type: "broadcast", event: "typing", payload: { user_id: user.id },
-    });
-  };
-
-  useEffect(() => {
-    const log = bottomRef.current?.closest(".pin-chat-log");
-    log?.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
-  }, [messages]);
-
-  const startDirect = async (other: Profile) => {
-    if (!user || other.id === user.id || starting) return;
-
-    setStarting(true);
-    setError("");
-
-    try {
-      const {
-        data: { user: authenticatedUser },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError || !authenticatedUser) {
-        throw new Error("Your session has expired. Please sign in again.");
-      }
-
-      const currentUserId = authenticatedUser.id;
-      const directKey = [currentUserId, other.id].sort().join(":");
-
-      const { data: existing, error: findError } = await supabase
-        .from("conversations")
-        .select("*")
-        .eq("type", "direct")
-        .eq("direct_key", directKey)
-        .maybeSingle();
-
-      if (findError) throw findError;
-
-      let conversation = existing as Conversation | null;
-
-      if (!conversation) {
-        const { data: created, error: createError } = await supabase
-          .from("conversations")
-          .insert({
-            type: "direct",
-            project_id: null,
-            direct_key: directKey,
-            created_by: currentUserId,
-          })
-          .select("*")
-          .single();
-
-        if (createError) throw createError;
-
-        conversation = created as Conversation;
-      }
-
-      // Also repairs a chat whose members failed to save the first time.
-      const { data: members, error: readError } = await supabase
-        .from("conversation_members")
-        .select("user_id")
-        .eq("conversation_id", conversation.id);
-
-      if (readError) throw readError;
-
-      const missing = [currentUserId, other.id].filter((id) => !members?.some((m) => m.user_id === id));
-
-      if (missing.length) {
-        const { error: memberError } = await supabase
-          .from("conversation_members")
-          .insert(missing.map((id) => ({ conversation_id: conversation!.id, user_id: id })));
-
-        if (memberError) throw memberError;
-      }
-
-      await loadData(currentUserId);
-      setTab("direct");
-      setActiveProject(null);
-      setActiveConversation(conversation);
-    } catch (e: unknown) {
-      console.error("Start conversation failed:", e);
-
-      const error = e as {
-        message?: string;
-        details?: string;
-        hint?: string;
-        code?: string;
-      };
-
-      setError(
-        [
-          error.message || "Unknown error",
-          error.details,
-          error.hint,
-          error.code ? `Code: ${error.code}` : null,
-        ]
-          .filter(Boolean)
-          .join(" — ")
-      );
-    } finally {
-      setStarting(false);
-    }
-  };
-  // Opened from a "Message" button: /messages?with=<user id> starts that chat.
-  useEffect(() => {
-    const target = new URLSearchParams(window.location.search).get("with");
-    if (!target || !user || handledLink.current) return;
-    const person = profiles.find((p) => p.id === target);
-    if (!person) return;
-    handledLink.current = true;
-    window.history.replaceState(null, "", "/messages");
-    void startDirect(person);
-  });
-
-
-  // Opened from a notification: /messages?chat=<conversation id>.
-  const handledChat = useRef(false);
-  useEffect(() => {
-    const target = new URLSearchParams(window.location.search).get("chat");
-    if (!target || !user || loading || handledChat.current) return;
-    handledChat.current = true;
-    window.history.replaceState(null, "", "/messages");
-    void supabase.from("conversations").select("*").eq("id", target).maybeSingle().then(({ data }) => {
-      const conversation = data as Conversation | null;
-      if (!conversation) return;
-      const project = projects.find((p) => p.id === conversation.project_id) || null;
-      setActiveProject(conversation.type === "project" ? project : null);
-      setTab(conversation.type === "project" ? "project" : "direct");
-      setActiveConversation(conversation);
-    });
-  }, [supabase, user, loading, projects]);
-
-  // On wide screens, open straight to the chat with the newest message.
-  const openedLatest = useRef(false);
-  useEffect(() => {
-    if (!user || loading || openedLatest.current || !conversations.length) return;
-    openedLatest.current = true;
-    const query = new URLSearchParams(window.location.search);
-    if (query.has("chat") || query.has("with") || !window.matchMedia("(min-width: 1024px)").matches) return;
-    const ids = conversations.filter((c) => c.type !== "project").map((c) => c.id);
-    void supabase.from("messages").select("conversation_id").in("conversation_id", ids).order("created_at", { ascending: false }).limit(1).maybeSingle().then(({ data }) => {
-      const latest = conversations.find((c) => c.id === data?.conversation_id);
-      if (latest) setActiveConversation((current) => current || latest);
-    });
-  }, [supabase, user, loading, conversations]);
-
-  // The chat fills whatever is left under the top bar, which is only there when the sidebar is closed.
-  useEffect(() => {
-    const grid = document.querySelector<HTMLElement>(".pin-chat-grid");
-    if (!grid) return;
-    const fit = () => grid.style.setProperty("--chat-top", `${Math.round(grid.getBoundingClientRect().top + window.scrollY)}px`);
-    fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(document.body);
-    return () => observer.disconnect();
-  }, [error]);
-
-  // Lets the notification runtime stay quiet for the chat you are reading.
-  useEffect(() => {
-    const root = document.documentElement;
-    if (activeConversation?.id) root.dataset.activeChat = activeConversation.id;
-    return () => { delete root.dataset.activeChat; };
-  }, [activeConversation?.id]);
-
-  const openProjectDiscussion = async (project: Project) => {
+  const handleUpvote = async (projectId: string) => {
     if (!user) {
-      setError("Please sign in to open a project discussion.");
+      window.location.href = "/auth/login";
       return;
     }
 
-    setError("");
-    setStarting(true);
+    if (voting) return;
+
+    setVoting(projectId);
+    const alreadyVoted = userVotes.includes(projectId);
 
     try {
-      const { data: existing, error: findError } = await supabase
-        .from("conversations")
-        .select("*")
-        .eq("type", "project")
-        .eq("project_id", project.id)
-        .maybeSingle();
-
-      if (findError) throw findError;
-
-      let conversation = existing as Conversation | null;
-
-      if (!conversation) {
-        const { data: created, error: createError } = await supabase
-          .from("conversations")
-          .insert({
-            type: "project",
-            project_id: project.id,
-            created_by: user.id,
-          })
-          .select("*")
-          .single();
-
-        if (createError) {
-          const { data: retry } = await supabase
-            .from("conversations")
-            .select("*")
-            .eq("type", "project")
-            .eq("project_id", project.id)
-            .maybeSingle();
-
-          if (!retry) throw createError;
-
-          conversation = retry as Conversation;
-        } else {
-          conversation = created as Conversation;
-        }
-      }
-
-      setActiveConversation(conversation);
-      setActiveProject(project);
-      setTab("project");
-    } catch (e: unknown) {
-      console.error("Open project discussion failed:", e);
-      const error = e as { message?: string; code?: string };
-
-      setError(
-        [error.message || "Could not open this project discussion.", error.code]
-          .filter(Boolean)
-          .join(" — ")
-      );
-    } finally {
-      setStarting(false);
-    }
-  };
-
-  const uploadAttachment = async (file: File | Blob, preferredName?: string) => {
-    if (!user || !activeConversation) return;
-    if (file.size > 15 * 1024 * 1024) { setError("Files must be 15 MB or smaller."); return; }
-    setUploading(true);
-    const originalName = preferredName || (file instanceof File ? file.name : "voice-note.webm");
-    const safeName = originalName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-90);
-    const path = `${activeConversation.id}/${user.id}/${crypto.randomUUID()}-${safeName}`;
-    const normalizedType = file.type.split(";")[0] || "application/octet-stream";
-    const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, file, {
-      contentType: normalizedType, upsert: false,
-    });
-    if (uploadError) setError(uploadError.message);
-    else setQueuedAttachments((items) => [...items, { path, name: originalName, type: normalizedType, size: file.size }].slice(0, 5));
-    setUploading(false);
-  };
-
-  const startVoiceNote = () => {
-    setMicPromptError("");
-    setMicPromptOpen(true);
-  };
-
-  const requestMicrophoneAccess = async () => {
-    setMicPromptError("");
-    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      setMicPromptError("Voice notes need a supported browser and a secure HTTPS connection.");
-      return;
-    }
-    try {
-      // This runs only after the user presses the in-app Allow microphone button,
-      // which lets the browser display its native permission prompt.
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      mediaRecorder.current = recorder;
-      recordingChunks.current = [];
-      recorder.ondataavailable = (event) => { if (event.data.size) recordingChunks.current.push(event.data); };
-      recorder.onstop = () => {
-        const blob = new Blob(recordingChunks.current, { type: recorder.mimeType || "audio/webm" });
-        stream.getTracks().forEach((track) => track.stop());
-        void uploadAttachment(blob, `voice-note-${Date.now()}.webm`);
-      };
-      recorder.start();
-      setRecording(true);
-      setMicPromptOpen(false);
-    } catch (cause) {
-      const name = cause instanceof DOMException ? cause.name : "";
-      setMicPromptError(name === "NotAllowedError" || name === "PermissionDeniedError"
-        ? "Microphone access was denied or previously blocked. Allow Microphone for this site in your browser's site settings, then select Try again."
-        : name === "NotFoundError"
-          ? "No microphone was found. Connect or enable a microphone, then try again."
-          : "Could not access the microphone. Check that it is connected and that your browser allows access.");
-    }
-  };
-
-  const stopVoiceNote = () => {
-    if (mediaRecorder.current?.state === "recording") mediaRecorder.current.stop();
-    setRecording(false);
-  };
-
-  const applyFormat = (marker: string) => {
-    setDraft((current) => current ? `${marker}${current}${marker}` : `${marker}text${marker}`);
-    requestAnimationFrame(() => draftRef.current?.focus());
-  };
-
-  const sendMessage = async (event: React.FormEvent) => {
-    event.preventDefault();
-
-    if (
-      !user ||
-      !activeConversation ||
-      (!draft.trim() && !queuedAttachments.length) ||
-      sending
-    ) {
-      return;
-    }
-
-    setSending(true);
-    setError("");
-
-    const content = draft.trim();
-    const editing = editingMessage;
-    const { error: sendError } = editing
-      ? await supabase.from("messages").update({ content }).eq("id", editing).eq("sender_id", user.id)
-      : await supabase.from("messages").insert({
-          conversation_id: activeConversation.id,
-          sender_id: user.id,
-          content,
-          reply_to: replyTo?.id || null,
-          attachments: queuedAttachments.map(({ path, name, type, size }) => ({ path, name, type, size })),
-        });
-
-    if (sendError) {
-      setError(sendError.message);
-    } else {
-      setDraft("");
-      setReplyTo(null);
-      setEditingMessage(null);
-      setQueuedAttachments([]);
-      await loadMessages(activeConversation.id);
-    }
-
-    setSending(false);
-  };
-
-  const reactToMessage = async (message: ChatMessage, emoji: string) => {
-    if (!user) { setError("Sign in to react to messages."); return; }
-    const lock = `${message.id}:${emoji}`;
-    if (reactionLocks.current.has(lock)) return;
-    reactionLocks.current.add(lock);
-    setError("");
-    try {
-      // Read the authoritative row first. The rendered message can be stale when
-      // two tabs/devices react at nearly the same time.
-      const { data: existing, error: readError } = await supabase
-        .from("message_reactions").select("message_id")
-        .eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji).maybeSingle();
-      if (readError) throw readError;
-      if (existing) {
-        const { error: deleteError } = await supabase.from("message_reactions")
-          .delete().eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji);
-        if (deleteError) throw deleteError;
-      } else {
-        const { error: insertError } = await supabase.from("message_reactions")
-          .upsert({ message_id: message.id, user_id: user.id, emoji },
-            { onConflict: "message_id,user_id,emoji", ignoreDuplicates: true });
-        if (insertError) throw insertError;
-      }
-      if (activeConversation?.id === message.conversation_id) await loadMessages(message.conversation_id);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update the reaction.");
-    } finally {
-      reactionLocks.current.delete(lock);
-    }
-  };
-
-  const pinMessage = async (message: ChatMessage) => {
-    if (!user || !activeConversation || pinningMessage) return;
-    const conversationId = activeConversation.id;
-    const pinned = Boolean(message.pins?.length);
-    setPinningMessage(message.id);
-    setError("");
-    try {
-      if (pinned) {
-        const { error: actionError } = await supabase
-          .from("message_pins")
+      if (alreadyVoted) {
+        const { error } = await supabase
+          .from("project_upvotes")
           .delete()
-          .eq("message_id", message.id)
-          .eq("conversation_id", conversationId);
-        if (actionError) throw actionError;
+          .eq("project_id", projectId)
+          .eq("user_id", user.id);
+
+        if (error) throw error;
+
+        setUserVotes((prev) => prev.filter((id) => id !== projectId));
+        setProjects((prev) =>
+          prev.map((p) =>
+            p.id === projectId
+              ? { ...p, votes: Math.max(0, p.votes - 1) }
+              : p
+          )
+        );
       } else {
-        // A previous click or another chat member may already have pinned it.
-        // Treat the primary-key conflict as an already-pinned success, not a UI error.
-        const { error: actionError } = await supabase
-          .from("message_pins")
-          .upsert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id },
-            { onConflict: "message_id", ignoreDuplicates: true });
-        if (actionError) throw actionError;
+        const { error } = await supabase
+          .from("project_upvotes")
+          .insert({
+            project_id: projectId,
+            user_id: user.id,
+          });
+
+        if (error) throw error;
+
+        setUserVotes((prev) => [...prev, projectId]);
+        setProjects((prev) =>
+          prev.map((p) =>
+            p.id === projectId
+              ? { ...p, votes: p.votes + 1 }
+              : p
+          )
+        );
       }
-      await loadMessages(conversationId);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update the pinned message.");
+    } catch (err: any) {
+      notify(err.message || "Could not update vote.", "error");
+      await loadData(user.id);
     } finally {
-      setPinningMessage(null);
+      setVoting(null);
     }
   };
 
-  const deleteMessage = async (message: ChatMessage) => {
-    if (!user || !activeConversation || message.sender_id !== user.id) return;
-    if (!(await confirm("Delete this message for everyone in this conversation?", { title: "Delete message", confirmLabel: "Delete message", destructive: true }))) return;
-    const { error: actionError } = await supabase.from("messages").delete().eq("id", message.id).eq("sender_id", user.id);
-    if (actionError) setError(actionError.message);
-    else await loadMessages(activeConversation.id);
-  };
+  const sortedProjects = [...projects]
+    .filter((p) => {
+      const term = search.toLowerCase();
 
-  const visiblePeople = profiles.filter((profile) => {
-    if (profile.id === user?.id) return false;
+      const matchesSearch =
+        !term ||
+        p.title.toLowerCase().includes(term) ||
+        (p.tagline || "").toLowerCase().includes(term) ||
+        (p.description || "").toLowerCase().includes(term) ||
+        (p.username || "").toLowerCase().includes(term) ||
+        (p.tags || []).some((tag) => tag.toLowerCase().includes(term)) ||
+        (p.github_language || "").toLowerCase().includes(term);
 
-    const term = search.toLowerCase();
+      const mode = p.sharing_mode || "showcase";
+      const matchesFilter = filter === "all" || mode === filter;
 
-    return (
-      !term ||
-      `${profile.full_name || ""} ${profile.username}`
-        .toLowerCase()
-        .includes(term)
-    );
-  });
-
-  const visibleProjects = projects.filter((project) =>
-    !search ||
-    project.title.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const projectConversations = conversations.filter(
-    (conversation) => conversation.type === "project"
-  );
-
-  const activeTitle =
-    (activeConversation?.type === "group" && activeConversation.name) ||
-    activeProject?.title ||
-    (activeConversation
-      ? (members[activeConversation.id] || []).find(
-          (person) => person.id !== user?.id
-        )?.full_name ||
-        (members[activeConversation.id] || []).find(
-          (person) => person.id !== user?.id
-        )?.username ||
-        "Conversation"
-      : "Choose a conversation");
-
-  const ownProfile = profiles.find((profile) => profile.id === user?.id) || null;
-  const openProfileEditor = () => {
-    if (!ownProfile) return;
-    setProfileEdit({
-      full_name: ownProfile.full_name || "",
-      bio: ownProfile.bio || "",
-      campus: ownProfile.campus || "",
-      status_text: ownProfile.status_text || "",
-      github_username: ownProfile.github_username || "",
+      return matchesSearch && matchesFilter;
+    })
+    .sort((a, b) => {
+      if (sort === "trending") return b.votes - a.votes;
+      return (
+        new Date(b.created_at).getTime() -
+        new Date(a.created_at).getTime()
+      );
     });
-    setProfileEditError("");
-    setProfileEditorOpen(true);
-  };
-  const saveOwnProfile = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!user) return;
-    setProfileSaving(true);
-    setProfileEditError("");
-    const payload = {
-      full_name: profileEdit.full_name.trim() || null,
-      bio: profileEdit.bio.trim() || null,
-      campus: profileEdit.campus.trim() || null,
-      status_text: profileEdit.status_text.trim() || null,
-      github_username: profileEdit.github_username.trim().replace(/^@/, "") || null,
-    };
-    const { data, error: saveError } = await supabase.from("profiles").update(payload).eq("id", user.id)
-      .select("id, username, full_name, avatar_url, bio, campus, rep_points, github_username, status_text").single();
-    setProfileSaving(false);
-    if (saveError) { setProfileEditError(saveError.message); return; }
-    const updated = data as Profile;
-    setProfiles((current) => current.map((profile) => profile.id === user.id ? updated : profile));
-    setMembers((current) => Object.fromEntries(Object.entries(current).map(([conversationId, people]) => [
-      conversationId, people.map((profile) => profile.id === user.id ? updated : profile),
-    ])));
-    setProfileEditorOpen(false);
-  };
 
+  const totalVotes = projects.reduce((sum, p) => sum + p.votes, 0);
+  const openSourceCount = projects.filter(
+    (p) => p.sharing_mode === "open_source"
+  ).length;
+  const collaboratorCount = projects.filter(
+    (p) => p.collab_status === "open"
+  ).length;
+
+  const bg = dark ? "bg-[#0b0b0a] text-slate-100" : "bg-[#fbf9f4] text-slate-900";
   return (
     <main
-      className="pin-adapt pin-chat min-h-screen bg-[var(--dash-bg)] text-[var(--dash-text)]"
+      data-theme={dark ? "dark" : "light"}
+      className={`buildlog-home bl-dashboard ${bg} min-h-screen transition-colors duration-300`}
     >
-      <div className="pin-chat-wrap mx-auto w-full max-w-[1440px] px-4 py-7 sm:px-7">
-        <h1 className="sr-only">Messages</h1>
+      {showIntro && (
+        <div className="bl-intro" aria-label="Welcome to Phoenix Innovation Hub">
+          <div className="bl-intro-mark">PIN</div>
+          <div className="bl-intro-word">PHOENIX<span> INNOVATION HUB</span></div>
+          <div className="bl-intro-rule"><i /></div>
+          <div className="bl-intro-tag">THE NIAT BUILDER COMMUNITY</div>
+        </div>
+      )}
 
-        {error && (
-          <div role="alert" className="pin-chat-error-toast">
-            <span>{error}</span>
-            <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>×</button>
-          </div>
-        )}
-
-        <section className={`${activeConversation ? "has-chat " : ""}${shown ? "has-project " : info && activeConversation ? "has-side " : activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
-          <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
-            <div className="border-b border-[var(--dash-border)] p-4">
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
-                <button
-                  onClick={() => {
-                    setTab("direct");
-                    setActiveConversation(null);
-                    setActiveProject(null);
-                  }}
-                  className={`rounded-lg px-3 py-2 text-xs font-bold ${
-                    tab === "direct"
-                      ? "bg-red-600 text-white"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <MessageCircle className="mr-1 inline" size={14} />
-                  Messages
-                <Badge n={Object.values(unread).reduce((a, b) => a + b, 0)} />
-              </button>
-
-                <button
-                  onClick={() => {
-                    setTab("project");
-                    setActiveConversation(null);
-                    setActiveProject(null);
-                  }}
-                  className={`rounded-lg px-3 py-2 text-xs font-bold ${
-                    tab === "project"
-                      ? "bg-orange-600 text-white"
-                      : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  <MessagesSquare className="mr-1 inline" size={14} />
-                  Discussions
-                </button>
-              </div>
-
-              <button type="button" onClick={() => setQuickOpen(true)} className="mt-3 flex w-full items-center justify-between rounded-lg border border-[var(--dash-border)] px-3 py-2 text-left text-xs text-slate-500 hover:border-orange-400/40">
-                <span>Jump to a conversation or person…</span><kbd className="rounded border border-[var(--dash-border)] px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
-              </button>
-              <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--dash-border)] bg-black/20 px-3">
-                <Search size={15} className="text-slate-500" />
-
-                <input
-                  value={search}
-                  onChange={(e) => { setSearch(e.target.value); setSuggest(true); }}
-                  onFocus={() => setSuggest(true)}
-                  onKeyDown={(e) => { if (e.key === "Escape") setSuggest(false); }}
-                  placeholder={
-                    tab === "direct"
-                      ? "Find a student..."
-                      : "Find a project..."
-                  }
-                  className="w-full bg-transparent py-3 text-sm outline-none placeholder:text-slate-500"
-                />
-              </div>
+      <div className="bl-dashboard-shell">
+        {/* Main workspace */}
+        <div className="bl-main-column">
+          <header className="bl-topbar">
+            <MenuButton />
+            <div className="bl-topbar-search">
+              <Search size={17} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search projects, tech, or builders..."
+                aria-label="Search projects, technologies, or builders"
+              />
+              {search && <button onClick={() => setSearch("")} aria-label="Clear search">×</button>}
+              <kbd>⌘ K</kbd>
             </div>
+            <div className="bl-topbar-actions">
+              <UnreadNotice total={unreadTotal} />
+              <CollabNotice />
+              <a href="/explore">Explore</a>
+              {user ? (
+                <a href={`/profile/${encodeURIComponent(profile?.username || user.user_metadata?.user_name || "student")}`} className="bl-topbar-profile">
+                  {profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : (profile?.username || "B").slice(0, 1).toUpperCase()}
+                </a>
+              ) : (
+                <>
+                  <a href="/auth/login" className="bl-login-link">Log in</a>
+                  <a href="/auth" className="bl-topbar-signup">Sign up</a>
+                </>
+              )}
+              <a href="/submit" className="bl-topbar-ship"><Plus size={16} /> Ship a project</a>
+            </div>
+          </header>
 
-            <div className="pin-chat-list max-h-[560px] space-y-1 overflow-y-auto p-2">
-              {suggest && tab === "direct" && <Suggestions people={visiblePeople} onPick={(person) => {
-                setSuggest(false);
-                setSearch("");
-                void startDirect(person);
-              }} />}
+          <div className="bl-content">
+            {/* Compact hero */}
+            <section className="bl-welcome">
+              <div className="bl-welcome-copy">
+                <div className="bl-eyebrow"><span /> THE NIAT BUILDER COMMUNITY</div>
+                <h1>Discover what we&apos;re <span>building.</span></h1>
+                <p>Projects, experiments and ideas from the people building at NIAT.</p>
+              </div>
+              <div className="bl-welcome-metrics">
+                <div><b>{projects.length}</b><span>Projects</span></div>
+                <div><b>{totalVotes}</b><span>Upvotes</span></div>
+                <div><b>{leaderboard.length}</b><span>Builders</span></div>
+              </div>
+            </section>
+            <Link href="/arcade" className="bl-arcade-shortcut">
+              <span className="bl-arcade-shortcut-icon"><Gamepad2 size={19} /></span>
+              <span><b>Bored? Let&apos;s play a game.</b><small>Take a quick break in Phoenix Arcade.</small></span>
+              <ArrowUpRight size={16} className="bl-arcade-shortcut-arrow" />
+            </Link>
+
+            {/* Discovery feed */}
+            {user && <Today userId={user.id} />}
+
+            <section id="discover" className="bl-discover-section">
+              <div className="bl-section-heading bl-discover-heading">
+                <div><span className="bl-section-kicker">OPEN PROJECTS</span><h2>Explore the community</h2></div>
+                <div className="bl-sort-tabs">
+                  <button onClick={() => setSort("newest")} className={sort === "newest" ? "selected" : ""}>Latest</button>
+                  <button onClick={() => setSort("trending")} className={sort === "trending" ? "selected" : ""}><Flame size={13} /> Trending</button>
+                </div>
+              </div>
+
+              <div className="bl-feed-tools">
+                <div className="bl-filter-tabs">
+                  {[
+                    { value: "all", label: "All builds" },
+                    { value: "open_source", label: "Open source" },
+                    { value: "showcase", label: "Showcase" },
+                  ].map((item) => (
+                    <button
+                      key={item.value}
+                      onClick={() => setFilter(item.value as typeof filter)}
+                      className={filter === item.value ? "selected" : ""}
+                    >{item.label}</button>
+                  ))}
+                </div>
+                <button className="bl-refresh-button" onClick={() => loadData(user?.id)} title="Refresh projects"><RefreshCw size={15} /></button>
+              </div>
+
+              {error && (
+                <div className="bl-feed-error">
+                  <b>Could not load the project feed.</b><span>{error}</span>
+                  <button onClick={() => loadData(user?.id)}>Try again</button>
+                </div>
+              )}
 
               {loading ? (
-                <div className="p-8 text-center text-sm text-slate-400">
-                  <Loader2 className="mx-auto mb-2 animate-spin" />
-                  Loading conversations...
-                </div>
-              ) : tab === "direct" ? (
+                <div className="bl-feed-loading"><RefreshCw className="animate-spin" size={22} /><span>Finding the latest builds…</span></div>
+              ) : sortedProjects.length ? (
                 <>
-                  {([["Your chats", "direct", "Search a student above to start chatting."], ["Groups", "group", "No groups yet."]] as const).map(([title, type, empty]) => {
-                    const rows = conversations.filter((c) => c.type === type && (!chatState[c.id]?.hidden || unread[c.id] || c.id === activeConversation?.id)).map((c) => {
-                      const other = (members[c.id] || []).find((person) => person.id !== user?.id);
-                      return { id: c.id, name: type === "group" ? c.name || "Group" : other?.full_name || other?.username || "Conversation", url: type === "group" ? null : other?.avatar_url };
-                    });
-                    return (
-                      <ChatList key={type} title={title} empty={empty} rows={rows} activeId={activeConversation?.id} unread={unread} onOpen={(id) => {
-                        setActiveConversation(conversations.find((c) => c.id === id) || null);
-                        setActiveProject(null);
-                      }}>
-                        {type === "group" && <NewGroup supabase={supabase} people={profiles.filter((p) => p.id !== user?.id)} onCreated={async (id) => {
-                    if (!user) return;
-                    await loadData(user.id);
-                    const { data } = await supabase.from("conversations").select("*").eq("id", id).single();
-                    setActiveProject(null);
-                    setActiveConversation(data as Conversation);
-                  }} />}
-                      </ChatList>
-                    );
-                  })}
-                </>
-              ) : (
-                <>
-                  <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">
-                    Project spaces
-                  </p>
-
-                  {visibleProjects.slice(0, 50).map((project) => {
-                    const conversation = projectConversations.find(
-                      (item) => item.project_id === project.id
-                    );
-
-                    return (
-                      <button
+                  <div className="bl-feed-meta">{search ? "SEARCH RESULTS" : "LATEST FROM THE COMMUNITY"} <span>{sortedProjects.length} PROJECTS</span></div>
+                  <div className="bl-project-grid">
+                    {sortedProjects.map((project, index) => (
+                      <ProjectCard
                         key={project.id}
-                        onClick={() => openProjectDiscussion(project)}
-                        disabled={starting}
-                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition ${
-                          activeProject?.id === project.id
-                            ? "bg-orange-500/10"
-                            : "hover:bg-white/[0.05]"
-                        }`}
-                      >
-                        <span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-500/10 text-orange-300">
-                          <Hash size={17} />
-                        </span>
-
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-semibold">
-                            {project.title}
-                          </span>
-                          <span className="text-xs text-slate-500">
-                            {conversation
-                              ? "Open discussion"
-                              : "Start discussion"}
-                          </span>
-                        </span>
-
-                        <ArrowUpRight
-                          size={14}
-                          className="text-slate-500"
-                        />
-                      </button>
-                    );
-                  })}
-
-                  {!visibleProjects.length && (
-                    <p className="px-3 py-2 text-xs text-slate-500">
-                      No projects found.
-                    </p>
-                  )}
+                        project={project}
+                        index={index}
+                        voted={userVotes.includes(project.id)}
+                        voting={voting === project.id}
+                        onUpvote={() => handleUpvote(project.id)}
+                      />
+                    ))}
+                  </div>
                 </>
-              )}
-            </div>
-          </aside>
-
-          <div className="pin-chat-col flex min-h-[560px] flex-col">
-            {activeConversation && user && (
-              <ChatMenu key={activeConversation.id} supabase={supabase} chat={activeConversation} userId={user.id} people={profiles} onDone={async (close) => {
-                setVersion((v) => v + 1);
-                if (close) setActiveConversation(null);
-                await loadData(user.id);
-                if (!close) {
-                  const { data } = await supabase.from("conversations").select("*").eq("id", activeConversation.id).maybeSingle();
-                  if (data) setActiveConversation(data as Conversation);
-                }
-              }} />
-            )}
-            <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-5 py-4">
-              {activeConversation && <button type="button" className="dc-back" aria-label="Back to chats" onClick={() => { setActiveConversation(null); setActiveProject(null); setInfo(false); }}>←</button>}
-              <span className="dc-hash grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-orange-300">
-                {activeProject ? (
-                  <Hash size={19} />
-                ) : (
-                  <MessageCircle size={19} />
-                )}
-              </span>
-
-              <div className="min-w-0">
-                <h2 className="truncate text-sm font-bold">
-                  {activeTitle}
-                </h2>
-                {activeConversation && (typing || onlineMembers > 0) && <span className="ml-2 inline-flex items-center gap-1.5 text-[10px] text-slate-500"><i className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{typing ? "Someone is typing…" : activeConversation.type === "group" ? `${onlineMembers} ${onlineMembers === 1 ? "is" : "are"} online` : "Online"}</span>}
-
-                <p className="text-xs text-slate-500">
-                  {activeProject
-                    ? "Public project discussion"
-                    : activeConversation
-                      ? (activeConversation?.type === "group" ? "Group chat" : "Private conversation")
-                      : "Select a student or project to get started"}
-                </p>
-                {activeConversation && (
-                  <p className="mt-1 text-[10px] text-slate-500" aria-live="polite">
-                    {realtimeStatus === "SUBSCRIBED" ? "Live" : realtimeStatus === "connecting" ? "Connecting…" : "Live updates paused. Refresh to retry."}
-                  </p>
-                )}
-              </div>
-
-              {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo(!info); }}>Details</button>}
-              {activeProject && (
-                <a
-                  href={`/project/${activeProject.id}`}
-                  aria-label="View project"
-                  className="text-xs font-semibold text-orange-300 hover:text-orange-200"
-                >
-                  <span className="dc-wide">View project </span>↗
-                </a>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2 border-b border-[var(--dash-border)] px-4 py-2">
-              <Search size={14} className="text-slate-500" />
-              <input value={messageSearch} onChange={(e) => setMessageSearch(e.target.value)} placeholder="Search messages in this conversation…" className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-slate-500" aria-label="Search messages in conversation" />
-              {messageSearch && <button type="button" onClick={() => setMessageSearch("")} className="text-xs text-slate-400">Clear</button>}
-            </div>
-            {pinnedMessages.length > 0 && <div className="mx-4 mt-2 rounded-lg border border-orange-400/20 bg-orange-500/5 px-3 py-2">
-              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-orange-300">Pinned messages · {pinnedMessages.length}</div>
-              <div className="flex flex-wrap gap-2">{pinnedMessages.slice(-3).map((message) => <button key={message.id} type="button" onClick={() => document.getElementById(`message-${message.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} className="max-w-full truncate rounded-md bg-black/10 px-2 py-1 text-left text-[11px] text-slate-300">{message.content || "Attachment"}</button>)}</div>
-            </div>}
-            <div className="pin-chat-log flex-1 space-y-4 overflow-y-auto p-5">
-              {!activeConversation ? (
-                <div className="flex h-full min-h-[380px] flex-col items-center justify-center text-center">
-                  <div className="grid h-16 w-16 place-items-center rounded-2xl bg-red-500/10 text-red-300">
-                    <MessagesSquare size={28} />
-                  </div>
-
-                  <h3 className="mt-5 text-lg font-bold">
-                    Good ideas start with a conversation.
-                  </h3>
-
-                  <p className="mt-2 max-w-sm text-sm leading-6 text-slate-400">
-                    Choose a student to send a private message, or open a
-                    project discussion to talk with the community.
-                  </p>
-                </div>
-              ) : searchedMessages.length ? (
-                searchedMessages.map((message, index) => {
-                  const sender = profiles.find((p) => p.id === message.sender_id);
-                  const name = sender?.full_name || sender?.username || "Builder";
-                  const sent = new Date(message.created_at);
-                  const before = visibleMessages[index - 1];
-                  const newDay = !before || new Date(before.created_at).toDateString() !== sent.toDateString();
-                  const joined = !newDay && before.sender_id === message.sender_id && sent.getTime() - new Date(before.created_at).getTime() < 7 * 60000;
-                  const time = sent.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-                  return (
-                    <Fragment key={message.id}>
-                      {newDay && <div className="dc-day"><span>{sent.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}</span></div>}
-                      <div className={joined ? "dc-msg joined" : "dc-msg"}>
-                        {joined ? <time className="dc-gutter">{time.replace(/\s?[ap]\.?m\.?$/i, "")}</time> : <span className="dc-face">{sender?.avatar_url ? <img src={sender.avatar_url} alt="" /> : name[0].toUpperCase()}</span>}
-                        <div className="dc-text">
-                          {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
-                          {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
-                          <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} /></div>
-                          {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
-                            ? <div key={attachment.path} className="rounded-lg border border-[var(--dash-border)] bg-black/10 p-2"><div className="mb-1 text-[10px] text-slate-400">🎙️ {attachment.name}</div><audio controls preload="none" src={attachment.url} className="h-8 max-w-full"/></div>
-                            : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
-                            {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) found.count++; else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
-                            <div className="ml-auto flex items-center gap-1 opacity-75">
-                              {message.edited_at && <span className="text-[10px] text-slate-500">edited</span>}
-                              <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditingMessage(null); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Reply</button>
-                              <button type="button" title="Add reaction" onClick={() => void reactToMessage(message, "👍")} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">☺ +</button>
-                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} disabled={pinningMessage === message.id} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5 disabled:opacity-40">{pinningMessage === message.id ? "…" : message.pins?.length ? "Unpin" : "Pin"}</button>
-                              {message.sender_id === user?.id && <><button type="button" title="Edit message" onClick={() => { setEditingMessage(message.id); setReplyTo(null); setDraft(message.content); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Edit</button><button type="button" title="Delete message" onClick={() => void deleteMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-red-400 hover:bg-white/5">Delete</button></>}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </Fragment>
-                  );
-                })
               ) : (
-                <div className="flex h-full min-h-[380px] items-center justify-center text-center text-sm text-slate-500">
-                  {messageSearch ? "No messages match that search." : "No messages yet. Say hello! 👋"}
+                <div className="bl-empty-state">
+                  <div className="bl-empty-symbol"><Code2 size={26} /></div>
+                  <h3>{search ? "No matching builds" : "The community starts with you."}</h3>
+                  <p>{search ? "Try another keyword or adjust the filters." : "Share your first project and give other builders something to discover."}</p>
+                  <a href="/submit"><Plus size={15} /> Publish a project</a>
                 </div>
               )}
+            </section>
 
-              <div ref={bottomRef} />
-            </div>
-
-            {activeConversation && <>
-            <ShareProject projects={projects} disabled={!activeConversation || !user} onShare={async (content) => {
-              if (!user || !activeConversation) return;
-              const { error: shareError } = await supabase.from("messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, content });
-              if (shareError) setError(shareError.message);
-              else await loadMessages(activeConversation.id);
-            }} />
-            {(replyTo || editingMessage) && <div className="mx-4 mt-3 flex items-center justify-between rounded-lg border border-orange-400/20 bg-orange-500/5 px-3 py-2 text-xs">
-              <span className="truncate text-orange-200">{editingMessage ? "Editing your message" : `Replying to ${(profiles.find((p) => p.id === replyTo?.sender_id)?.full_name || "message")}: ${replyTo?.content.slice(0, 90)}`}</span>
-              <button type="button" onClick={() => { setReplyTo(null); setEditingMessage(null); setDraft(""); }} className="ml-3 text-slate-400">Cancel</button>
-            </div>}
-            <form
-              onSubmit={sendMessage}
-              className="dc-form"
-            >
-              <div className="dc-composer">
-                <div className="dc-composer-tools">
-                  <div className="flex items-center gap-1">
-                    <label title="Attach a file" aria-label="Attach a file" className="dc-tool-button grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,.pdf,.txt,audio/*" disabled={uploading || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
-                    <button type="button" title={recording ? "Stop voice note" : "Record voice note"} aria-label={recording ? "Stop voice note" : "Record voice note"} aria-pressed={recording} disabled={uploading} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`dc-tool-button grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300 ring-1 ring-red-400/40" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
-                    <span className="ml-1 text-[11px] text-slate-500">{uploading ? "Uploading…" : recording ? "Recording… select ■ to finish" : queuedAttachments.length ? `${queuedAttachments.length} attachment(s) ready` : "Attach or record"}</span>
-                  </div>
-                  <div className="flex items-center gap-1" aria-label="Message formatting">
-                    <button type="button" title="Bold" onClick={() => applyFormat("**")} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-black text-slate-400 hover:bg-white/5">B</button>
-                    <button type="button" title="Italic" onClick={() => applyFormat("*")} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs italic text-slate-400 hover:bg-white/5">I</button>
-                    <button type="button" title="Inline code" onClick={() => applyFormat("`")} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-mono text-slate-400 hover:bg-white/5">{`</>`}</button>
-                    <button type="button" title="Mention a member" onClick={() => { setDraft((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@`); draftRef.current?.focus(); }} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-bold text-slate-400 hover:bg-white/5">@</button>
-                  </div>
+            {/* Recognition */}
+            <section id="leaderboard" className="bl-leaderboard-section">
+              <div className="bl-section-heading">
+                <div><span className="bl-section-kicker">RECOGNITION</span><h2>Builders making moves</h2></div>
+                <span className="bl-ranked-count">{leaderboard.length} ranked</span>
+              </div>
+              {leaderboard.length ? (
+                <div className="bl-leaderboard-list">
+                  {leaderboard.map((builder, index) => (
+                    <a key={builder.id} href={`/profile/${encodeURIComponent(builder.username)}`} className="bl-leader-row">
+                      <span className={`bl-rank-number ${index === 0 ? "top" : ""}`}>#{index + 1}</span>
+                      <span className="bl-leader-avatar">
+                        {builder.avatar_url ? <img src={builder.avatar_url} alt="" /> : (builder.username || "?").slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="bl-leader-person"><b>{builder.full_name || builder.username}</b><small>@{builder.username}</small></span>
+                      <span className="bl-leader-projects">{builder.projectCount || 0}<small>projects</small></span>
+                      <span className="bl-leader-xp">{builder.rep_points || 0} XP</span>
+                    </a>
+                  ))}
                 </div>
-                {queuedAttachments.length > 0 && <div className="dc-composer-files flex flex-wrap gap-1">{queuedAttachments.map((file) => <span key={file.path} className="rounded-md border border-orange-400/20 px-2 py-1 text-[10px] text-orange-200">{file.name}<button type="button" onClick={() => setQueuedAttachments((items) => items.filter((item) => item.path !== file.path))} className="ml-2">×</button></span>)}</div>}
-                <div className="dc-composer-emoji relative flex items-center">
-                  <button ref={emojiButtonRef} type="button" aria-label="Insert emoji" aria-expanded={emojiOpen} onClick={toggleEmojiPicker} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--dash-border)] text-xl text-slate-300 transition hover:border-[#5865f2]/60 hover:bg-[#5865f2]/10">😊</button>
-                  {emojiOpen && emojiPosition && typeof document !== "undefined" && createPortal(
-                    <div ref={emojiPickerRef} role="dialog" aria-label="Choose an emoji" className="fixed z-[10020] grid w-[248px] grid-cols-6 gap-1 rounded-2xl border border-[var(--dash-border-strong)] bg-[var(--dash-panel)] p-3 shadow-[0_18px_60px_rgba(0,0,0,.55)]" style={{ left: emojiPosition.left, top: emojiPosition.top }}>
-                      <div className="col-span-6 mb-1 flex items-center justify-between px-1"><strong className="text-xs text-[var(--dash-text)]">Choose an emoji</strong><button type="button" onClick={() => setEmojiOpen(false)} aria-label="Close emoji picker" className="rounded-md px-2 py-1 text-xs text-slate-400 hover:bg-white/10">✕</button></div>
-                      {["😀","😂","🥹","😍","😎","🤔","🔥","🚀","🎉","👏","💡","👀","❤️","🙏","✨","💯","🙌","👍","👎","😭","🤝","💻","⚡","🥳"].map((emoji) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} onClick={() => { setDraft((v) => `${v}${emoji}`); setEmojiOpen(false); requestAnimationFrame(() => draftRef.current?.focus()); }} className="grid h-9 w-9 place-items-center rounded-lg text-xl transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5865f2]">{emoji}</button>)}
-                    </div>, document.body
-                  )}
-                </div>
-                <textarea
-                  ref={draftRef}
-                  aria-label="Write a message. Press Enter to send, Shift plus Enter for a new line."
-                  value={draft}
-                  onChange={(e) => { setDraft(e.target.value); broadcastTyping(); }}
-                  onKeyDown={(e) => {
-                    if (
-                      e.key === "Enter" &&
-                      !e.shiftKey &&
-                      !e.nativeEvent.isComposing
-                    ) {
-                      e.preventDefault();
-                      e.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                  disabled={!activeConversation}
-                  rows={1}
-                  maxLength={5000}
-                  placeholder={
-                    editingMessage ? "Edit your message…" : replyTo ? "Write a reply…" : activeConversation
-                      ? `Message ${activeConversation.type === "direct" ? "@" : ""}${activeTitle}`
-                      : "Choose a conversation first"
-                  }
-                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-slate-600 disabled:cursor-not-allowed"
-                />
+              ) : (
+                <div className="bl-empty-leaderboard"><Trophy size={22} /><span>The leaderboard is waiting for its first champions.</span></div>
+              )}
+            </section>
 
-                <button
-                  type="submit"
-                  disabled={
-                    !activeConversation || (!draft.trim() && !queuedAttachments.length) || sending || uploading
-                  }
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#5865f2] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Send message"
-                >
-                  {sending ? (
-                    <Loader2 size={17} className="animate-spin" />
-                  ) : (
-                    <Send size={17} />
-                  )}
-                </button>
-              </div>
-
-            </form>
-            </>}
+            <footer className="bl-dashboard-footer">
+              <span>Phoenix <span>Innovation Hub</span> · Made for NIAT builders</span>
+              <span>Ship it. Show it. Grow together.</span>
+              <a href="#top" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Back to top ↑</a>
+            </footer>
           </div>
-          {!shown && activeConversation && info && (
-            <aside className="dc-side info" aria-label="Chat details">
-              <div className="dc-side-head"><strong>Details</strong><button type="button" onClick={() => setInfo(false)} aria-label="Close details">✕</button></div>
-              <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: activeConversation.id, id }); }} />
-            </aside>
-          )}
-          {!shown && !info && activeConversation?.type === "direct" && (() => {
-            const other = (members[activeConversation.id] || []).find((p) => p.id !== user?.id);
-            return other ? <aside className="dc-side profile" aria-label={`${other.full_name || other.username} profile`}>
-              <div className="dc-profile-cover"><div className="dc-banner" /></div>
-              <div className="dc-profile-identity">
-                <span className="dc-face big">{other.avatar_url ? <img src={other.avatar_url} alt={`${other.full_name || other.username} avatar`} /> : (other.full_name || other.username || "?")[0].toUpperCase()}</span>
-                <h3>{other.full_name || other.username}</h3>
-                <p className="dc-profile-handle">@{other.username}</p>
-                {other.status_text && <p className="dc-profile-status">{other.status_text}</p>}
-              </div>
-              <div className="dc-profile-details">
-                <section>
-                  <h4>ABOUT ME</h4>
-                  <p>{other.bio || "This builder hasn’t added a bio yet."}</p>
-                </section>
-                {other.campus && <section><h4>CAMPUS</h4><p>{other.campus}</p></section>}
-                {other.github_username && <section><h4>GITHUB</h4><a className="dc-profile-inline-link" href={`https://github.com/${encodeURIComponent(other.github_username)}`} target="_blank" rel="noreferrer">@{other.github_username}</a></section>}
-                {typeof other.rep_points === "number" && <section><h4>REPUTATION</h4><p>{other.rep_points.toLocaleString()} points</p></section>}
-                <a className="dc-profile-primary" href={`/profile/${encodeURIComponent(other.username)}`}>View full profile</a>
-              </div>
-              {ownProfile && <div className="dc-own-profile">
-                <div className="dc-own-profile-copy"><strong>Your profile</strong><span>Manage your details and status</span></div>
-                <button type="button" onClick={openProfileEditor}>Edit</button>
-              </div>}
-            </aside> : null;
-          })()}
-          {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
-        </section>
-      </div>
-      {profileEditorOpen && <div className="dc-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setProfileEditorOpen(false); }}>
-        <form className="dc-profile-editor" role="dialog" aria-modal="true" aria-labelledby="dc-profile-editor-title" onSubmit={saveOwnProfile}>
-          <div className="dc-profile-editor-head"><div><h2 id="dc-profile-editor-title">Edit your profile</h2><p>Update how you appear across Phoenix.</p></div><button type="button" onClick={() => setProfileEditorOpen(false)} aria-label="Close profile editor">×</button></div>
-          <label>Display name<input maxLength={60} value={profileEdit.full_name} onChange={(e) => setProfileEdit((v) => ({ ...v, full_name: e.target.value }))} /></label>
-          <label>About me<textarea rows={3} maxLength={500} value={profileEdit.bio} onChange={(e) => setProfileEdit((v) => ({ ...v, bio: e.target.value }))} /></label>
-          <label>Status<input maxLength={80} placeholder="What are you working on?" value={profileEdit.status_text} onChange={(e) => setProfileEdit((v) => ({ ...v, status_text: e.target.value }))} /></label>
-          <div className="dc-profile-editor-grid"><label>Campus<input maxLength={100} value={profileEdit.campus} onChange={(e) => setProfileEdit((v) => ({ ...v, campus: e.target.value }))} /></label><label>GitHub username<input maxLength={39} value={profileEdit.github_username} onChange={(e) => setProfileEdit((v) => ({ ...v, github_username: e.target.value }))} /></label></div>
-          {profileEditError && <p className="dc-profile-edit-error" role="alert">{profileEditError}</p>}
-          <div className="dc-profile-editor-actions"><button type="button" onClick={() => setProfileEditorOpen(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save changes"}</button></div>
-        </form>
-      </div>}
-      {micPromptOpen && <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMicPromptOpen(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="mic-permission-title" aria-describedby="mic-permission-description" className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--dash-border-strong)] bg-[var(--dash-panel)] shadow-2xl">
-          <div className="flex items-start gap-3 border-b border-[var(--dash-border)] px-5 py-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#5865f2]/15 text-xl" aria-hidden="true">🎙️</span>
-            <div className="min-w-0 flex-1">
-              <h2 id="mic-permission-title" className="text-base font-bold text-[var(--dash-text)]">Allow microphone access</h2>
-              <p id="mic-permission-description" className="mt-1 text-sm leading-6 text-[var(--dash-muted)]">Phoenix needs microphone access to record and send voice notes in this conversation. Your microphone is used only when you start recording.</p>
-            </div>
-          </div>
-          {micPromptError && <div role="alert" className="mx-5 mt-4 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2.5 text-xs leading-5 text-amber-200">{micPromptError}<p className="mt-1 text-amber-100/80">If your browser previously blocked access, open the site settings from the icon beside the address bar, change Microphone to Allow, then return here.</p></div>}
-          <div className="flex flex-col-reverse gap-2 px-5 py-4 sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => setMicPromptOpen(false)} className="rounded-xl border border-[var(--dash-border)] px-4 py-2.5 text-sm font-semibold text-[var(--dash-text)] transition hover:bg-white/5">Not now</button>
-            <button type="button" onClick={() => void requestMicrophoneAccess()} className="rounded-xl bg-[#5865f2] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110">{micPromptError ? "Try again" : "Allow microphone"}</button>
-          </div>
-          <p className="px-5 pb-4 text-[11px] leading-5 text-[var(--dash-muted)]">Your browser will show its own permission prompt next. Choose Allow to begin recording.</p>
-        </section>
-      </div>}
-      {quickOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuickOpen(false); }}>
-        <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl">
-          <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-4"><Search size={17} className="text-slate-500"/><input autoFocus value={quickQuery} onChange={(e) => setQuickQuery(e.target.value)} placeholder="Search conversations and people…" className="h-14 min-w-0 flex-1 bg-transparent text-sm outline-none"/><kbd className="rounded border border-[var(--dash-border)] px-2 py-1 text-[10px] text-slate-500">ESC</kbd></div>
-          <div className="max-h-[55vh] overflow-y-auto p-2">
-            <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">Conversations</p>
-            {conversations.filter((c) => `${c.name || ""} ${(members[c.id] || []).map((p) => `${p.full_name || ""} ${p.username}`).join(" ")}`.toLowerCase().includes(quickQuery.toLowerCase())).slice(0,8).map((c) => <button key={c.id} type="button" onClick={() => { setActiveConversation(c); setActiveProject(null); setInfo(false); setQuickOpen(false); setQuickQuery(""); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500/10 text-orange-300">{c.type === "project" ? "#" : "◉"}</span><span className="min-w-0 flex-1 truncate">{c.name || (members[c.id] || []).filter((p) => p.id !== user?.id).map((p) => p.full_name || p.username).join(", ") || "Conversation"}</span><span className="text-[10px] text-slate-500">{c.type}</span></button>)}
-            <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">People</p>
-            {profiles.filter((p) => p.id !== user?.id && `${p.full_name || ""} ${p.username}`.toLowerCase().includes(quickQuery.toLowerCase())).slice(0,6).map((p) => <button key={p.id} type="button" onClick={() => { setQuickOpen(false); setQuickQuery(""); void startDirect(p); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-orange-600 text-xs font-bold text-white">{p.avatar_url ? <img src={p.avatar_url} alt="" className="h-full w-full object-cover"/> : initials(p.full_name || p.username)}</span><span className="min-w-0 flex-1 truncate">{p.full_name || p.username}</span><span className="text-xs text-slate-500">@{p.username}</span></button>)}
-            {!conversations.length && !profiles.length && <p className="p-6 text-center text-xs text-slate-500">No conversations or people to show yet.</p>}
-          </div>
-          <div className="border-t border-[var(--dash-border)] px-4 py-2 text-[10px] text-slate-500">Navigate instantly · Enter to open · Esc to close</div>
         </div>
-      </div>}
+
+        {/* Right community rail */}
+        <aside className="bl-right-rail">
+          {!user && (
+            <div className="bl-join-card">
+              <div className="bl-join-mark">PIN</div>
+              <h3>Join the builders</h3>
+              <p>Sign in with GitHub to share projects and support other students.</p>
+              <a href="/auth">Join Phoenix Innovation Hub</a>
+            </div>
+          )}
+          <div className="bl-rail-card">
+            <div className="bl-rail-heading"><b>Community stats</b><Sparkles size={15} /></div>
+            <div className="bl-stat-row"><span>Projects shared</span><b>{projects.length}</b></div>
+            <div className="bl-stat-row"><span>Community upvotes</span><b>{totalVotes}</b></div>
+            <div className="bl-stat-row"><span>Open-source builds</span><b>{openSourceCount}</b></div>
+            <div className="bl-stat-row"><span>Open to collaborators</span><b>{collaboratorCount}</b></div>
+          </div>
+          <div className="bl-rail-card">
+            <div className="bl-rail-heading"><b>Top builders</b><Trophy size={15} /></div>
+            {leaderboard.slice(0, 4).map((builder, index) => (
+              <a key={builder.id} href={`/profile/${encodeURIComponent(builder.username)}`} className="bl-mini-builder">
+                <span className="bl-mini-rank">{index + 1}</span>
+                <span className="bl-mini-avatar">{builder.avatar_url ? <img src={builder.avatar_url} alt="" /> : (builder.username || "?").slice(0, 1).toUpperCase()}</span>
+                <span><b>{builder.full_name || builder.username}</b><small>@{builder.username}</small></span>
+                <strong>{builder.rep_points || 0}</strong>
+              </a>
+            ))}
+            {!leaderboard.length && <p className="bl-rail-empty">Builder rankings will appear here.</p>}
+            <a href="#leaderboard" className="bl-rail-link">View leaderboard <ArrowUpRight size={13} /></a>
+          </div>
+          <div className="bl-rail-promo">
+            <span><Users size={17} /></span>
+            <b>Build better, together.</b>
+            <p>{collaboratorCount} projects are open to collaborators. Find your next teammate.</p>
+            <a href="/explore">Find a project <ArrowUpRight size={13} /></a>
+          </div>
+        </aside>
+      </div>
     </main>
   );
 }
