@@ -14,7 +14,7 @@ import {
   Search,
   Send,
 } from "lucide-react";
-import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, useUnread } from "./extras";
+import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
 import { ChatMenu, useChatState } from "./controls";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -27,7 +27,6 @@ type Profile = {
   avatar_url: string | null;
   bio?: string | null;
   github_username?: string | null;
-  reputation?: number | null;
 };
 
 type Conversation = {
@@ -102,6 +101,7 @@ export default function MessagesPage() {
   const [micPromptOpen, setMicPromptOpen] = useState(false);
   const [micPromptError, setMicPromptError] = useState("");
   const mediaRecorder = useRef<MediaRecorder | null>(null);
+  const discardRecording = useRef(false);
   const recordingChunks = useRef<Blob[]>([]);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presenceChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -109,6 +109,7 @@ export default function MessagesPage() {
   const [pinningMessage, setPinningMessage] = useState<string | null>(null);
   const [reactionMenuMessage, setReactionMenuMessage] = useState<string | null>(null);
   const reactionLocks = useRef<Set<string>>(new Set());
+  const messageLoadVersion = useRef(new Map<string, number>());
   const [starting, setStarting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -123,6 +124,28 @@ export default function MessagesPage() {
   useEffect(() => () => {
     if (voicePreviewUrl) URL.revokeObjectURL(voicePreviewUrl);
   }, [voicePreviewUrl]);
+
+  // Conversation-scoped composer state must never leak into another DM/group.
+  // In particular, reply_to and attachment paths belong to one conversation;
+  // carrying them across chats makes otherwise-valid sends fail in Supabase.
+  useEffect(() => {
+    setReplyTo(null);
+    setEditingMessage(null);
+    setDraft("");
+    setMessageSearch("");
+    setQueuedAttachments([]);
+    setVoicePreviewUrl(null);
+    setVoiceDraft(null);
+    setRecording(false);
+    setRecordingPaused(false);
+    setRecordingSeconds(0);
+    setEmojiOpen(false);
+    setReactionMenuMessage(null);
+    if (mediaRecorder.current && mediaRecorder.current.state !== "inactive") {
+      discardRecording.current = true;
+      mediaRecorder.current.stop();
+    }
+  }, [activeConversation?.id]);
 
   useEffect(() => {
     if (!emojiOpen) return;
@@ -158,7 +181,12 @@ export default function MessagesPage() {
   const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
   const [version, setVersion] = useState(0);
   const chatState = useChatState(supabase, user?.id, activeConversation?.id, version);
-  const visibleMessages = messages.filter((m) => m.created_at > (chatState[m.conversation_id]?.cleared_at || ""));
+  // Never let another conversation's cached messages leak into the active thread.
+  // Messages stay cached per conversation so switching chats remains instant.
+  const visibleMessages = messages.filter((m) =>
+    m.conversation_id === activeConversation?.id &&
+    m.created_at > (chatState[m.conversation_id]?.cleared_at || "")
+  );
   const searchedMessages = messageSearch.trim()
     ? visibleMessages.filter((m) => m.content.toLowerCase().includes(messageSearch.trim().toLowerCase()))
     : visibleMessages;
@@ -168,6 +196,8 @@ export default function MessagesPage() {
 
   const loadMessages = useCallback(
     async (conversationId: string) => {
+      const requestVersion = (messageLoadVersion.current.get(conversationId) || 0) + 1;
+      messageLoadVersion.current.set(conversationId, requestVersion);
       const { data, error: messageError } = await supabase
         .from("messages")
         .select("id, conversation_id, sender_id, content, created_at, reply_to, edited_at, reactions:message_reactions(user_id, emoji), pins:message_pins(message_id, pinned_by), attachments")
@@ -186,22 +216,11 @@ export default function MessagesPage() {
           return { ...attachment, url: signed?.signedUrl };
         }));
       }));
-      setMessages((current) => {
-        const currentForConversation = current.filter(
-          (message) => message.conversation_id === conversationId
-        );
-        const byId = new Map<string, ChatMessage>();
-
-        [...fetched, ...currentForConversation].forEach((message) => {
-          byId.set(message.id, message);
-        });
-
-        return [...byId.values()].sort(
-          (a, b) =>
-            new Date(a.created_at).getTime() -
-            new Date(b.created_at).getTime()
-        );
-      });
+      if (messageLoadVersion.current.get(conversationId) !== requestVersion) return;
+      setMessages((current) => [
+        ...current.filter((message) => message.conversation_id !== conversationId),
+        ...fetched,
+      ].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
     },
     [supabase]
   );
@@ -333,37 +352,24 @@ export default function MessagesPage() {
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "messages",
           filter: `conversation_id=eq.${conversationId}`,
         },
-        (payload) => {
-          if (!active) return;
-
-          const incoming = payload.new as ChatMessage;
-
-          setMessages((current) => {
-            const currentForConversation = current.filter(
-              (message) => message.conversation_id === conversationId
-            );
-
-            if (
-              currentForConversation.some(
-                (message) => message.id === incoming.id
-              )
-            ) {
-              return currentForConversation;
-            }
-
-            return [...currentForConversation, incoming].sort(
-              (a, b) =>
-                new Date(a.created_at).getTime() -
-                new Date(b.created_at).getTime()
-            );
-          });
+        () => {
+          // Reload the complete row after inserts, edits and deletes. A thin
+          // realtime payload omits attachments/reactions/pins and made those
+          // features appear to randomly disappear until a manual refresh.
+          if (active) void loadMessages(conversationId);
         }
       )
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, () => {
+        if (active) void loadMessages(conversationId);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "message_pins" }, () => {
+        if (active) void loadMessages(conversationId);
+      })
       .subscribe((status, err) => {
         console.info("[Phoenix Innovation Hub] Messages Realtime:", status, err || "");
         if (active) setRealtimeStatus(status);
@@ -372,47 +378,13 @@ export default function MessagesPage() {
         }
       });
 
-    const fetchInitialMessages = async () => {
-      const { data, error: messageError } = await supabase
-        .from("messages")
-        .select("id, conversation_id, sender_id, content, created_at")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: true });
-
-      if (!active) return;
-
-      if (messageError) {
-        setError(messageError.message);
-        return;
-      }
-
-      const fetched = (data || []) as ChatMessage[];
-
-      setMessages((current) => {
-        const currentForConversation = current.filter(
-          (message) => message.conversation_id === conversationId
-        );
-        const byId = new Map<string, ChatMessage>();
-
-        [...fetched, ...currentForConversation].forEach((message) => {
-          byId.set(message.id, message);
-        });
-
-        return [...byId.values()].sort(
-          (a, b) =>
-            new Date(a.created_at).getTime() -
-            new Date(b.created_at).getTime()
-        );
-      });
-    };
-
-    void fetchInitialMessages();
+    void loadMessages(conversationId);
 
     return () => {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [activeConversation?.id, supabase]);
+  }, [activeConversation?.id, supabase, loadMessages]);
 
   // When another student adds this user to a conversation, refresh the
   // conversation list so the new chat appears without a page refresh.
@@ -463,9 +435,16 @@ export default function MessagesPage() {
     presenceChannel.current = channel;
     channel.on("presence", { event: "sync" }, () => {
       const state = channel.presenceState() as Record<string, Array<{ user_id?: string }>>;
-      // Supabase presence includes our own tracked session. Only count other members.
-      const otherIds = new Set(Object.values(state).flat().map((presence) => presence.user_id).filter((id): id is string => Boolean(id && id !== user.id)));
-      setOnlineMembers(otherIds.size);
+      const onlineIds = new Set(Object.values(state).flat()
+        .map((presence) => presence.user_id)
+        .filter((id): id is string => Boolean(id)));
+      const participantIds = new Set((members[activeConversation.id] || []).map((member) => member.id));
+      // In a DM the status describes the other person, never the current user.
+      // In a group the count represents all online participants, including you.
+      const countable = activeConversation.type === "group"
+        ? [...onlineIds].filter((id) => participantIds.has(id))
+        : [...onlineIds].filter((id) => id !== user.id && participantIds.has(id));
+      setOnlineMembers(countable.length);
     }).on("broadcast", { event: "typing" }, ({ payload }) => {
       if (payload?.user_id !== user.id) {
         setTyping(true);
@@ -482,7 +461,7 @@ export default function MessagesPage() {
       setTyping(false);
       setOnlineMembers(0);
     };
-  }, [activeConversation?.id, user?.id, supabase]);
+  }, [activeConversation?.id, activeConversation?.type, user?.id, supabase, members]);
 
   const broadcastTyping = () => {
     if (!activeConversation || !user) return;
@@ -563,6 +542,8 @@ export default function MessagesPage() {
 
       await loadData(currentUserId);
       setTab("direct");
+      setInfo(false);
+      setPreview(null);
       setActiveProject(null);
       setActiveConversation(conversation);
     } catch (e: unknown) {
@@ -698,6 +679,8 @@ export default function MessagesPage() {
         }
       }
 
+      setInfo(false);
+      setPreview(null);
       setActiveConversation(conversation);
       setActiveProject(project);
       setTab("project");
@@ -751,11 +734,17 @@ export default function MessagesPage() {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       mediaRecorder.current = recorder;
+      discardRecording.current = false;
       recordingChunks.current = [];
       recorder.ondataavailable = (event) => { if (event.data.size) recordingChunks.current.push(event.data); };
       recorder.onstop = () => {
         const blob = new Blob(recordingChunks.current, { type: recorder.mimeType || "audio/webm" });
         stream.getTracks().forEach((track) => track.stop());
+        if (discardRecording.current) {
+          discardRecording.current = false;
+          recordingChunks.current = [];
+          return;
+        }
         if (!blob.size) {
           setError("The recording was empty. Please try again.");
           return;
@@ -782,7 +771,7 @@ export default function MessagesPage() {
       setMicPromptError(name === "NotAllowedError" || name === "PermissionDeniedError"
         ? microphoneAllowedByPage === false
           ? "Phoenix's deployment is blocking microphone access through its Permissions-Policy header. Allow microphone access for this site in the deployment configuration, then redeploy."
-          : "Microphone access is blocked for this site or by your operating system. Allow it in the browser&apos;s site settings, then choose Try again."
+          : "Microphone access is blocked for this site or by your operating system. Allow it in the browser's site settings, then choose Try again."
         : name === "NotFoundError"
           ? "No microphone was found. Connect or enable a microphone, then try again."
           : name === "NotReadableError"
@@ -815,6 +804,7 @@ export default function MessagesPage() {
   };
 
   const discardVoiceNote = () => {
+    discardRecording.current = true;
     if (mediaRecorder.current && mediaRecorder.current.state !== "inactive") {
       mediaRecorder.current.stop();
     }
@@ -857,6 +847,11 @@ export default function MessagesPage() {
     // Audio-only messages still need non-empty content for the existing
     // messages_content_check database constraint.
     if (!editing && voiceDraft) {
+      if (attachments.length >= 5) {
+        setError("A message can contain up to five attachments. Remove one file before sending this voice note.");
+        setSending(false);
+        return;
+      }
       setUploading(true);
       const extension = voiceDraft.type.includes("ogg") ? "ogg" : voiceDraft.type.includes("mp4") ? "m4a" : "webm";
       const mimeType = voiceDraft.type.split(";")[0] || "audio/webm";
@@ -1204,7 +1199,7 @@ export default function MessagesPage() {
                 <h2 className="truncate text-sm font-bold">
                   {activeTitle}
                 </h2>
-                {activeConversation && (typing || onlineMembers > 0) && <span className="ml-2 inline-flex items-center gap-1.5 text-[10px] text-slate-500"><i className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{typing ? "Someone is typing…" : activeConversation.type === "group" ? `${onlineMembers} ${onlineMembers === 1 ? "is" : "are"} online` : "Online"}</span>}
+                {activeConversation && (typing || onlineMembers > 0) && <span className="ml-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500"><i className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{typing ? "Someone is typing…" : activeConversation.type === "group" ? `${onlineMembers} ${onlineMembers === 1 ? "is" : "are"} online` : "Online"}</span>}
 
                 <p className="text-xs text-slate-500">
                   {activeProject
@@ -1262,7 +1257,7 @@ export default function MessagesPage() {
                   const sender = profiles.find((p) => p.id === message.sender_id);
                   const name = sender?.full_name || sender?.username || "Builder";
                   const sent = new Date(message.created_at);
-                  const before = visibleMessages[index - 1];
+                  const before = searchedMessages[index - 1];
                   const newDay = !before || new Date(before.created_at).toDateString() !== sent.toDateString();
                   const joined = !newDay && before.sender_id === message.sender_id && sent.getTime() - new Date(before.created_at).getTime() < 7 * 60000;
                   const time = sent.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -1276,10 +1271,10 @@ export default function MessagesPage() {
                           {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
                           <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} /></div>
                           {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
-                            ? <div key={attachment.path} className="dc-voice-message"><div className="dc-voice-icon" aria-hidden="true">♫</div><div className="dc-voice-player"><div className="dc-voice-title">Voice message</div><audio controls preload="metadata" src={attachment.url} /></div></div>
+                            ? <VoiceMessagePlayer key={attachment.path} src={attachment.url} durationLabel="Voice message" />
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
                           <div className="dc-message-actions mt-1 flex flex-wrap items-center gap-1">
-                            {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) found.count++; else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
+                            {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) { found.count++; found.mine = found.mine || reaction.user_id === user?.id; } else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
                             <div className="ml-auto flex items-center gap-1 opacity-75">
                               {message.edited_at && <span className="text-[10px] text-slate-500">edited</span>}
                               <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditingMessage(null); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Reply</button>
@@ -1346,7 +1341,7 @@ export default function MessagesPage() {
                 </div>}
                 {voiceDraft && voicePreviewUrl && !recording && <div className="dc-voice-preview">
                   <div className="dc-voice-icon" aria-hidden="true">♫</div>
-                  <div className="min-w-0 flex-1"><div className="dc-voice-title">Preview voice message · {formatRecordingTime(recordingSeconds)}</div><audio controls preload="metadata" src={voicePreviewUrl} /></div>
+                  <div className="min-w-0 flex-1"><VoiceMessagePlayer src={voicePreviewUrl} durationLabel={`Preview · ${formatRecordingTime(recordingSeconds)}`} /></div>
                   <button type="button" onClick={discardVoiceNote} className="dc-recording-discard" aria-label="Discard voice message">×</button>
                 </div>}
                 {queuedAttachments.length > 0 && <div className="dc-composer-files flex flex-wrap gap-1">{queuedAttachments.map((file) => <span key={file.path} className="rounded-md border border-orange-400/20 px-2 py-1 text-[10px] text-orange-200">{file.name}<button type="button" onClick={() => setQueuedAttachments((items) => items.filter((item) => item.path !== file.path))} className="ml-2">×</button></span>)}</div>}
@@ -1422,7 +1417,6 @@ export default function MessagesPage() {
               <div className="dc-profile-meta">
                 <section><span>ABOUT</span><p>{other.bio || <em className="dc-profile-empty">No bio added yet.</em>}</p></section>
                 {other.github_username && <section><span>GITHUB</span><p><a className="dc-profile-inline-link" href={`https://github.com/${encodeURIComponent(other.github_username)}`} target="_blank" rel="noreferrer">@{other.github_username}</a></p></section>}
-                {typeof other.reputation === "number" && <section><span>REPUTATION</span><p>{other.reputation.toLocaleString()} points</p></section>}
                 <a className="dc-profile-full" href={`/profile/${encodeURIComponent(other.username)}`}>View full profile</a>
               </div>
             </aside> : null;

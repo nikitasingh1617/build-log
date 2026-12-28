@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Pause, Play, Volume2 } from "lucide-react";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -31,6 +32,73 @@ export function useUnread(supabase: SupabaseClient, userId?: string, activeId?: 
     })();
   }, [supabase, userId, activeId, seen, tick]);
   return unread;
+}
+
+
+export function VoiceMessagePlayer({ src, durationLabel = "Voice message" }: { src: string; durationLabel?: string }) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const bars = [9,14,19,12,23,17,11,26,16,21,10,15,24,13,18,27,12,20,15,25,11,17,22,13,19,10,24,16,21,12,18,26,14,20];
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const update = () => setCurrent(audio.currentTime || 0);
+    const metadata = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const ended = () => { setPlaying(false); setCurrent(0); };
+    const error = () => setFailed(true);
+    audio.addEventListener("timeupdate", update);
+    audio.addEventListener("loadedmetadata", metadata);
+    audio.addEventListener("durationchange", metadata);
+    audio.addEventListener("ended", ended);
+    audio.addEventListener("error", error);
+    return () => {
+      audio.removeEventListener("timeupdate", update);
+      audio.removeEventListener("loadedmetadata", metadata);
+      audio.removeEventListener("durationchange", metadata);
+      audio.removeEventListener("ended", ended);
+      audio.removeEventListener("error", error);
+    };
+  }, [src]);
+
+  const format = (seconds: number) => {
+    const safe = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0;
+    return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
+  };
+  const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
+  const toggle = async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) {
+      try { await audio.play(); setPlaying(true); } catch { setFailed(true); }
+    } else { audio.pause(); setPlaying(false); }
+  };
+  const seek = (value: number) => {
+    const audio = audioRef.current;
+    if (!audio || !duration) return;
+    audio.currentTime = (value / 100) * duration;
+    setCurrent(audio.currentTime);
+  };
+
+  return (
+    <div className="phoenix-voice-player">
+      <audio ref={audioRef} src={src} preload="metadata" />
+      <button type="button" className="phoenix-voice-play" onClick={() => void toggle()} aria-label={playing ? "Pause voice message" : "Play voice message"} disabled={failed}>
+        {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
+      </button>
+      <div className="phoenix-voice-track">
+        <div className="phoenix-voice-label">{failed ? "Audio unavailable" : durationLabel}</div>
+        <button type="button" className="phoenix-voice-wave" aria-label="Seek voice message" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); seek(((event.clientX - rect.left) / rect.width) * 100); }}>
+          {bars.map((height, index) => <i key={index} style={{ height: `${height}px`, opacity: index / bars.length <= progress / 100 ? 1 : .42 }} />)}
+        </button>
+        <div className="phoenix-voice-meta"><span>{format(current)}</span><span>{format(duration)}</span></div>
+      </div>
+      <Volume2 size={16} className="phoenix-voice-volume" aria-hidden="true" />
+    </div>
+  );
 }
 
 export function Badge({ n }: { n?: number }) {
