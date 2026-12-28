@@ -169,17 +169,57 @@ export function MessageBody({ content, projects, onOpen }: { content: string; pr
   })}</>;
 }
 
-export function ProjectPane({ id, onClose }: { id: string; onClose: () => void }) {
-  const [expanded, setExpanded] = useState(false);
+export function ProjectPane({
+  id,
+  onClose,
+  expanded,
+  onToggleExpanded,
+  projectPercent,
+  onResize,
+}: {
+  id: string;
+  onClose: () => void;
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  projectPercent: number;
+  onResize: (projectPercent: number) => void;
+}) {
   const projectUrl = `/project/${encodeURIComponent(id)}`;
   return (
     <aside className={`pin-pane${expanded ? " is-expanded" : ""}`} aria-label="Shared project preview">
+      {!expanded && <div
+        className="pin-pane-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize chat and project panels"
+        aria-valuemin={22}
+        aria-valuemax={60}
+        aria-valuenow={projectPercent}
+        tabIndex={0}
+        title="Drag to resize chat and project"
+        onPointerDown={(event) => {
+          event.preventDefault();
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          const grid = event.currentTarget.closest(".pin-chat-grid");
+          const bounds = grid?.getBoundingClientRect();
+          if (!bounds || !bounds.width) return;
+          const projectPercent = ((bounds.right - event.clientX) / bounds.width) * 100;
+          onResize(Math.max(22, Math.min(60, Math.round(projectPercent))));
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") { event.preventDefault(); onResize(Math.min(60, projectPercent + 2)); }
+          if (event.key === "ArrowRight") { event.preventDefault(); onResize(Math.max(22, projectPercent - 2)); }
+        }}
+      />}
       <div className="pin-pane-toolbar">
         <span className="pin-pane-title">Project preview</span>
         <div className="pin-pane-actions">
           <a href={projectUrl} className="pin-pane-open">Open full page</a>
-          <button type="button" onClick={() => setExpanded((value) => !value)} aria-label={expanded ? "Restore split view" : "Expand project"}>
-            {expanded ? "Restore" : "Expand"}
+          <button type="button" onClick={onToggleExpanded} aria-label={expanded ? "Restore split view" : "Expand project"}>
+            {expanded ? "Restore split" : "Expand"}
           </button>
           <button type="button" onClick={onClose} aria-label="Close project preview">Close</button>
         </div>

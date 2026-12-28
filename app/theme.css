@@ -2288,3 +2288,137 @@ html[data-theme="dark"] .pin-chat .dc-profile-meta section { background: #202331
 .pin-chat .dc-composer > .dc-recording-panel,
 .pin-chat .dc-composer > .dc-voice-preview { grid-area: voice !important; }
 .pin-chat .dc-composer > .dc-composer-files { grid-area: files !important; }
+
+
+/* Project workspace: 75% chat / 25% project by default, with a real drag handle. */
+@media (min-width: 1024px) {
+  .pin-chat .pin-chat-grid.has-project {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, var(--project-ratio, 25%)) !important;
+  }
+  .pin-chat .pin-chat-grid.has-project.project-expanded {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .pin-chat .pin-chat-grid.has-project.project-expanded > .pin-chat-col { display: none !important; }
+  .pin-chat .pin-chat-grid.has-project.project-expanded > .pin-pane { grid-column: 1 / -1; border-left: 0; }
+}
+.pin-chat .pin-pane { position: relative; }
+.pin-chat .pin-pane-resizer {
+  position: absolute;
+  z-index: 8;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 12px;
+  transform: translateX(-50%);
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.pin-chat .pin-pane-resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 48px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  background: color-mix(in srgb, var(--dash-muted) 45%, transparent);
+  transition: height .16s ease, background .16s ease;
+}
+.pin-chat .pin-pane-resizer:hover::after,
+.pin-chat .pin-pane-resizer:focus-visible::after {
+  height: 76px;
+  background: #5865f2;
+}
+.pin-chat .pin-pane.is-expanded {
+  position: relative;
+  z-index: auto;
+  inset: auto;
+  grid-column: 1 / -1;
+  border-left: 0;
+  box-shadow: none;
+}
+@media (max-width: 1023px) {
+  .pin-chat .pin-pane-resizer { display: none; }
+  .pin-chat .pin-chat-grid.has-project.project-expanded > .pin-chat-col { display: none !important; }
+  .pin-chat .pin-chat-grid.has-project.project-expanded > .pin-pane { min-height: 75dvh; border-top: 0; }
+}
+
+/* PHOENIX FIX: Keep builder profile CTA visible on initial load */
+.pin-chat .dc-side.profile {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pin-chat .dc-side.profile .dc-banner {
+  flex: 0 0 100px !important;
+}
+
+.pin-chat .dc-side.profile .dc-face.big {
+  width: 78px !important;
+  height: 78px !important;
+  margin-top: -42px !important;
+  margin-bottom: 9px !important;
+}
+
+.pin-chat .dc-side.profile .dc-profile-identity {
+  padding: 0 16px 13px !important;
+}
+
+.pin-chat .dc-side.profile .dc-profile-identity h3 {
+  font-size: 20px !important;
+}
+
+.pin-chat .dc-side.profile .dc-profile-meta {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 0 auto !important;
+  min-height: 0;
+  gap: 12px !important;
+  padding: 14px 16px 18px !important;
+}
+
+.pin-chat .dc-side.profile .dc-profile-meta section {
+  flex: 0 0 auto;
+  padding: 12px 14px !important;
+  gap: 6px !important;
+}
+
+.pin-chat .dc-side.profile .dc-profile-full {
+  display: flex !important;
+  position: relative !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-height: 48px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 9px !important;
+  margin: 4px 0 0 !important;
+  padding: 12px 14px !important;
+  border: 1px solid rgb(88 101 242 / 45%) !important;
+  border-radius: 13px !important;
+  background: linear-gradient(115deg, #5865f2, #4655d4) !important;
+  color: #ffffff !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  text-align: center !important;
+  text-decoration: none !important;
+  box-shadow: 0 8px 22px rgb(88 101 242 / 22%) !important;
+  cursor: pointer;
+}
+
+.pin-chat .dc-side.profile .dc-profile-full span,
+.pin-chat .dc-side.profile .dc-profile-full svg {
+  color: #ffffff !important;
+}
+
+.pin-chat .dc-side.profile .dc-profile-full:hover {
+  background: linear-gradient(115deg, #7180ff, #5865f2) !important;
+  transform: translateY(-1px);
+}
+

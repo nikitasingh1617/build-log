@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
@@ -88,6 +88,9 @@ export default function MessagesPage() {
   const [activeProject, setActiveProject] = useState<Project | null>(null);
   // Shared projects open beside the active conversation in the same workspace.
   const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
+  // Project preview starts at one quarter of the workspace; the divider can resize it.
+  const [projectRatio, setProjectRatio] = useState(25);
+  const [projectExpanded, setProjectExpanded] = useState(false);
   const [tab, setTab] = useState<"direct" | "project">("direct");
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -1042,6 +1045,15 @@ export default function MessagesPage() {
 
   const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
 
+  useEffect(() => {
+    if (shown) {
+      setProjectRatio(25);
+      setProjectExpanded(false);
+    } else {
+      setProjectExpanded(false);
+    }
+  }, [shown]);
+
   return (
     <main
       className="pin-adapt pin-chat min-h-screen bg-[var(--dash-bg)] text-[var(--dash-text)]"
@@ -1056,7 +1068,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
+        <section style={shown ? { "--project-ratio": `${projectRatio}%` } as CSSProperties : undefined} className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}${shown && projectExpanded ? "project-expanded " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
@@ -1467,7 +1479,7 @@ export default function MessagesPage() {
               </div>
             </aside> : null;
           })()}
-          {shown && <ProjectPane key={shown} id={shown} onClose={() => setPreview(null)} />}
+          {shown && <ProjectPane key={shown} id={shown} expanded={projectExpanded} onToggleExpanded={() => setProjectExpanded((value) => !value)} projectPercent={projectRatio} onResize={setProjectRatio} onClose={() => { setPreview(null); setProjectExpanded(false); setProjectRatio(25); }} />}
         </section>
       </div>
       {micPromptOpen && <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMicPromptOpen(false); }}>

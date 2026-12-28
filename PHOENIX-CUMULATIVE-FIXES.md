@@ -36,3 +36,9 @@ This archive consolidates the changes and includes the reported missing-import a
 - Refined the right-side builder profile using fetched profile fields, with a more premium banner, identity, about and GitHub presentation.
 - Preserved all earlier inbox, DM/group, in-page project split-view, recording, and message-action fixes.
 - See `FIXES-2026-12-29-VERTICAL-CHAT-VOICE-AND-BUILDER-PROFILE.md`.
+
+## 2026-12-29 — Project panel resizing and functional expand/restore
+- Default project preview split is 75% conversation / 25% project.
+- Added a draggable, keyboard-accessible divider with sensible min/max panel widths.
+- Expand hides the conversation and lets the project occupy the workspace; Restore returns to the previous split layout.
+- Close restores the regular inbox panels. All prior cumulative fixes remain in the source tree.
