@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Hash,
@@ -60,6 +60,7 @@ export default function MessagesPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [members, setMembers] = useState<Record<string, Profile[]>>({});
+  const [info, setInfo] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
@@ -496,6 +497,17 @@ export default function MessagesPage() {
     });
   }, [supabase, user, loading, conversations]);
 
+  // The chat fills whatever is left under the top bar, which is only there when the sidebar is closed.
+  useEffect(() => {
+    const grid = document.querySelector<HTMLElement>(".pin-chat-grid");
+    if (!grid) return;
+    const fit = () => grid.style.setProperty("--chat-top", `${Math.round(grid.getBoundingClientRect().top + window.scrollY)}px`);
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(document.body);
+    return () => observer.disconnect();
+  }, [error]);
+
   // Lets the notification runtime stay quiet for the chat you are reading.
   useEffect(() => {
     const root = document.documentElement;
@@ -649,7 +661,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section className={`${shown ? "has-project " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
+        <section className={`${activeConversation ? "has-chat " : ""}${shown ? "has-project " : info && activeConversation ? "has-side " : activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
@@ -808,7 +820,8 @@ export default function MessagesPage() {
               }} />
             )}
             <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-5 py-4">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-orange-300">
+              {activeConversation && <button type="button" className="dc-back" aria-label="Back to chats" onClick={() => { setActiveConversation(null); setActiveProject(null); setInfo(false); }}>←</button>}
+              <span className="dc-hash grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-orange-300">
                 {activeProject ? (
                   <Hash size={19} />
                 ) : (
@@ -835,12 +848,14 @@ export default function MessagesPage() {
                 )}
               </div>
 
+              {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo(!info); }}>Details</button>}
               {activeProject && (
                 <a
                   href={`/project/${activeProject.id}`}
-                  className="ml-auto text-xs font-semibold text-orange-300 hover:text-orange-200"
+                  aria-label="View project"
+                  className="text-xs font-semibold text-orange-300 hover:text-orange-200"
                 >
-                  View project ↗
+                  <span className="dc-wide">View project </span>↗
                 </a>
               )}
             </div>
@@ -862,54 +877,25 @@ export default function MessagesPage() {
                   </p>
                 </div>
               ) : visibleMessages.length ? (
-                visibleMessages.map((message) => {
-                  const mine = message.sender_id === user?.id;
-
-                  const sender = profiles.find(
-                    (profile) => profile.id === message.sender_id
-                  );
-
+                visibleMessages.map((message, index) => {
+                  const sender = profiles.find((p) => p.id === message.sender_id);
+                  const name = sender?.full_name || sender?.username || "Builder";
+                  const sent = new Date(message.created_at);
+                  const before = visibleMessages[index - 1];
+                  const newDay = !before || new Date(before.created_at).toDateString() !== sent.toDateString();
+                  const joined = !newDay && before.sender_id === message.sender_id && sent.getTime() - new Date(before.created_at).getTime() < 7 * 60000;
+                  const time = sent.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
                   return (
-                    <div
-                      key={message.id}
-                      className={`flex ${
-                        mine ? "justify-end" : "justify-start"
-                      }`}
-                    >
-                      <div
-                        className={`max-w-[min(80%,560px)] rounded-2xl px-4 py-3 ${
-                          mine
-                            ? "bg-red-600 text-white"
-                            : "border border-[var(--dash-border)] bg-white/[0.05] text-[var(--dash-text)]"
-                        }`}
-                      >
-                        {!mine && activeProject && (
-                          <p className="mb-1 text-[10px] font-bold text-orange-300">
-                            {sender?.full_name ||
-                              sender?.username ||
-                              "Builder"}
-                          </p>
-                        )}
-
-                        <p className="whitespace-pre-wrap break-words text-sm leading-6">
-                          {activeConversation?.type === "group" && message.sender_id !== user?.id && <small className="pin-sender">{profiles.find((p) => p.id === message.sender_id)?.username}</small>}
-                          <MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} />
-                        </p>
-
-                        <p
-                          className={`mt-1 text-right text-[10px] ${
-                            mine ? "text-white/60" : "text-slate-500"
-                          }`}
-                        >
-                          {new Date(
-                            message.created_at
-                          ).toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </p>
+                    <Fragment key={message.id}>
+                      {newDay && <div className="dc-day"><span>{sent.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}</span></div>}
+                      <div className={joined ? "dc-msg joined" : "dc-msg"}>
+                        {joined ? <time className="dc-gutter">{time.replace(/\s?[ap]\.?m\.?$/i, "")}</time> : <span className="dc-face">{sender?.avatar_url ? <img src={sender.avatar_url} alt="" /> : name[0].toUpperCase()}</span>}
+                        <div className="dc-text">
+                          {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
+                          <div className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} /></div>
+                        </div>
                       </div>
-                    </div>
+                    </Fragment>
                   );
                 })
               ) : (
@@ -921,6 +907,7 @@ export default function MessagesPage() {
               <div ref={bottomRef} />
             </div>
 
+            {activeConversation && <>
             <ShareProject projects={projects} disabled={!activeConversation || !user} onShare={async (content) => {
               if (!user || !activeConversation) return;
               const { error: shareError } = await supabase.from("messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, content });
@@ -929,9 +916,9 @@ export default function MessagesPage() {
             }} />
             <form
               onSubmit={sendMessage}
-              className="border-t border-[var(--dash-border)] p-4"
+              className="dc-form"
             >
-              <div className="flex items-end gap-2 rounded-2xl border border-[var(--dash-border)] bg-black/20 p-2">
+              <div className="dc-composer">
                 <textarea
                   aria-label="Write a message. Press Enter to send, Shift plus Enter for a new line."
                   value={draft}
@@ -947,14 +934,14 @@ export default function MessagesPage() {
                     }
                   }}
                   disabled={!activeConversation}
-                  rows={2}
+                  rows={1}
                   maxLength={5000}
                   placeholder={
                     activeConversation
-                      ? "Write a message..."
+                      ? `Message ${activeConversation.type === "direct" ? "@" : ""}${activeTitle}`
                       : "Choose a conversation first"
                   }
-                  className="max-h-32 min-h-12 flex-1 resize-y bg-transparent px-3 py-2 text-sm outline-none placeholder:text-slate-600 disabled:cursor-not-allowed"
+                  className="max-h-32 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-slate-600 disabled:cursor-not-allowed"
                 />
 
                 <button
@@ -962,7 +949,7 @@ export default function MessagesPage() {
                   disabled={
                     !activeConversation || !draft.trim() || sending
                   }
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-red-600 to-amber-600 text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#5865f2] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label="Send message"
                 >
                   {sending ? (
@@ -973,18 +960,27 @@ export default function MessagesPage() {
                 </button>
               </div>
 
-              <p className="mt-2 text-[10px] text-slate-600">
-                Be kind. Keep it constructive. Messages are limited to 5,000
-                characters.
-              </p>
             </form>
+            </>}
           </div>
+          {!shown && activeConversation && info && (
+            <aside className="dc-side info" aria-label="Chat details">
+              <div className="dc-side-head"><strong>Details</strong><button type="button" onClick={() => setInfo(false)} aria-label="Close details">✕</button></div>
+              <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: activeConversation.id, id }); }} />
+            </aside>
+          )}
+          {!shown && !info && activeConversation?.type === "direct" && (() => {
+            const other = (members[activeConversation.id] || []).find((p) => p.id !== user?.id);
+            return other ? <aside className="dc-side profile">
+              <div className="dc-banner" />
+              <span className="dc-face big">{other.avatar_url ? <img src={other.avatar_url} alt="" /> : (other.full_name || other.username || "?")[0].toUpperCase()}</span>
+              <h3>{other.full_name || other.username}</h3>
+              <p>@{other.username}</p>
+              <a href={`/profile/${encodeURIComponent(other.username)}`}>View full profile</a>
+            </aside> : null;
+          })()}
           {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
         </section>
-        {activeConversation && <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => {
-          setPreview({ chat: activeConversation.id, id });
-          document.querySelector(".pin-chat-grid")?.scrollIntoView({ behavior: "smooth" });
-        }} />}
       </div>
     </main>
   );
