@@ -25,6 +25,9 @@ type Profile = {
   username: string;
   full_name: string | null;
   avatar_url: string | null;
+  bio?: string | null;
+  github_username?: string | null;
+  reputation?: number | null;
 };
 
 type Conversation = {
@@ -104,6 +107,7 @@ export default function MessagesPage() {
   const presenceChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const [sending, setSending] = useState(false);
   const [pinningMessage, setPinningMessage] = useState<string | null>(null);
+  const [reactionMenuMessage, setReactionMenuMessage] = useState<string | null>(null);
   const reactionLocks = useRef<Set<string>>(new Set());
   const [starting, setStarting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -216,7 +220,7 @@ export default function MessagesPage() {
 
           supabase
             .from("profiles")
-            .select("id, username, full_name, avatar_url")
+            .select("id, username, full_name, avatar_url, bio, github_username, reputation")
             .order("username"),
 
           supabase
@@ -728,8 +732,11 @@ export default function MessagesPage() {
   };
 
   const startVoiceNote = () => {
+    // Ask the browser directly from the microphone click. Once the user grants
+    // permission, the browser remembers it for this origin; do not show our own
+    // permission dialog again on every recording.
     setMicPromptError("");
-    setMicPromptOpen(true);
+    void requestMicrophoneAccess();
   };
 
   const requestMicrophoneAccess = async () => {
@@ -774,13 +781,18 @@ export default function MessagesPage() {
         ?? policy.featurePolicy?.allowsFeature("microphone");
       setMicPromptError(name === "NotAllowedError" || name === "PermissionDeniedError"
         ? microphoneAllowedByPage === false
-          ? "Phoenix's deployment is blocking microphone access through its Permissions-Policy header. This is an app configuration issue, not your browser setting. The site must allow microphone=(self), then be redeployed."
-          : "The browser or operating system is still denying microphone access. Check the permission for this exact site, confirm your operating system allows microphone access to the browser, then select Try again."
+          ? "Phoenix's deployment is blocking microphone access through its Permissions-Policy header. Allow microphone access for this site in the deployment configuration, then redeploy."
+          : "Microphone access is blocked for this site or by your operating system. Allow it in the browser's site settings, then choose Try again."
         : name === "NotFoundError"
           ? "No microphone was found. Connect or enable a microphone, then try again."
           : name === "NotReadableError"
             ? "The microphone is already in use or unavailable. Close other apps using it, then try again."
             : `Could not access the microphone (${name || "unknown error"}). Check the connected input device and browser permissions.`);
+      if (name === "NotAllowedError" || name === "PermissionDeniedError" || !window.isSecureContext) {
+        setMicPromptOpen(true);
+      } else {
+        setError(name === "NotFoundError" ? "No microphone was found." : "Could not start recording. Check your microphone and try again.");
+      }
     }
   };
 
@@ -1264,12 +1276,17 @@ export default function MessagesPage() {
                           {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
                             ? <div key={attachment.path} className="dc-voice-message"><div className="dc-voice-icon" aria-hidden="true">♫</div><div className="dc-voice-player"><div className="dc-voice-title">Voice message</div><audio controls preload="metadata" src={attachment.url} /></div></div>
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
-                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                          <div className="dc-message-actions mt-1 flex flex-wrap items-center gap-1">
                             {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) found.count++; else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
                             <div className="ml-auto flex items-center gap-1 opacity-75">
                               {message.edited_at && <span className="text-[10px] text-slate-500">edited</span>}
                               <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditingMessage(null); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Reply</button>
-                              <button type="button" title="Add reaction" onClick={() => void reactToMessage(message, "👍")} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">☺ +</button>
+                              <div className="relative">
+                                <button type="button" title="Add reaction" aria-expanded={reactionMenuMessage === message.id} onClick={() => setReactionMenuMessage((current) => current === message.id ? null : message.id)} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">☺ +</button>
+                                {reactionMenuMessage === message.id && <div className="absolute bottom-full right-0 z-30 mb-2 flex gap-1 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-panel)] p-2 shadow-xl">
+                                  {["👍","❤️","😂","🎉","🔥","👀","🙏","🚀"].map((emoji) => <button key={emoji} type="button" title={`React ${emoji}`} onClick={() => { setReactionMenuMessage(null); void reactToMessage(message, emoji); }} className="grid h-8 w-8 place-items-center rounded-lg text-base hover:bg-white/10">{emoji}</button>)}
+                                </div>}
+                              </div>
                               <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} disabled={pinningMessage === message.id} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5 disabled:opacity-40">{pinningMessage === message.id ? "…" : message.pins?.length ? "Unpin" : "Pin"}</button>
                               {message.sender_id === user?.id && <><button type="button" title="Edit message" onClick={() => { setEditingMessage(message.id); setReplyTo(null); setDraft(message.content); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Edit</button><button type="button" title="Delete message" onClick={() => void deleteMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-red-400 hover:bg-white/5">Delete</button></>}
                             </div>
@@ -1395,10 +1412,17 @@ export default function MessagesPage() {
             const other = (members[activeConversation.id] || []).find((p) => p.id !== user?.id);
             return other ? <aside className="dc-side profile">
               <div className="dc-banner" />
-              <span className="dc-face big">{other.avatar_url ? <img src={other.avatar_url} alt="" /> : (other.full_name || other.username || "?")[0].toUpperCase()}</span>
-              <h3>{other.full_name || other.username}</h3>
-              <p>@{other.username}</p>
-              <a href={`/profile/${encodeURIComponent(other.username)}`}>View full profile</a>
+              <span className="dc-face big">{other.avatar_url ? <img src={other.avatar_url} alt={`${other.full_name || other.username} avatar`} /> : (other.full_name || other.username || "?")[0].toUpperCase()}</span>
+              <div className="dc-profile-identity">
+                <h3>{other.full_name || other.username}</h3>
+                <p>@{other.username}</p>
+              </div>
+              <div className="dc-profile-meta">
+                <section><span>ABOUT</span><p>{other.bio || <em className="dc-profile-empty">No bio added yet.</em>}</p></section>
+                {other.github_username && <section><span>GITHUB</span><p><a className="dc-profile-inline-link" href={`https://github.com/${encodeURIComponent(other.github_username)}`} target="_blank" rel="noreferrer">@{other.github_username}</a></p></section>}
+                {typeof other.reputation === "number" && <section><span>REPUTATION</span><p>{other.reputation.toLocaleString()} points</p></section>}
+                <a className="dc-profile-full" href={`/profile/${encodeURIComponent(other.username)}`}>View full profile</a>
+              </div>
             </aside> : null;
           })()}
           {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
@@ -1418,7 +1442,7 @@ export default function MessagesPage() {
             <button type="button" onClick={() => setMicPromptOpen(false)} className="rounded-xl border border-[var(--dash-border)] px-4 py-2.5 text-sm font-semibold text-[var(--dash-text)] transition hover:bg-white/5">Not now</button>
             <button type="button" onClick={() => void requestMicrophoneAccess()} className="rounded-xl bg-[#5865f2] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110">{micPromptError ? "Try again" : "Allow microphone"}</button>
           </div>
-          <p className="px-5 pb-4 text-[11px] leading-5 text-[var(--dash-muted)]">Your browser will show its own permission prompt next. Choose Allow to begin recording.</p>
+          <p className="px-5 pb-4 text-[11px] leading-5 text-[var(--dash-muted)]">If access was blocked, allow the microphone for this site in your browser's site settings, then select Try again. Phoenix will not ask again once permission is granted.</p>
         </section>
       </div>}
       {quickOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuickOpen(false); }}>
