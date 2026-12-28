@@ -1891,3 +1891,135 @@ html[data-theme="light"] .phoenix-voice-meta { color: #667087; }
 @media (max-width: 640px) {
   .phoenix-voice-player { width: 100%; max-width: 440px; gap: 9px; padding: 10px; }
 }
+
+/* Phoenix message actions: compact Instagram-style overflow menu. */
+.pin-chat .dc-message-actions {
+  min-height: 28px;
+  padding-top: 4px;
+  overflow: visible;
+}
+.pin-chat .dc-message-action-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 12;
+}
+.pin-chat .dc-message-action-menu .dc-more-actions-button {
+  display: inline-grid;
+  width: 34px;
+  height: 32px;
+  min-height: 32px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--dash-border);
+  border-radius: 999px;
+  background: var(--dash-panel);
+  color: var(--dash-muted);
+  cursor: pointer;
+}
+.pin-chat .dc-message-action-menu .dc-more-actions-button:hover,
+.pin-chat .dc-message-action-menu .dc-more-actions-button[aria-expanded="true"] {
+  border-color: rgb(88 101 242 / .48);
+  background: var(--dc-accent-soft, rgb(88 101 242 / .12));
+  color: var(--dash-text);
+}
+.pin-chat .dc-message-action-popover {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 80;
+  display: grid;
+  width: 196px;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid var(--dash-border-strong, var(--dash-border));
+  border-radius: 14px;
+  background: var(--dash-panel);
+  box-shadow: 0 16px 44px rgb(0 0 0 / .22);
+}
+.pin-chat .dc-message-action-popover > button {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--dash-text);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pin-chat .dc-message-action-popover > button:hover:not(:disabled) {
+  background: rgb(127 127 140 / .13);
+}
+.pin-chat .dc-message-action-popover > button:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+.pin-chat .dc-message-action-popover > button.danger { color: #dc5555; }
+.pin-chat .dc-menu-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 5px 4px 7px;
+  border-bottom: 1px solid var(--dash-border);
+}
+.pin-chat .dc-menu-emoji-grid button {
+  display: grid;
+  min-width: 0;
+  height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 18px;
+  cursor: pointer;
+}
+.pin-chat .dc-menu-emoji-grid button:hover { background: rgb(127 127 140 / .15); }
+.pin-chat .dc-message-actions > .dc-message-action-menu { opacity: 0; transition: opacity .14s ease; }
+.pin-chat .dc-msg:hover .dc-message-actions > .dc-message-action-menu,
+.pin-chat .dc-message-actions:focus-within > .dc-message-action-menu { opacity: 1; }
+@media (hover: none) {
+  .pin-chat .dc-message-actions > .dc-message-action-menu { opacity: 1; }
+}
+
+/* Give the actual conversation the largest share of the desktop workspace. */
+@media (min-width: 1280px) {
+  .pin-chat .pin-chat-wrap {
+    max-width: 1920px;
+    padding: 12px clamp(12px, 1.35vw, 24px) 16px;
+  }
+  .pin-chat .pin-chat-grid {
+    height: calc(100dvh - 124px);
+    min-height: 620px;
+  }
+  .pin-chat .pin-chat-grid.has-side {
+    grid-template-columns: minmax(228px, 258px) minmax(0, 1fr) minmax(232px, 260px);
+  }
+  .pin-chat .pin-chat-grid.has-side > .pin-chat-col {
+    min-width: 0;
+  }
+  .pin-chat .pin-chat-grid.has-side > .dc-side.profile {
+    min-width: 0;
+    width: auto;
+  }
+  .pin-chat .pin-chat-grid.has-group {
+    grid-template-columns: minmax(228px, 258px) minmax(0, 1fr) !important;
+  }
+  .pin-chat .pin-chat-log {
+    padding: clamp(18px, 1.7vw, 28px);
+  }
+  .pin-chat .dc-text { max-width: min(920px, 100%); }
+  .pin-chat .dc-text > div[id^="message-"] { max-width: min(820px, 100%); }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .pin-chat .pin-chat-wrap { padding: 12px; }
+  .pin-chat .pin-chat-grid { height: calc(100dvh - 124px); min-height: 600px; }
+  .pin-chat .pin-chat-grid.has-side { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr); }
+  .pin-chat .pin-chat-grid.has-group { grid-template-columns: minmax(220px, 260px) minmax(0, 1fr) !important; }
+}

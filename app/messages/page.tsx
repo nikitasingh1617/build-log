@@ -13,6 +13,12 @@ import {
   Plus,
   Search,
   Send,
+  MoreHorizontal,
+  Reply as ReplyIcon,
+  SmilePlus,
+  Pin as PinIcon,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
 import { ChatMenu, useChatState } from "./controls";
@@ -108,6 +114,8 @@ export default function MessagesPage() {
   const [sending, setSending] = useState(false);
   const [pinningMessage, setPinningMessage] = useState<string | null>(null);
   const [reactionMenuMessage, setReactionMenuMessage] = useState<string | null>(null);
+  const [actionMenuMessage, setActionMenuMessage] = useState<string | null>(null);
+  const messageActionMenuRef = useRef<HTMLDivElement>(null);
   const reactionLocks = useRef<Set<string>>(new Set());
   const messageLoadVersion = useRef(new Map<string, number>());
   const [starting, setStarting] = useState(false);
@@ -141,6 +149,7 @@ export default function MessagesPage() {
     setRecordingSeconds(0);
     setEmojiOpen(false);
     setReactionMenuMessage(null);
+    setActionMenuMessage(null);
     if (mediaRecorder.current && mediaRecorder.current.state !== "inactive") {
       discardRecording.current = true;
       mediaRecorder.current.stop();
@@ -162,6 +171,28 @@ export default function MessagesPage() {
       document.removeEventListener("keydown", closeEscape);
     };
   }, [emojiOpen]);
+
+  useEffect(() => {
+    if (!actionMenuMessage) return;
+    const closeMenu = (event: PointerEvent) => {
+      if (!messageActionMenuRef.current?.contains(event.target as Node)) {
+        setActionMenuMessage(null);
+        setReactionMenuMessage(null);
+      }
+    };
+    const closeEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setActionMenuMessage(null);
+        setReactionMenuMessage(null);
+      }
+    };
+    document.addEventListener("pointerdown", closeMenu);
+    document.addEventListener("keydown", closeEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeMenu);
+      document.removeEventListener("keydown", closeEscape);
+    };
+  }, [actionMenuMessage]);
 
   const toggleEmojiPicker = () => {
     if (emojiOpen) { setEmojiOpen(false); return; }
@@ -1270,18 +1301,22 @@ export default function MessagesPage() {
                             ? <VoiceMessagePlayer key={attachment.path} src={attachment.url} durationLabel="Voice message" />
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
                           <div className="dc-message-actions mt-1 flex flex-wrap items-center gap-1">
-                            {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) { found.count++; found.mine = found.mine || reaction.user_id === user?.id; } else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
-                            <div className="ml-auto flex items-center gap-1 opacity-75">
-                              {message.edited_at && <span className="text-[10px] text-slate-500">edited</span>}
-                              <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditingMessage(null); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Reply</button>
-                              <div className="relative">
-                                <button type="button" title="Add reaction" aria-expanded={reactionMenuMessage === message.id} onClick={() => setReactionMenuMessage((current) => current === message.id ? null : message.id)} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">☺ +</button>
-                                {reactionMenuMessage === message.id && <div className="absolute bottom-full right-0 z-30 mb-2 flex gap-1 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-panel)] p-2 shadow-xl">
-                                  {["👍","❤️","😂","🎉","🔥","👀","🙏","🚀"].map((emoji) => <button key={emoji} type="button" title={`React ${emoji}`} onClick={() => { setReactionMenuMessage(null); void reactToMessage(message, emoji); }} className="grid h-8 w-8 place-items-center rounded-lg text-base hover:bg-white/10">{emoji}</button>)}
+                            {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) { found.count++; found.mine = found.mine || reaction.user_id === user?.id; } else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`dc-reaction-chip rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
+                            <div className="dc-message-action-menu ml-auto" ref={actionMenuMessage === message.id ? messageActionMenuRef : null}>
+                              {message.edited_at && <span className="mr-2 text-[10px] text-slate-500">edited</span>}
+                              <button type="button" title="More message actions" aria-label="More message actions" aria-haspopup="menu" aria-expanded={actionMenuMessage === message.id} onClick={() => { setActionMenuMessage((current) => current === message.id ? null : message.id); setReactionMenuMessage(null); }} className="dc-more-actions-button"><MoreHorizontal size={19} strokeWidth={2.2} /></button>
+                              {actionMenuMessage === message.id && <div className="dc-message-action-popover" role="menu" aria-label="Message actions">
+                                <button type="button" role="menuitem" onClick={() => { setReplyTo(message); setEditingMessage(null); setActionMenuMessage(null); }}><ReplyIcon size={15}/> Reply</button>
+                                <button type="button" role="menuitem" onClick={() => setReactionMenuMessage((current) => current === message.id ? null : message.id)}><SmilePlus size={15}/> Add reaction</button>
+                                {reactionMenuMessage === message.id && <div className="dc-menu-emoji-grid" aria-label="Choose a reaction">
+                                  {["👍","❤️","😂","🎉","🔥","👀","🙏","🚀"].map((emoji) => <button key={emoji} type="button" title={`React ${emoji}`} onClick={() => { setReactionMenuMessage(null); setActionMenuMessage(null); void reactToMessage(message, emoji); }}>{emoji}</button>)}
                                 </div>}
-                              </div>
-                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} disabled={pinningMessage === message.id} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5 disabled:opacity-40">{pinningMessage === message.id ? "…" : message.pins?.length ? "Unpin" : "Pin"}</button>
-                              {message.sender_id === user?.id && <><button type="button" title="Edit message" onClick={() => { setEditingMessage(message.id); setReplyTo(null); setDraft(message.content); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Edit</button><button type="button" title="Delete message" onClick={() => void deleteMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-red-400 hover:bg-white/5">Delete</button></>}
+                                <button type="button" role="menuitem" disabled={pinningMessage === message.id} onClick={() => { setActionMenuMessage(null); void pinMessage(message); }}><PinIcon size={15}/> {pinningMessage === message.id ? "Saving…" : message.pins?.length ? "Unpin message" : "Pin message"}</button>
+                                {message.sender_id === user?.id && <>
+                                  <button type="button" role="menuitem" onClick={() => { setEditingMessage(message.id); setReplyTo(null); setDraft(message.content); setActionMenuMessage(null); }}><Pencil size={15}/> Edit message</button>
+                                  <button type="button" role="menuitem" className="danger" onClick={() => { setActionMenuMessage(null); void deleteMessage(message); }}><Trash2 size={15}/> Delete message</button>
+                                </>}
+                              </div>}
                             </div>
                           </div>
                         </div>
