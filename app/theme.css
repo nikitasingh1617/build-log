@@ -1779,3 +1779,25 @@ html[data-theme="dark"] .phoenix-dialog-cancel {
 .phoenix-dialog-confirm.danger {
   color: #fff;
 }
+
+
+/* Group conversations never reserve the direct-message profile/details rail. */
+@media (min-width: 1024px) {
+  .pin-chat .pin-chat-grid.has-group {
+    grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) !important;
+  }
+  .pin-chat .pin-chat-grid.has-group > .pin-chat-col {
+    grid-column: 2;
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+  .pin-chat .pin-chat-grid.has-group > .dc-side,
+  .pin-chat .pin-chat-grid.has-group > .dc-side.info {
+    display: none !important;
+  }
+}
+.pin-chat .pin-chat-grid.has-group .pin-chat-log {
+  width: 100%;
+  max-width: none;
+}

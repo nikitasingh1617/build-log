@@ -1027,7 +1027,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section className={`${activeConversation ? "has-chat " : ""}${shown ? "has-project " : info && activeConversation ? "has-side " : activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
+        <section className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
@@ -1107,6 +1107,7 @@ export default function MessagesPage() {
                     });
                     return (
                       <ChatList key={type} title={title} empty={empty} rows={rows} activeId={activeConversation?.id} unread={unread} onOpen={(id) => {
+                        setInfo(false);
                         setActiveConversation(conversations.find((c) => c.id === id) || null);
                         setActiveProject(null);
                       }}>
@@ -1114,6 +1115,7 @@ export default function MessagesPage() {
                     if (!user) return;
                     await loadData(user.id);
                     const { data } = await supabase.from("conversations").select("*").eq("id", id).single();
+                    setInfo(false);
                     setActiveProject(null);
                     setActiveConversation(data as Conversation);
                   }} />}
@@ -1402,7 +1404,7 @@ export default function MessagesPage() {
             </form>
             </>}
           </div>
-          {!shown && activeConversation && info && (
+          {!shown && activeConversation?.type === "direct" && info && (
             <aside className="dc-side info" aria-label="Chat details">
               <div className="dc-side-head"><strong>Details</strong><button type="button" onClick={() => setInfo(false)} aria-label="Close details">✕</button></div>
               <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: activeConversation.id, id }); }} />
