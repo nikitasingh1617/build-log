@@ -91,6 +91,7 @@ export default function MessagesPage() {
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presenceChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const [sending, setSending] = useState(false);
+  const [pinningMessage, setPinningMessage] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -751,13 +752,33 @@ export default function MessagesPage() {
   };
 
   const pinMessage = async (message: ChatMessage) => {
-    if (!user || !activeConversation) return;
+    if (!user || !activeConversation || pinningMessage) return;
+    const conversationId = activeConversation.id;
     const pinned = Boolean(message.pins?.length);
-    const { error: actionError } = pinned
-      ? await supabase.from("message_pins").delete().eq("message_id", message.id)
-      : await supabase.from("message_pins").insert({ message_id: message.id, conversation_id: activeConversation.id, pinned_by: user.id });
-    if (actionError) setError(actionError.message);
-    else await loadMessages(activeConversation.id);
+    setPinningMessage(message.id);
+    setError("");
+    try {
+      if (pinned) {
+        const { error: actionError } = await supabase
+          .from("message_pins")
+          .delete()
+          .eq("message_id", message.id)
+          .eq("conversation_id", conversationId);
+        if (actionError) throw actionError;
+      } else {
+        // A previous click or another chat member may already have pinned it.
+        // Treat the primary-key conflict as an already-pinned success, not a UI error.
+        const { error: actionError } = await supabase
+          .from("message_pins")
+          .insert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id });
+        if (actionError && actionError.code !== "23505") throw actionError;
+      }
+      await loadMessages(conversationId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update the pinned message.");
+    } finally {
+      setPinningMessage(null);
+    }
   };
 
   const deleteMessage = async (message: ChatMessage) => {
@@ -1071,7 +1092,7 @@ export default function MessagesPage() {
                               {message.edited_at && <span className="text-[10px] text-slate-500">edited</span>}
                               <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditingMessage(null); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Reply</button>
                               <button type="button" title="Add reaction" onClick={() => void reactToMessage(message, "👍")} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">☺ +</button>
-                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">{message.pins?.length ? "Unpin" : "Pin"}</button>
+                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} disabled={pinningMessage === message.id} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5 disabled:opacity-40">{pinningMessage === message.id ? "…" : message.pins?.length ? "Unpin" : "Pin"}</button>
                               {message.sender_id === user?.id && <><button type="button" title="Edit message" onClick={() => { setEditingMessage(message.id); setReplyTo(null); setDraft(message.content); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Edit</button><button type="button" title="Delete message" onClick={() => void deleteMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-red-400 hover:bg-white/5">Delete</button></>}
                             </div>
                           </div>
