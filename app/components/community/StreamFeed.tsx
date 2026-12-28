@@ -16,6 +16,7 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
   const [me, setMe] = useState<Person>(null);
   const [projects, setProjects] = useState<{ id: string; title: string }[]>([]);
   const [follows, setFollows] = useState<string[]>([]);
+  const [people, setPeople] = useState<string[]>([]);
   const [tab, setTab] = useState("latest");
   const [only, setOnly] = useState<string | null | undefined>(undefined);
   const [posts, setPosts] = useState<Post[] | null>(null);
@@ -40,6 +41,8 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
       setMe(profile.data);
       setProjects([...(own.data || []), ...((joined.data || []) as unknown as { project: { id: string; title: string } | null }[]).flatMap((j) => j.project || [])]);
       setFollows((followed.data || []).map((f) => f.project_id));
+      const { data: persons } = await db.from("user_follows").select("following_id").eq("follower_id", user.id);
+      setPeople((persons || []).map((f) => f.following_id));
     })();
   }, [db]);
 
@@ -48,12 +51,15 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
     const current = ++request.current;
     let query = db.from("posts").select(SELECT).order("created_at", { ascending: false }).limit(limit);
     if (only) query = query.eq("id", only);
-    else if (tab === "following") query = query.in("project_id", follows);
+    else if (tab === "following") {
+      const any = [follows.length && `project_id.in.(${follows.join(",")})`, people.length && `author_id.in.(${people.join(",")})`].filter(Boolean).join(",");
+      query = any ? query.or(any) : query.in("project_id", []);
+    }
     const { data, error: loadError } = await query;
     if (current !== request.current) return;
     setFailed(Boolean(loadError));
     if (!loadError) setPosts(data as unknown as Post[]);
-  }, [db, only, tab, limit, follows]);
+  }, [db, only, tab, limit, follows, people]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
@@ -71,7 +77,7 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
     setFollows(on ? follows.filter((id) => id !== projectId) : [...follows, projectId]);
   }
 
-  const empty: Record<string, string> = { latest: "No posts yet. Start the stream with what you're building.", following: "Follow a project from any post to see its updates here." };
+  const empty: Record<string, string> = { latest: "No posts yet. Start the stream with what you're building.", following: "Follow people or projects to see their updates here." };
   return (
     <div className="st-layout">
       <div className="st-main">

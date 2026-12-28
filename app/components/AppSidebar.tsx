@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Bell, Compass, Gamepad2, Info, MessageCircle, Plus, Search, Settings, Trophy, Zap } from "lucide-react";
+import { ArrowUpRight, Bell, Compass, Gamepad2, Info, MessageCircle, Plus, Search, Settings, Sparkles, Trophy, Zap } from "lucide-react";
 import Brand from "./Brand";
 import { Badge, useUnread } from "../messages/extras";
 import { useAlerts } from "@/lib/use-alerts";
@@ -17,6 +17,7 @@ const links = [
   { href: "/explore", label: "Explore", Icon: Search },
   { href: "/messages", label: "Messages", Icon: MessageCircle },
   { href: "/notifications", label: "Notifications", Icon: Bell },
+  { href: "/updates", label: "All Updates", Icon: Sparkles },
   { href: "/leaderboard", label: "Leaderboard", Icon: Trophy },
   { href: "/stream", label: "Community", Icon: Zap },
   { href: "/about", label: "About PIN", Icon: Info },

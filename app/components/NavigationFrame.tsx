@@ -11,6 +11,8 @@ const links = [
   ["Explore", "/explore", Search],
   ["Messages", "/messages", MessageCircle],
   ["Notifications", "/notifications", Bell],
+  ["All Updates", "/updates", Sparkles],
+  ["Activity", "/activity", Activity],
   ["Leaderboard", "/leaderboard", Trophy],
   ["About PIN", "/about", Info],
   ["Settings", "/settings", Settings],

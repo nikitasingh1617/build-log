@@ -10,8 +10,10 @@ const links = [
   { href: "/explore", label: "Explore", Icon: Compass },
   { href: "/messages", label: "Messages", Icon: MessageCircle },
   { href: "/notifications", label: "Notifications", Icon: Bell },
+  { href: "/activity", label: "Activity", Icon: Activity },
   { href: "/leaderboard", label: "Leaderboard", Icon: Trophy },
   { href: "/arcade", label: "Arcade", Icon: Gamepad2 },
+  { href: "/updates", label: "Updates", Icon: Flame },
   { href: "/about", label: "About", Icon: Users },
   { href: "/settings", label: "Settings", Icon: Settings },
 ];

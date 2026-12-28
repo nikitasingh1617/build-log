@@ -1,12 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  async redirects() {
-    return [
-      { source: "/updates", destination: "/stream", permanent: false },
-      { source: "/activity", destination: "/notifications", permanent: false },
-    ];
-  },
   async headers() {
     return [{
       source: "/:path*",
