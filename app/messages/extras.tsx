@@ -47,7 +47,14 @@ export function VoiceMessagePlayer({ src, durationLabel = "Voice message" }: { s
     const audio = audioRef.current;
     if (!audio) return;
     const update = () => setCurrent(audio.currentTime || 0);
-    const metadata = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const metadata = () => {
+      const nextDuration = Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : audio.seekable.length && Number.isFinite(audio.seekable.end(audio.seekable.length - 1))
+          ? audio.seekable.end(audio.seekable.length - 1)
+          : 0;
+      setDuration(nextDuration);
+    };
     const ended = () => { setPlaying(false); setCurrent(0); };
     const error = () => setFailed(true);
     audio.addEventListener("timeupdate", update);
@@ -55,6 +62,10 @@ export function VoiceMessagePlayer({ src, durationLabel = "Voice message" }: { s
     audio.addEventListener("durationchange", metadata);
     audio.addEventListener("ended", ended);
     audio.addEventListener("error", error);
+    // Metadata can be available before the effect subscribes (especially for
+    // cached voice notes). Read the current element state as well as events.
+    if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) metadata();
+    if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) update();
     return () => {
       audio.removeEventListener("timeupdate", update);
       audio.removeEventListener("loadedmetadata", metadata);
@@ -69,6 +80,7 @@ export function VoiceMessagePlayer({ src, durationLabel = "Voice message" }: { s
     return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
   };
   const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
+  const totalLabel = duration > 0 ? format(duration) : failed ? "Unavailable" : "--:--";
   const toggle = async () => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -94,7 +106,7 @@ export function VoiceMessagePlayer({ src, durationLabel = "Voice message" }: { s
         <button type="button" className="phoenix-voice-wave" aria-label="Seek voice message" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); seek(((event.clientX - rect.left) / rect.width) * 100); }}>
           {bars.map((height, index) => <i key={index} style={{ height: `${height}px`, opacity: index / bars.length <= progress / 100 ? 1 : .42 }} />)}
         </button>
-        <div className="phoenix-voice-meta"><span>{format(current)}</span><span>{format(duration)}</span></div>
+        <div className="phoenix-voice-meta"><span>{format(current)}</span><span>{totalLabel}</span></div>
       </div>
       <Volume2 size={16} className="phoenix-voice-volume" aria-hidden="true" />
     </div>
@@ -156,15 +168,6 @@ export function MessageBody({ content, projects, onOpen }: { content: string; pr
     if (/^@[A-Za-z0-9_]+$/.test(part)) return <Link key={index} href={`/profile/${encodeURIComponent(part.slice(1))}`} className="rounded bg-orange-500/10 px-1 text-orange-300">{part}</Link>;
     return <span key={index}>{part}</span>;
   })}</>;
-}
-
-export function ProjectPane({ id, onClose }: { id: string; onClose: () => void }) {
-  return (
-    <div className="pin-pane">
-      <div><a href={`/project/${id}`}>Open full page</a><button type="button" onClick={onClose}>Close</button></div>
-      <iframe src={`/project/${id}`} title="Shared project" />
-    </div>
-  );
 }
 
 type Message = { id: string; conversation_id: string; sender_id: string; content: string; created_at: string };

@@ -14,7 +14,7 @@ import {
   Search,
   Send,
 } from "lucide-react";
-import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
+import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
 import { ChatMenu, useChatState } from "./controls";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -178,7 +178,6 @@ export default function MessagesPage() {
 
   const handledLink = useRef(false);
   const [suggest, setSuggest] = useState(false);
-  const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
   const [version, setVersion] = useState(0);
   const chatState = useChatState(supabase, user?.id, activeConversation?.id, version);
   // Never let another conversation's cached messages leak into the active thread.
@@ -192,7 +191,6 @@ export default function MessagesPage() {
     : visibleMessages;
   const pinnedMessages = visibleMessages.filter((m) => m.pins?.length);
   const unread = useUnread(supabase, user?.id, activeConversation?.id, messages.length);
-  const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
 
   const loadMessages = useCallback(
     async (conversationId: string) => {
@@ -543,7 +541,6 @@ export default function MessagesPage() {
       await loadData(currentUserId);
       setTab("direct");
       setInfo(false);
-      setPreview(null);
       setActiveProject(null);
       setActiveConversation(conversation);
     } catch (e: unknown) {
@@ -680,7 +677,6 @@ export default function MessagesPage() {
       }
 
       setInfo(false);
-      setPreview(null);
       setActiveConversation(conversation);
       setActiveProject(project);
       setTab("project");
@@ -1022,7 +1018,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
+        <section className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
@@ -1215,7 +1211,7 @@ export default function MessagesPage() {
                 )}
               </div>
 
-              {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo(!info); }}>Details</button>}
+              {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => setInfo(!info)}>Details</button>}
               {activeProject && (
                 <a
                   href={`/project/${activeProject.id}`}
@@ -1269,7 +1265,7 @@ export default function MessagesPage() {
                         <div className="dc-text">
                           {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
                           {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
-                          <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} /></div>
+                          <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => window.open(`/project/${encodeURIComponent(id)}`, "_blank", "noopener,noreferrer")} /></div>
                           {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
                             ? <VoiceMessagePlayer key={attachment.path} src={attachment.url} durationLabel="Voice message" />
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
@@ -1399,13 +1395,13 @@ export default function MessagesPage() {
             </form>
             </>}
           </div>
-          {!shown && activeConversation?.type === "direct" && info && (
+          {activeConversation?.type === "direct" && info && (
             <aside className="dc-side info" aria-label="Chat details">
               <div className="dc-side-head"><strong>Details</strong><button type="button" onClick={() => setInfo(false)} aria-label="Close details">✕</button></div>
-              <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: activeConversation.id, id }); }} />
+              <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => window.open(`/project/${encodeURIComponent(id)}`, "_blank", "noopener,noreferrer")} />
             </aside>
           )}
-          {!shown && !info && activeConversation?.type === "direct" && (() => {
+          {!info && activeConversation?.type === "direct" && (() => {
             const other = (members[activeConversation.id] || []).find((p) => p.id !== user?.id);
             return other ? <aside className="dc-side profile">
               <div className="dc-banner" />
@@ -1421,7 +1417,6 @@ export default function MessagesPage() {
               </div>
             </aside> : null;
           })()}
-          {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
         </section>
       </div>
       {micPromptOpen && <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMicPromptOpen(false); }}>
