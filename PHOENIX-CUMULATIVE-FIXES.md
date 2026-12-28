@@ -28,3 +28,11 @@ This archive is a complete project snapshot assembled from the supplied Phoenix 
 ## Important validation note
 
 This archive consolidates the changes and includes the reported missing-import and `ProjectCard` type fixes. A clean production build and live Supabase/browser verification could not be completed in this packaging environment. Run `npm ci` and `npm run build` locally before deploying, and share any next compiler error so it can be fixed against this same cumulative snapshot.
+
+## 2026-12-29 — Vertical chat space, audio-only voice notes, builder profile
+
+- Expanded usable conversation height within the viewport and reduced excess composer/share-selector height.
+- Removed duplicate voice-note text labels; voice messages display the audio player only.
+- Refined the right-side builder profile using fetched profile fields, with a more premium banner, identity, about and GitHub presentation.
+- Preserved all earlier inbox, DM/group, in-page project split-view, recording, and message-action fixes.
+- See `FIXES-2026-12-29-VERTICAL-CHAT-VOICE-AND-BUILDER-PROFILE.md`.

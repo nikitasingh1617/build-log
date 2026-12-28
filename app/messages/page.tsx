@@ -1299,6 +1299,9 @@ export default function MessagesPage() {
                   const newDay = !before || new Date(before.created_at).toDateString() !== sent.toDateString();
                   const joined = !newDay && before.sender_id === message.sender_id && sent.getTime() - new Date(before.created_at).getTime() < 7 * 60000;
                   const time = sent.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+                  // Voice-note rows are represented by the audio player alone; the
+                  // legacy placeholder text is intentionally not rendered as a bubble.
+                  const isVoicePlaceholder = /^🎙️?\s*Voice message$/i.test(message.content.trim());
                   return (
                     <Fragment key={message.id}>
                       {newDay && <div className="dc-day"><span>{sent.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}</span></div>}
@@ -1307,9 +1310,9 @@ export default function MessagesPage() {
                         <div className="dc-text">
                           {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
                           {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
-                          <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: message.conversation_id, id }); }} /></div>
+                          {!isVoicePlaceholder && !!message.content.trim() && <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: message.conversation_id, id }); }} /></div>}
                           {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
-                            ? <VoiceMessagePlayer key={attachment.path} src={attachment.url} durationLabel="Voice message" />
+                            ? <VoiceMessagePlayer key={attachment.path} src={attachment.url} />
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
                           <div className="dc-message-actions mt-1 flex flex-wrap items-center gap-1">
                             {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) { found.count++; found.mine = found.mine || reaction.user_id === user?.id; } else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`dc-reaction-chip rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
@@ -1383,7 +1386,7 @@ export default function MessagesPage() {
                 </div>}
                 {voiceDraft && voicePreviewUrl && !recording && <div className="dc-voice-preview">
                   <div className="dc-voice-icon" aria-hidden="true">♫</div>
-                  <div className="min-w-0 flex-1"><VoiceMessagePlayer src={voicePreviewUrl} durationLabel={`Preview · ${formatRecordingTime(recordingSeconds)}`} /></div>
+                  <div className="min-w-0 flex-1"><VoiceMessagePlayer src={voicePreviewUrl} /></div>
                   <button type="button" onClick={discardVoiceNote} className="dc-recording-discard" aria-label="Discard voice message">×</button>
                 </div>}
                 {queuedAttachments.length > 0 && <div className="dc-composer-files flex flex-wrap gap-1">{queuedAttachments.map((file) => <span key={file.path} className="rounded-md border border-orange-400/20 px-2 py-1 text-[10px] text-orange-200">{file.name}<button type="button" onClick={() => setQueuedAttachments((items) => items.filter((item) => item.path !== file.path))} className="ml-2">×</button></span>)}</div>}
@@ -1450,16 +1453,17 @@ export default function MessagesPage() {
           {!shown && !info && activeConversation?.type === "direct" && (() => {
             const other = (members[activeConversation.id] || []).find((p) => p.id !== user?.id);
             return other ? <aside className="dc-side profile">
-              <div className="dc-banner" />
+              <div className="dc-banner"><span className="dc-profile-banner-kicker">PHOENIX / BUILDER</span><span className="dc-profile-banner-orb" /></div>
               <span className="dc-face big">{other.avatar_url ? <img src={other.avatar_url} alt={`${other.full_name || other.username} avatar`} /> : (other.full_name || other.username || "?")[0].toUpperCase()}</span>
               <div className="dc-profile-identity">
+                <span className="dc-profile-eyebrow">BUILDER PROFILE</span>
                 <h3>{other.full_name || other.username}</h3>
                 <p>@{other.username}</p>
               </div>
               <div className="dc-profile-meta">
-                <section><span>ABOUT</span><p>{other.bio || <em className="dc-profile-empty">No bio added yet.</em>}</p></section>
-                {other.github_username && <section><span>GITHUB</span><p><a className="dc-profile-inline-link" href={`https://github.com/${encodeURIComponent(other.github_username)}`} target="_blank" rel="noreferrer">@{other.github_username}</a></p></section>}
-                <a className="dc-profile-full" href={`/profile/${encodeURIComponent(other.username)}`}>View full profile</a>
+                <section className="dc-profile-about"><span>ABOUT</span><p>{other.bio || <em className="dc-profile-empty">No bio added yet.</em>}</p></section>
+                {other.github_username && <section className="dc-profile-social"><span>GITHUB</span><a className="dc-profile-inline-link" href={`https://github.com/${encodeURIComponent(other.github_username)}`} target="_blank" rel="noreferrer"><span className="dc-profile-social-mark">GH</span><span>@{other.github_username}</span><ArrowUpRight size={14} /></a></section>}
+                <a className="dc-profile-full" href={`/profile/${encodeURIComponent(other.username)}`}><span>Explore builder profile</span><ArrowUpRight size={16} /></a>
               </div>
             </aside> : null;
           })()}

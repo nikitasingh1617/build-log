@@ -35,7 +35,7 @@ export function useUnread(supabase: SupabaseClient, userId?: string, activeId?: 
 }
 
 
-export function VoiceMessagePlayer({ src, durationLabel = "Voice message" }: { src: string; durationLabel?: string }) {
+export function VoiceMessagePlayer({ src }: { src: string }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -96,13 +96,12 @@ export function VoiceMessagePlayer({ src, durationLabel = "Voice message" }: { s
   };
 
   return (
-    <div className="phoenix-voice-player">
+    <div className="phoenix-voice-player" role="group" aria-label="Audio message">
       <audio ref={audioRef} src={src} preload="metadata" />
       <button type="button" className="phoenix-voice-play" onClick={() => void toggle()} aria-label={playing ? "Pause voice message" : "Play voice message"} disabled={failed}>
         {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
       </button>
       <div className="phoenix-voice-track">
-        <div className="phoenix-voice-label">{failed ? "Audio unavailable" : durationLabel}</div>
         <button type="button" className="phoenix-voice-wave" aria-label="Seek voice message" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); seek(((event.clientX - rect.left) / rect.width) * 100); }}>
           {bars.map((height, index) => <i key={index} style={{ height: `${height}px`, opacity: index / bars.length <= progress / 100 ? 1 : .42 }} />)}
         </button>

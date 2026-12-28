@@ -2091,3 +2091,200 @@ html[data-theme="light"] .phoenix-voice-meta { color: #667087; }
   .pin-chat .pin-chat-grid.has-project > .pin-chat-side,
   .pin-chat .pin-chat-grid.has-project > .dc-side { display: none !important; }
 }
+
+/* Phoenix inbox refinement: give the conversation more usable vertical room. */
+@media (min-width: 1024px) {
+  .pin-chat.pin-adapt { height: calc(100dvh - var(--chat-top, 56px)); min-height: 0; }
+  .pin-chat .pin-chat-wrap {
+    display: flex;
+    height: 100%;
+    min-height: 0;
+    flex-direction: column;
+    padding: 10px clamp(12px, 1.35vw, 24px) 12px;
+  }
+  .pin-chat .pin-chat-grid {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+  .pin-chat .pin-chat-col { min-height: 0; }
+  .pin-chat .pin-chat-log {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding-block: clamp(18px, 2.2vh, 30px);
+  }
+  .pin-chat .pin-share {
+    min-height: 34px;
+    margin-top: 0;
+    margin-bottom: 5px;
+  }
+  .pin-chat .dc-form { padding-top: 4px !important; padding-bottom: 12px !important; }
+  .pin-chat .dc-composer {
+    grid-template-areas: "tools tools tools" "files files files" "voice voice voice" "emoji input send";
+    gap: 6px 9px;
+    padding: 9px 11px;
+    border-radius: 16px;
+  }
+  .pin-chat .dc-composer-tools {
+    min-height: 34px;
+    padding-bottom: 5px;
+  }
+  .pin-chat .dc-composer-tools > div { gap: 4px; }
+  .pin-chat .dc-composer-tools .dc-tool-button { min-height: 31px; min-width: 32px; padding-block: 4px; }
+  .pin-chat .dc-composer-emoji button { width: 36px; height: 36px; }
+  .pin-chat .dc-composer textarea { min-height: 40px; max-height: 100px; padding-block: 8px; }
+  .pin-chat .dc-composer > button[type="submit"] { width: 40px; height: 40px; }
+}
+
+/* Voice notes are intentionally audio-only: no duplicate "Voice message" caption. */
+.phoenix-voice-player {
+  min-height: 68px;
+  padding: 12px 14px;
+  gap: 12px;
+}
+.phoenix-voice-label { display: none !important; }
+.phoenix-voice-track { display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.phoenix-voice-wave { min-height: 32px; }
+.phoenix-voice-meta { margin-top: 0; }
+.phoenix-voice-play { width: 40px; height: 40px; flex-basis: 40px; box-shadow: 0 4px 12px rgb(88 101 242 / .25); }
+
+/* Builder identity panel: richer hierarchy without inventing profile data. */
+.pin-chat .dc-side.profile {
+  position: relative;
+  gap: 0;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 90% 0%, rgb(88 101 242 / .08), transparent 42%),
+    var(--dash-panel);
+}
+.pin-chat .dc-side.profile .dc-banner {
+  position: relative;
+  display: flex;
+  flex: 0 0 154px;
+  align-items: flex-start;
+  overflow: hidden;
+  padding: 18px 18px;
+  border-radius: 0 0 22px 22px;
+  background:
+    radial-gradient(circle at 78% 22%, rgb(255 255 255 / .24), transparent 25%),
+    radial-gradient(circle at 12% 100%, rgb(160 120 255 / .38), transparent 42%),
+    linear-gradient(128deg, #171d48 0%, #3947a7 48%, #7886ff 100%);
+}
+.pin-chat .dc-profile-banner-kicker {
+  position: relative;
+  z-index: 1;
+  color: rgb(255 255 255 / .76);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .19em;
+}
+.pin-chat .dc-profile-banner-orb {
+  position: absolute;
+  right: -44px;
+  bottom: -95px;
+  width: 210px;
+  height: 210px;
+  border: 1px solid rgb(255 255 255 / .18);
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px rgb(255 255 255 / .035), 0 0 0 48px rgb(255 255 255 / .025);
+}
+.pin-chat .dc-side.profile .dc-face.big {
+  position: relative;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  margin: -52px 0 14px 20px;
+  border: 5px solid var(--dash-panel);
+  box-shadow: 0 10px 28px rgb(0 0 0 / .22), 0 0 0 1px rgb(88 101 242 / .16);
+}
+.pin-chat .dc-profile-identity {
+  gap: 5px;
+  padding: 0 20px 20px;
+}
+.pin-chat .dc-profile-eyebrow {
+  color: #7784f8;
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .16em;
+}
+.pin-chat .dc-profile-identity h3 {
+  font-size: clamp(20px, 1.55vw, 24px);
+  letter-spacing: -.035em;
+}
+.pin-chat .dc-profile-identity p { font-size: 13px; }
+.pin-chat .dc-profile-meta {
+  gap: 12px;
+  padding: 16px 15px 20px;
+}
+.pin-chat .dc-profile-meta section {
+  gap: 9px;
+  padding: 15px;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--dash-panel-2, var(--dash-bg)) 78%, transparent);
+  box-shadow: 0 4px 16px rgb(0 0 0 / .035);
+}
+.pin-chat .dc-profile-meta section > span {
+  font-size: 9px;
+  letter-spacing: .16em;
+}
+.pin-chat .dc-profile-meta section > p {
+  font-size: 13px;
+  line-height: 1.7;
+}
+.pin-chat .dc-profile-social > a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  color: var(--dash-text);
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+}
+.pin-chat .dc-profile-social > a:hover { color: #7784f8; }
+.pin-chat .dc-profile-social-mark {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  place-items: center;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+  background: var(--dash-panel);
+  font-size: 9px;
+  font-weight: 900;
+}
+.pin-chat .dc-profile-social > a svg { margin-left: auto; color: var(--dash-muted); }
+.pin-chat .dc-profile-full {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: 1px solid rgb(88 101 242 / .25);
+  border-radius: 13px;
+  background: linear-gradient(115deg, #5865f2, #4655d4);
+  color: #fff;
+  box-shadow: 0 8px 20px rgb(88 101 242 / .2);
+  font-size: 12px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.pin-chat .dc-profile-full:hover {
+  border-color: transparent;
+  background: linear-gradient(115deg, #6672ff, #5362e7);
+  color: #fff;
+  transform: translateY(-1px);
+}
+html[data-theme="light"] .pin-chat .dc-profile-meta section { background: #f7f7fc; }
+html[data-theme="dark"] .pin-chat .dc-profile-meta section { background: #202331; }
+@media (max-width: 1023px) {
+  .pin-chat.pin-adapt { min-height: 0; }
+  .pin-chat .pin-chat-wrap { padding: 8px; }
+  .pin-chat .pin-chat-grid { min-height: 0; }
+}
+.pin-chat .dc-composer > .dc-recording-panel,
+.pin-chat .dc-composer > .dc-voice-preview { grid-area: voice !important; }
+.pin-chat .dc-composer > .dc-composer-files { grid-area: files !important; }
