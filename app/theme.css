@@ -986,3 +986,31 @@ html:not([data-theme="light"]) .pin-chat { --dash-bg:#1a1a1e; --dash-panel:#1a1a
   .pin-chat .pin-chat-log > .dc-msg { grid-template-columns:44px minmax(0,1fr); }
   .pin-chat .dc-composer { gap:4px; }
 }
+
+/* Keep chat feedback out of the layout grid; errors must never squeeze the inbox. */
+.pin-chat-error-toast {
+  position: fixed;
+  z-index: 120;
+  top: calc(var(--chat-top, 56px) + 10px);
+  right: 16px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: min(460px, calc(100vw - 32px));
+  padding: 11px 13px;
+  border: 1px solid rgb(239 112 112 / .35);
+  border-radius: 10px;
+  background: #3b2020;
+  color: #ffd6d6;
+  box-shadow: 0 12px 36px rgb(0 0 0 / .24);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.pin-chat-error-toast button { flex: none; margin-left: auto; font-size: 19px; line-height: 1; opacity: .8; }
+.pin-chat .dc-msg button:disabled { cursor: wait; opacity: .45; }
+.pin-chat .dc-msg button:not(:disabled) { cursor: pointer; }
+.pin-chat .pin-chat-grid.has-side { grid-template-columns: minmax(248px, 290px) minmax(0, 1fr) minmax(220px, 260px); }
+@media (min-width: 1024px) {
+  .pin-chat.pin-adapt { height: calc(100dvh - var(--chat-top, 56px)); }
+  .pin-chat .pin-chat-wrap { width: 100%; }
+}

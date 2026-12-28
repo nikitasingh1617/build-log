@@ -92,6 +92,7 @@ export default function MessagesPage() {
   const presenceChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const [sending, setSending] = useState(false);
   const [pinningMessage, setPinningMessage] = useState<string | null>(null);
+  const reactionLocks = useRef<Set<string>>(new Set());
   const [starting, setStarting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -742,13 +743,34 @@ export default function MessagesPage() {
   };
 
   const reactToMessage = async (message: ChatMessage, emoji: string) => {
-    if (!user) return;
-    const mine = (message.reactions || []).some((r) => r.user_id === user.id && r.emoji === emoji);
-    const { error: actionError } = mine
-      ? await supabase.from("message_reactions").delete().eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji)
-      : await supabase.from("message_reactions").insert({ message_id: message.id, user_id: user.id, emoji });
-    if (actionError) setError(actionError.message);
-    else if (activeConversation) await loadMessages(activeConversation.id);
+    if (!user) { setError("Sign in to react to messages."); return; }
+    const lock = `${message.id}:${emoji}`;
+    if (reactionLocks.current.has(lock)) return;
+    reactionLocks.current.add(lock);
+    setError("");
+    try {
+      // Read the authoritative row first. The rendered message can be stale when
+      // two tabs/devices react at nearly the same time.
+      const { data: existing, error: readError } = await supabase
+        .from("message_reactions").select("message_id")
+        .eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji).maybeSingle();
+      if (readError) throw readError;
+      if (existing) {
+        const { error: deleteError } = await supabase.from("message_reactions")
+          .delete().eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji);
+        if (deleteError) throw deleteError;
+      } else {
+        const { error: insertError } = await supabase.from("message_reactions")
+          .upsert({ message_id: message.id, user_id: user.id, emoji },
+            { onConflict: "message_id,user_id,emoji", ignoreDuplicates: true });
+        if (insertError) throw insertError;
+      }
+      if (activeConversation?.id === message.conversation_id) await loadMessages(message.conversation_id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update the reaction.");
+    } finally {
+      reactionLocks.current.delete(lock);
+    }
   };
 
   const pinMessage = async (message: ChatMessage) => {
@@ -770,8 +792,9 @@ export default function MessagesPage() {
         // Treat the primary-key conflict as an already-pinned success, not a UI error.
         const { error: actionError } = await supabase
           .from("message_pins")
-          .insert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id });
-        if (actionError && actionError.code !== "23505") throw actionError;
+          .upsert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id },
+            { onConflict: "message_id", ignoreDuplicates: true });
+        if (actionError) throw actionError;
       }
       await loadMessages(conversationId);
     } catch (cause) {
@@ -832,8 +855,9 @@ export default function MessagesPage() {
         <h1 className="sr-only">Messages</h1>
 
         {error && (
-          <div className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-300">
-            {error}
+          <div role="alert" className="pin-chat-error-toast">
+            <span>{error}</span>
+            <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>×</button>
           </div>
         )}
 
