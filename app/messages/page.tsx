@@ -741,12 +741,23 @@ export default function MessagesPage() {
       setRecording(true);
       setMicPromptOpen(false);
     } catch (cause) {
-      const name = cause instanceof DOMException ? cause.name : "";
+      const error = cause instanceof Error ? cause : new Error(String(cause));
+      const name = error.name;
+      const policy = document as Document & {
+        permissionsPolicy?: { allowsFeature: (feature: string) => boolean };
+        featurePolicy?: { allowsFeature: (feature: string) => boolean };
+      };
+      const microphoneAllowedByPage = policy.permissionsPolicy?.allowsFeature("microphone")
+        ?? policy.featurePolicy?.allowsFeature("microphone");
       setMicPromptError(name === "NotAllowedError" || name === "PermissionDeniedError"
-        ? "Microphone access was denied or previously blocked. Allow Microphone for this site in your browser's site settings, then select Try again."
+        ? microphoneAllowedByPage === false
+          ? "Phoenix's deployment is blocking microphone access through its Permissions-Policy header. This is an app configuration issue, not your browser setting. The site must allow microphone=(self), then be redeployed."
+          : "The browser or operating system is still denying microphone access. Check the permission for this exact site, confirm your operating system allows microphone access to the browser, then select Try again."
         : name === "NotFoundError"
           ? "No microphone was found. Connect or enable a microphone, then try again."
-          : "Could not access the microphone. Check that it is connected and that your browser allows access.");
+          : name === "NotReadableError"
+            ? "The microphone is already in use or unavailable. Close other apps using it, then try again."
+            : `Could not access the microphone (${name || "unknown error"}). Check the connected input device and browser permissions.`);
     }
   };
 
@@ -821,7 +832,7 @@ export default function MessagesPage() {
         const { error: insertError } = await supabase.from("message_reactions")
           .upsert({ message_id: message.id, user_id: user.id, emoji },
             { onConflict: "message_id,user_id,emoji", ignoreDuplicates: true });
-        if (insertError) throw insertError;
+        if (insertError && insertError.code !== "23505") throw insertError;
       }
       if (activeConversation?.id === message.conversation_id) await loadMessages(message.conversation_id);
     } catch (cause) {
@@ -852,7 +863,9 @@ export default function MessagesPage() {
           .from("message_pins")
           .upsert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id },
             { onConflict: "message_id", ignoreDuplicates: true });
-        if (actionError) throw actionError;
+        if (actionError && actionError.code !== "23505") throw actionError;
+        // Another participant may have pinned the same message between our read
+        // and insert. A unique-key conflict means the desired pinned state exists.
       }
       await loadMessages(conversationId);
     } catch (cause) {

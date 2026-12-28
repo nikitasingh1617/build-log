@@ -4,7 +4,24 @@ import {
   Code2, BrainCircuit, ShoppingBag, BarChart3, Globe2, Smartphone,
   Gamepad2, Palette, Database, Cpu,
 } from "lucide-react";
-import { type Project } from "../page";
+// Keep this card independent from the route module. Importing page-level types
+// from a Next.js route can break when the route's exports change.
+type Project = {
+  id: string;
+  title: string;
+  tagline: string | null;
+  description: string | null;
+  github_repo_url: string | null;
+  live_demo_url: string | null;
+  thumbnail_url: string | null;
+  tags: string[] | null;
+  collab_status: string | null;
+  github_language: string | null;
+  sharing_mode: string | null;
+  votes: number;
+  maker: string;
+  username: string;
+};
 
 const languageColors: Record<string, string> = {
   JavaScript: "#d6b84b", TypeScript: "#568bd0", Python: "#5c9bca",
