@@ -1,5 +1,6 @@
 "use client";
 import ProjectCommunity from "@/app/components/community/ProjectCommunity";
+import { useConfirm } from "@/app/components/ConfirmProvider";
 import { safeUrl } from "@/lib/url";
 
 import Link from "next/link";
@@ -83,6 +84,7 @@ function getRepoCoordinates(url: string | null) {
 }
 
 export default function ProjectDetailsPage() {
+  const { notify } = useConfirm();
   const params = useParams<{ id: string }>();
   const projectId = params?.id;
   const supabase = useMemo(() => createClient(), []);
@@ -218,7 +220,7 @@ export default function ProjectDetailsPage() {
         setVoteCount((count) => count + 1);
       }
     } catch (err: any) {
-      alert(err.message || "Could not update your vote.");
+      notify(err.message || "Could not update your vote.", "error");
       await loadProject();
     } finally {
       setVoting(false);

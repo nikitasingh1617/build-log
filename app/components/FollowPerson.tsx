@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { useConfirm } from "@/app/components/ConfirmProvider";
 
 type Person = { id: string; username: string; full_name: string | null; avatar_url?: string | null };
 type Edge = { follower: Person; following: Person };
 
 export default function FollowPerson({ id, username }: { id: string; username: string }) {
+  const { confirm } = useConfirm();
   const [db] = useState(createClient);
   const [uid, setUid] = useState<string | null>(null);
   const [data, setData] = useState<{ followers: Person[]; following: Person[]; mine: boolean } | null>(null);
@@ -45,7 +47,7 @@ export default function FollowPerson({ id, username }: { id: string; username: s
   }
 
   async function setBlock(person: string, on: boolean) {
-    if (on && !window.confirm("Block this person? You won’t see each other’s posts, and they can’t follow you, reply, message you or offer help.")) return;
+    if (on && !(await confirm("You won't see each other's posts, and they won't be able to follow you, reply, message you or offer help.", { title: "Block this person", confirmLabel: "Block account", destructive: true }))) return;
     setBusy(true); setError("");
     const { error: failed } = on
       ? await db.from("user_blocks").insert({ blocker_id: uid, blocked_id: person })

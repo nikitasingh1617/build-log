@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderOpen, FolderPlus, GitBranch, Maximize2, Minimize2, RefreshCw, Save, Search, SquareTerminal, Trash2, X } from "lucide-react";
 import CodeEditor, { languageFor } from "./CodeEditor";
 import WorkspaceTerminal from "./WorkspaceTerminal";
+import { useConfirm } from "@/app/components/ConfirmProvider";
 
 type Item = { name: string; path: string; type: "file" | "dir" };
 type OpenFile = { path: string; content: string; original: string; isNew?: boolean; isDeleted?: boolean };
@@ -21,6 +22,7 @@ const diffText = (before: string, after: string) => {
 };
 
 export default function Ide({ projectId }: { projectId: string }) {
+  const { confirm } = useConfirm();
   const [items, setItems] = useState<Item[]>([]);
   const [dirItems, setDirItems] = useState<Record<string, Item[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -103,10 +105,10 @@ export default function Ide({ projectId }: { projectId: string }) {
     finally { setBusy(false); }
   };
   const updateCurrent = (content: string) => setTabs((old) => old.map((t) => t.path === active ? { ...t, content } : t));
-  const closeTab = (path: string) => { const tab = tabs.find((t) => t.path === path); if (tab && (tab.content !== tab.original || tab.isNew) && !window.confirm(`Discard unsaved changes to ${path}?`)) return; const rest = tabs.filter((t) => t.path !== path); setTabs(rest); if (active === path) setActive(rest.at(-1)?.path || ""); };
+  const closeTab = async (path: string) => { const tab = tabs.find((t) => t.path === path); if (tab && (tab.content !== tab.original || tab.isNew) && !(await confirm(`Discard unsaved changes to ${path}?`, { title: "Discard changes", confirmLabel: "Discard changes", destructive: true }))) return; const rest = tabs.filter((t) => t.path !== path); setTabs(rest); if (active === path) setActive(rest.at(-1)?.path || ""); };
   const createFile = () => { const path = [newPath.trim().replace(/^\/+/, "")].filter(Boolean).join(""); if (!path || path.split("/").some((p) => !p || p === ".." || p.toLowerCase() === ".git" || p.toLowerCase() === ".github")) return setNotice("Enter a safe repository-relative file path."); if (tabs.some((t) => t.path === path)) return setActive(path); setTabs((old) => [...old, { path, content: "", original: "", isNew: true }]); setActive(path); setNewPath(""); };
   const createFolder = () => { const p = newFolder.trim().replace(/^\/+|\/+$/g, ""); if (!p || p.split("/").some((x) => !x || x === ".." || x.toLowerCase() === ".git" || x.toLowerCase() === ".github")) return setNotice("Enter a safe folder path."); const path = `${p}/.gitkeep`; setTabs((old) => old.some((t) => t.path === path) ? old : [...old, { path, content: "", original: "", isNew: true }]); setActive(path); setNewFolder(""); setNotice(`Created ${p} in the local workspace. Stage and commit it from Source Control.`); };
-  const deleteFile = async (path: string) => { if (!window.confirm(`Stage deletion of ${path}? It will not reach GitHub until you commit.`)) return; if (tabs.some((t) => t.path === path && t.isNew)) { setTabs((old) => old.filter((t) => t.path !== path)); setStatuses((old) => old.filter((s) => s.path !== path)); if (active === path) setActive(""); return; } setTabs((old) => old.map((t) => t.path === path ? { ...t, content: "", isDeleted: true } : t)); setStatuses((old) => [...old.filter((s) => s.path !== path), { path, kind: "deleted", staged: false }]); setNotice(`Deletion staged for ${path}.`); };
+  const deleteFile = async (path: string) => { if (!(await confirm(`Stage deletion of ${path}? It will not reach GitHub until you commit.`, { title: "Stage file deletion", confirmLabel: "Stage deletion", destructive: true }))) return; if (tabs.some((t) => t.path === path && t.isNew)) { setTabs((old) => old.filter((t) => t.path !== path)); setStatuses((old) => old.filter((s) => s.path !== path)); if (active === path) setActive(""); return; } setTabs((old) => old.map((t) => t.path === path ? { ...t, content: "", isDeleted: true } : t)); setStatuses((old) => [...old.filter((s) => s.path !== path), { path, kind: "deleted", staged: false }]); setNotice(`Deletion staged for ${path}.`); };
   const stageCurrent = (file: OpenFile) => {
     const kind = file.isNew ? "added" : "modified";
     setStatuses((old) => [...old.filter((item) => item.path !== file.path), { path: file.path, kind, staged: true }]);

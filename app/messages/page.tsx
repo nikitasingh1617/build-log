@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ArrowUpRight,
   Hash,
@@ -17,6 +18,7 @@ import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, Proje
 import { ChatMenu, useChatState } from "./controls";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { useConfirm } from "@/app/components/ConfirmProvider";
 
 type Profile = {
   id: string;
@@ -57,10 +59,14 @@ const initials = (name: string) =>
   (name || "?").trim().slice(0, 1).toUpperCase();
 
 export default function MessagesPage() {
+  const { confirm } = useConfirm();
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const bottomRef = useRef<HTMLDivElement>(null);
   const draftRef = useRef<HTMLTextAreaElement>(null);
+  const emojiButtonRef = useRef<HTMLButtonElement>(null);
+  const emojiPickerRef = useRef<HTMLDivElement>(null);
+  const [emojiPosition, setEmojiPosition] = useState<{ left: number; top: number } | null>(null);
 
   const [user, setUser] = useState<{ id: string } | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -86,16 +92,47 @@ export default function MessagesPage() {
   const [queuedAttachments, setQueuedAttachments] = useState<ChatAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [voiceError, setVoiceError] = useState("");
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const recordingChunks = useRef<Blob[]>([]);
-  const messageActionLocks = useRef(new Set<string>());
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presenceChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const [sending, setSending] = useState(false);
+  const [pinningMessage, setPinningMessage] = useState<string | null>(null);
+  const reactionLocks = useRef<Set<string>>(new Set());
   const [starting, setStarting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState("idle");
+
+  useEffect(() => {
+    if (!emojiOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (emojiButtonRef.current?.contains(target) || emojiPickerRef.current?.contains(target)) return;
+      setEmojiOpen(false);
+    };
+    const closeEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setEmojiOpen(false); };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeEscape);
+    };
+  }, [emojiOpen]);
+
+  const toggleEmojiPicker = () => {
+    if (emojiOpen) { setEmojiOpen(false); return; }
+    const rect = emojiButtonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const width = 248;
+      setEmojiPosition({
+        left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)),
+        top: Math.max(12, rect.top - 270),
+      });
+    }
+    setEmojiOpen(true);
+  };
 
   const handledLink = useRef(false);
   const [suggest, setSuggest] = useState(false);
@@ -406,8 +443,10 @@ export default function MessagesPage() {
     const channel = supabase.channel(`presence-${activeConversation.id}`, { config: { presence: { key: user.id } } });
     presenceChannel.current = channel;
     channel.on("presence", { event: "sync" }, () => {
-      const state = channel.presenceState();
-      setOnlineMembers(Object.keys(state).length);
+      const state = channel.presenceState() as Record<string, Array<{ user_id?: string }>>;
+      // Supabase presence includes our own tracked session. Only count other members.
+      const otherIds = new Set(Object.values(state).flat().map((presence) => presence.user_id).filter((id): id is string => Boolean(id && id !== user.id)));
+      setOnlineMembers(otherIds.size);
     }).on("broadcast", { event: "typing" }, ({ payload }) => {
       if (payload?.user_id !== user.id) {
         setTyping(true);
@@ -674,7 +713,11 @@ export default function MessagesPage() {
   };
 
   const startVoiceNote = async () => {
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { setError("Voice recording is not supported in this browser."); return; }
+    setVoiceError("");
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      setVoiceError("Voice notes need a supported browser on a secure HTTPS connection.");
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
@@ -688,7 +731,14 @@ export default function MessagesPage() {
       };
       recorder.start();
       setRecording(true);
-    } catch { setError("Microphone access was blocked. Allow microphone access to record a voice note."); }
+    } catch (cause) {
+      const name = cause instanceof DOMException ? cause.name : "";
+      setVoiceError(name === "NotAllowedError" || name === "PermissionDeniedError"
+        ? "Microphone permission is blocked. Select the lock icon beside the address, allow Microphone, then try again."
+        : name === "NotFoundError"
+          ? "No microphone was found. Connect or enable a microphone and try again."
+          : "Could not start recording. Check your microphone and browser permissions.");
+    }
   };
 
   const stopVoiceNote = () => {
@@ -742,52 +792,70 @@ export default function MessagesPage() {
   };
 
   const reactToMessage = async (message: ChatMessage, emoji: string) => {
-    if (!user || messageActionLocks.current.has(`reaction:${message.id}:${emoji}`)) return;
-    const lock = `reaction:${message.id}:${emoji}`;
-    messageActionLocks.current.add(lock);
+    if (!user) { setError("Sign in to react to messages."); return; }
+    const lock = `${message.id}:${emoji}`;
+    if (reactionLocks.current.has(lock)) return;
+    reactionLocks.current.add(lock);
     setError("");
     try {
-      const mine = (message.reactions || []).some((r) => r.user_id === user.id && r.emoji === emoji);
-      const result = mine
-        ? await supabase.from("message_reactions").delete().eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji)
-        : await supabase.from("message_reactions").upsert(
-            { message_id: message.id, user_id: user.id, emoji },
-            { onConflict: "message_id,user_id,emoji", ignoreDuplicates: true },
-          );
-      if (result.error) setError(`Reaction failed: ${result.error.message}`);
-      else if (activeConversation) await loadMessages(activeConversation.id);
+      // Read the authoritative row first. The rendered message can be stale when
+      // two tabs/devices react at nearly the same time.
+      const { data: existing, error: readError } = await supabase
+        .from("message_reactions").select("message_id")
+        .eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji).maybeSingle();
+      if (readError) throw readError;
+      if (existing) {
+        const { error: deleteError } = await supabase.from("message_reactions")
+          .delete().eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji);
+        if (deleteError) throw deleteError;
+      } else {
+        const { error: insertError } = await supabase.from("message_reactions")
+          .upsert({ message_id: message.id, user_id: user.id, emoji },
+            { onConflict: "message_id,user_id,emoji", ignoreDuplicates: true });
+        if (insertError) throw insertError;
+      }
+      if (activeConversation?.id === message.conversation_id) await loadMessages(message.conversation_id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update reaction.");
+      setError(cause instanceof Error ? cause.message : "Could not update the reaction.");
     } finally {
-      messageActionLocks.current.delete(lock);
+      reactionLocks.current.delete(lock);
     }
   };
 
   const pinMessage = async (message: ChatMessage) => {
-    if (!user || !activeConversation || messageActionLocks.current.has(`pin:${message.id}`)) return;
-    const lock = `pin:${message.id}`;
-    messageActionLocks.current.add(lock);
+    if (!user || !activeConversation || pinningMessage) return;
+    const conversationId = activeConversation.id;
+    const pinned = Boolean(message.pins?.length);
+    setPinningMessage(message.id);
     setError("");
     try {
-      const pinned = Boolean(message.pins?.length);
-      const result = pinned
-        ? await supabase.from("message_pins").delete().eq("message_id", message.id)
-        : await supabase.from("message_pins").upsert(
-            { message_id: message.id, conversation_id: activeConversation.id, pinned_by: user.id },
-            { onConflict: "message_id", ignoreDuplicates: true },
-          );
-      if (result.error) setError(`Pin action failed: ${result.error.message}`);
-      else await loadMessages(activeConversation.id);
+      if (pinned) {
+        const { error: actionError } = await supabase
+          .from("message_pins")
+          .delete()
+          .eq("message_id", message.id)
+          .eq("conversation_id", conversationId);
+        if (actionError) throw actionError;
+      } else {
+        // A previous click or another chat member may already have pinned it.
+        // Treat the primary-key conflict as an already-pinned success, not a UI error.
+        const { error: actionError } = await supabase
+          .from("message_pins")
+          .upsert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id },
+            { onConflict: "message_id", ignoreDuplicates: true });
+        if (actionError) throw actionError;
+      }
+      await loadMessages(conversationId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update pinned message.");
+      setError(cause instanceof Error ? cause.message : "Could not update the pinned message.");
     } finally {
-      messageActionLocks.current.delete(lock);
+      setPinningMessage(null);
     }
   };
 
   const deleteMessage = async (message: ChatMessage) => {
     if (!user || !activeConversation || message.sender_id !== user.id) return;
-    if (!window.confirm("Delete this message for everyone in this conversation?")) return;
+    if (!(await confirm("Delete this message for everyone in this conversation?", { title: "Delete message", confirmLabel: "Delete message", destructive: true }))) return;
     const { error: actionError } = await supabase.from("messages").delete().eq("id", message.id).eq("sender_id", user.id);
     if (actionError) setError(actionError.message);
     else await loadMessages(activeConversation.id);
@@ -836,8 +904,9 @@ export default function MessagesPage() {
         <h1 className="sr-only">Messages</h1>
 
         {error && (
-          <div className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-300">
-            {error}
+          <div role="alert" className="pin-chat-error-toast">
+            <span>{error}</span>
+            <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>×</button>
           </div>
         )}
 
@@ -1016,7 +1085,7 @@ export default function MessagesPage() {
                 <h2 className="truncate text-sm font-bold">
                   {activeTitle}
                 </h2>
-                {activeConversation && <span className="ml-2 inline-flex items-center gap-1.5 text-[10px] text-slate-500"><i className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{typing ? "Someone is typing…" : `${onlineMembers || 1} online`}</span>}
+                {activeConversation && (typing || onlineMembers > 0) && <span className="ml-2 inline-flex items-center gap-1.5 text-[10px] text-slate-500"><i className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{typing ? "Someone is typing…" : activeConversation.type === "group" ? `${onlineMembers} ${onlineMembers === 1 ? "is" : "are"} online` : "Online"}</span>}
 
                 <p className="text-xs text-slate-500">
                   {activeProject
@@ -1092,11 +1161,11 @@ export default function MessagesPage() {
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
                           <div className="mt-1 flex flex-wrap items-center gap-1">
                             {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) found.count++; else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
-                            <div className="dc-message-actions ml-auto flex items-center gap-1">
+                            <div className="ml-auto flex items-center gap-1 opacity-75">
                               {message.edited_at && <span className="text-[10px] text-slate-500">edited</span>}
                               <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditingMessage(null); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Reply</button>
                               <button type="button" title="Add reaction" onClick={() => void reactToMessage(message, "👍")} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">☺ +</button>
-                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">{message.pins?.length ? "Unpin" : "Pin"}</button>
+                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} disabled={pinningMessage === message.id} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5 disabled:opacity-40">{pinningMessage === message.id ? "…" : message.pins?.length ? "Unpin" : "Pin"}</button>
                               {message.sender_id === user?.id && <><button type="button" title="Edit message" onClick={() => { setEditingMessage(message.id); setReplyTo(null); setDraft(message.content); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Edit</button><button type="button" title="Delete message" onClick={() => void deleteMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-red-400 hover:bg-white/5">Delete</button></>}
                             </div>
                           </div>
@@ -1130,23 +1199,29 @@ export default function MessagesPage() {
               className="dc-form"
             >
               <div className="dc-composer">
-                <div className="flex items-center gap-1">
-                  <label title="Attach a file" className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,.pdf,.txt,audio/*" disabled={uploading || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
-                  <button type="button" title={recording ? "Stop voice note" : "Record voice note"} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
-                  <span className="text-[10px] text-slate-500">{uploading ? "Uploading…" : recording ? "Recording voice note…" : queuedAttachments.length ? `${queuedAttachments.length} attachment(s) ready` : ""}</span>
+                <div className="dc-composer-tools">
+                  <div className="flex items-center gap-1">
+                    <label title="Attach a file" aria-label="Attach a file" className="dc-tool-button grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,.pdf,.txt,audio/*" disabled={uploading || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
+                    <button type="button" title={recording ? "Stop voice note" : "Record voice note"} aria-label={recording ? "Stop voice note" : "Record voice note"} aria-pressed={recording} disabled={uploading} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`dc-tool-button grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300 ring-1 ring-red-400/40" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
+                    <span className="ml-1 text-[11px] text-slate-500">{uploading ? "Uploading…" : recording ? "Recording… select ■ to finish" : queuedAttachments.length ? `${queuedAttachments.length} attachment(s) ready` : "Attach or record"}</span>
+                  </div>
+                  <div className="flex items-center gap-1" aria-label="Message formatting">
+                    <button type="button" title="Bold" onClick={() => applyFormat("**")} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-black text-slate-400 hover:bg-white/5">B</button>
+                    <button type="button" title="Italic" onClick={() => applyFormat("*")} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs italic text-slate-400 hover:bg-white/5">I</button>
+                    <button type="button" title="Inline code" onClick={() => applyFormat("`")} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-mono text-slate-400 hover:bg-white/5">{`</>`}</button>
+                    <button type="button" title="Mention a member" onClick={() => { setDraft((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@`); draftRef.current?.focus(); }} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-bold text-slate-400 hover:bg-white/5">@</button>
+                  </div>
                 </div>
-                {queuedAttachments.length > 0 && <div className="flex flex-wrap gap-1">{queuedAttachments.map((file) => <span key={file.path} className="rounded-md border border-orange-400/20 px-2 py-1 text-[10px] text-orange-200">{file.name}<button type="button" onClick={() => setQueuedAttachments((items) => items.filter((item) => item.path !== file.path))} className="ml-2">×</button></span>)}</div>}
-                <div className="flex items-center gap-1 border-b border-[var(--dash-border)] pb-1">
-                  <button type="button" title="Bold" onClick={() => applyFormat("**")} className="rounded px-2 py-1 text-xs font-black text-slate-400 hover:bg-white/5">B</button>
-                  <button type="button" title="Italic" onClick={() => applyFormat("*")} className="rounded px-2 py-1 text-xs italic text-slate-400 hover:bg-white/5">I</button>
-                  <button type="button" title="Inline code" onClick={() => applyFormat("`")} className="rounded px-2 py-1 text-xs font-mono text-slate-400 hover:bg-white/5">{`</>`}</button>
-                  <button type="button" title="Mention a member" onClick={() => { setDraft((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@`); draftRef.current?.focus(); }} className="rounded px-2 py-1 text-xs font-bold text-slate-400 hover:bg-white/5">@</button>
-                </div>
-                <div className="relative flex items-center">
-                  <button type="button" aria-label="Insert emoji" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-lg text-slate-400 hover:bg-white/5">☺</button>
-                  {emojiOpen && <div className="absolute bottom-11 left-0 z-30 grid w-48 grid-cols-4 gap-1 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-panel)] p-2 shadow-2xl">
-                    {["😀","😂","🥹","😍","🔥","🚀","🎉","👏","💡","👀","❤️","🙏"].map((emoji) => <button key={emoji} type="button" onClick={() => { setDraft((v) => v + emoji); setEmojiOpen(false); }} className="rounded-lg p-2 text-lg hover:bg-white/10">{emoji}</button>)}
-                  </div>}
+                {voiceError && <div role="status" className="dc-composer-voicehelp dc-voice-help"><span>{voiceError}</span><button type="button" onClick={() => setVoiceError("")} aria-label="Dismiss microphone help">×</button></div>}
+                {queuedAttachments.length > 0 && <div className="dc-composer-files flex flex-wrap gap-1">{queuedAttachments.map((file) => <span key={file.path} className="rounded-md border border-orange-400/20 px-2 py-1 text-[10px] text-orange-200">{file.name}<button type="button" onClick={() => setQueuedAttachments((items) => items.filter((item) => item.path !== file.path))} className="ml-2">×</button></span>)}</div>}
+                <div className="dc-composer-emoji relative flex items-center">
+                  <button ref={emojiButtonRef} type="button" aria-label="Insert emoji" aria-expanded={emojiOpen} onClick={toggleEmojiPicker} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--dash-border)] text-xl text-slate-300 transition hover:border-[#5865f2]/60 hover:bg-[#5865f2]/10">😊</button>
+                  {emojiOpen && emojiPosition && typeof document !== "undefined" && createPortal(
+                    <div ref={emojiPickerRef} role="dialog" aria-label="Choose an emoji" className="fixed z-[10020] grid w-[248px] grid-cols-6 gap-1 rounded-2xl border border-[var(--dash-border-strong)] bg-[var(--dash-panel)] p-3 shadow-[0_18px_60px_rgba(0,0,0,.55)]" style={{ left: emojiPosition.left, top: emojiPosition.top }}>
+                      <div className="col-span-6 mb-1 flex items-center justify-between px-1"><strong className="text-xs text-[var(--dash-text)]">Choose an emoji</strong><button type="button" onClick={() => setEmojiOpen(false)} aria-label="Close emoji picker" className="rounded-md px-2 py-1 text-xs text-slate-400 hover:bg-white/10">✕</button></div>
+                      {["😀","😂","🥹","😍","😎","🤔","🔥","🚀","🎉","👏","💡","👀","❤️","🙏","✨","💯","🙌","👍","👎","😭","🤝","💻","⚡","🥳"].map((emoji) => <button key={emoji} type="button" aria-label={`Insert ${emoji}`} onClick={() => { setDraft((v) => `${v}${emoji}`); setEmojiOpen(false); requestAnimationFrame(() => draftRef.current?.focus()); }} className="grid h-9 w-9 place-items-center rounded-lg text-xl transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5865f2]">{emoji}</button>)}
+                    </div>, document.body
+                  )}
                 </div>
                 <textarea
                   ref={draftRef}

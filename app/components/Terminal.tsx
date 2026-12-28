@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { useConfirm } from "@/app/components/ConfirmProvider";
 
 async function call(body: Record<string, unknown>) {
   const res = await fetch("/api/collab", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -14,6 +15,7 @@ clear
 This is a git-style console for your branch. It cannot run code. Edit files in the Files tab.`;
 
 export default function Terminal({ projectId }: { projectId: string }) {
+  const { confirm } = useConfirm();
   const [cwd, setCwd] = useState("");
   const [lines, setLines] = useState<string[]>(["Type help to see the commands."]);
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,7 @@ export default function Terminal({ projectId }: { projectId: string }) {
     if (cmd === "cat") { if (!sub) return "usage: cat <file>"; return (await call({ action: "file", projectId, path: resolve(sub) })).content; }
     if (cmd === "rm") {
       if (!sub) return "usage: rm <file>";
-      if (!window.confirm(`Delete ${resolve(sub)} on your branch?`)) return "cancelled";
+      if (!(await confirm(`Delete ${resolve(sub)} on your branch?`, { title: "Delete file", confirmLabel: "Delete file", destructive: true }))) return "cancelled";
       await call({ action: "delete", projectId, path: resolve(sub), message: `Delete ${resolve(sub)}` }); return `deleted ${resolve(sub)}`;
     }
     if (git && sub === "status") { const d = await call({ action: "diff", projectId }); return `On branch ${d.branch}\n${d.ahead} commit(s) ahead of the main code\n${d.files.map((f: { status: string; filename: string }) => `${f.status}: ${f.filename}`).join("\n")}`; }

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { useConfirm } from "@/app/components/ConfirmProvider";
 
 type Person = { id: string; username: string; full_name: string | null };
 export type ChatState = Record<string, { cleared_at: string | null; hidden: boolean }>;
@@ -20,6 +21,7 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
   supabase: SupabaseClient; chat: { id: string; type: string; name?: string | null }; userId: string; people: Person[];
   onDone: (close: boolean) => void;
 }) {
+  const { confirm } = useConfirm();
   const group = chat.type === "group";
   const [members, setMembers] = useState<{ user_id: string; role?: string }[]>([]);
   const [onlyAdmins, setOnlyAdmins] = useState(false);
@@ -51,8 +53,9 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
   }
   const act = (action: string, target?: string, value?: string, close = false) =>
     run(supabase.rpc("group_action", { c: chat.id, action, target: target ?? null, value: value ?? null }), close);
-  const forMe = (hidden: boolean) => {
-    if (!window.confirm(hidden ? "Delete this chat from your list? Others keep their copy." : "Clear this chat's history for you?")) return;
+  const forMe = async (hidden: boolean) => {
+    const accepted = await confirm(hidden ? "Delete this chat from your list? Other members will keep their copies." : "Clear this chat's history for you?", { title: hidden ? "Delete conversation" : "Clear conversation", confirmLabel: hidden ? "Delete chat" : "Clear history", destructive: true });
+    if (!accepted) return;
     const now = new Date().toISOString();
     void run(supabase.from("conversation_reads").upsert({ user_id: userId, conversation_id: chat.id, cleared_at: now, last_read_at: now, hidden }), hidden);
   };
@@ -77,7 +80,7 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
               <b>{m.user_id === userId ? "You" : label(m.user_id)}{m.role === "admin" && <small> Admin</small>}</b>
               {admin && m.user_id !== userId && <>
                 <button type="button" onClick={() => act(m.role === "admin" ? "demote" : "promote", m.user_id)}>{m.role === "admin" ? "Dismiss admin" : "Make admin"}</button>
-                <button type="button" onClick={() => { if (window.confirm(`Remove ${label(m.user_id)}?`)) void act("remove", m.user_id); }}>Remove</button>
+                <button type="button" onClick={() => void confirm(`Remove ${label(m.user_id)} from this group?`, { title: "Remove member", confirmLabel: "Remove", destructive: true }).then((ok) => { if (ok) void act("remove", m.user_id); })}>Remove</button>
               </>}
             </span>
           ))}
@@ -89,8 +92,8 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
         )}
         <button type="button" onClick={() => forMe(false)}>Clear chat</button>
         {chat.type !== "project" && <button type="button" className="danger" onClick={() => forMe(true)}>Delete chat</button>}
-        {group && <button type="button" className="danger" onClick={() => { if (window.confirm("Leave this group?")) void act("leave", undefined, undefined, true); }}>Leave group</button>}
-        {group && admin && <button type="button" className="danger" onClick={() => { if (window.confirm("Delete this group for everyone?")) void act("delete", undefined, undefined, true); }}>Delete group for everyone</button>}
+        {group && <button type="button" className="danger" onClick={() => void confirm("You will stop receiving messages from this group unless someone adds you again.", { title: "Leave group", confirmLabel: "Leave group", destructive: true }).then((ok) => { if (ok) void act("leave", undefined, undefined, true); })}>Leave group</button>}
+        {group && admin && <button type="button" className="danger" onClick={() => void confirm("This permanently deletes the group and its shared conversation for every member.", { title: "Delete group for everyone", confirmLabel: "Delete group", destructive: true }).then((ok) => { if (ok) void act("delete", undefined, undefined, true); })}>Delete group for everyone</button>}
       </div>
     </details>
   );

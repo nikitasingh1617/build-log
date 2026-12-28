@@ -1,6 +1,7 @@
 "use client";
 
 import Today from "@/app/components/community/Today";
+import { useConfirm } from "@/app/components/ConfirmProvider";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -122,6 +123,7 @@ function projectArtwork(project: Pick<Project, "title" | "tagline" | "github_lan
 }
 
 export default function Home() {
+  const { notify } = useConfirm();
 
   useEffect(() => {
     const syncTheme = (event: Event) => {
@@ -420,7 +422,7 @@ export default function Home() {
         );
       }
     } catch (err: any) {
-      alert(err.message || "Could not update vote.");
+      notify(err.message || "Could not update vote.", "error");
       await loadData(user.id);
     } finally {
       setVoting(null);
