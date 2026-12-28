@@ -782,7 +782,7 @@ export default function MessagesPage() {
       setMicPromptError(name === "NotAllowedError" || name === "PermissionDeniedError"
         ? microphoneAllowedByPage === false
           ? "Phoenix's deployment is blocking microphone access through its Permissions-Policy header. Allow microphone access for this site in the deployment configuration, then redeploy."
-          : "Microphone access is blocked for this site or by your operating system. Allow it in the browser's site settings, then choose Try again."
+          : "Microphone access is blocked for this site or by your operating system. Allow it in the browser&apos;s site settings, then choose Try again."
         : name === "NotFoundError"
           ? "No microphone was found. Connect or enable a microphone, then try again."
           : name === "NotReadableError"
@@ -1267,7 +1267,7 @@ export default function MessagesPage() {
                   return (
                     <Fragment key={message.id}>
                       {newDay && <div className="dc-day"><span>{sent.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}</span></div>}
-                      <div className={joined ? "dc-msg joined" : "dc-msg"}>
+                      <div className={`${joined ? "dc-msg joined" : "dc-msg"} ${message.sender_id === user?.id ? "is-own" : "is-other"}`}>
                         {joined ? <time className="dc-gutter">{time.replace(/\s?[ap]\.?m\.?$/i, "")}</time> : <span className="dc-face">{sender?.avatar_url ? <img src={sender.avatar_url} alt="" /> : name[0].toUpperCase()}</span>}
                         <div className="dc-text">
                           {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
@@ -1442,7 +1442,7 @@ export default function MessagesPage() {
             <button type="button" onClick={() => setMicPromptOpen(false)} className="rounded-xl border border-[var(--dash-border)] px-4 py-2.5 text-sm font-semibold text-[var(--dash-text)] transition hover:bg-white/5">Not now</button>
             <button type="button" onClick={() => void requestMicrophoneAccess()} className="rounded-xl bg-[#5865f2] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110">{micPromptError ? "Try again" : "Allow microphone"}</button>
           </div>
-          <p className="px-5 pb-4 text-[11px] leading-5 text-[var(--dash-muted)]">If access was blocked, allow the microphone for this site in your browser's site settings, then select Try again. Phoenix will not ask again once permission is granted.</p>
+          <p className="px-5 pb-4 text-[11px] leading-5 text-[var(--dash-muted)]">If access was blocked, allow the microphone for this site in your browser&apos;s site settings, then select Try again. Phoenix will not ask again once permission is granted.</p>
         </section>
       </div>}
       {quickOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuickOpen(false); }}>
