@@ -170,6 +170,26 @@ export function MessageBody({ content, projects, onOpen }: { content: string; pr
   })}</>;
 }
 
+export function ProjectPane({ id, onClose }: { id: string; onClose: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const projectUrl = `/project/${encodeURIComponent(id)}`;
+  return (
+    <aside className={`pin-pane${expanded ? " is-expanded" : ""}`} aria-label="Shared project preview">
+      <div className="pin-pane-toolbar">
+        <span className="pin-pane-title">Project preview</span>
+        <div className="pin-pane-actions">
+          <a href={projectUrl} className="pin-pane-open">Open full page</a>
+          <button type="button" onClick={() => setExpanded((value) => !value)} aria-label={expanded ? "Restore split view" : "Expand project"}>
+            {expanded ? "Restore" : "Expand"}
+          </button>
+          <button type="button" onClick={onClose} aria-label="Close project preview">Close</button>
+        </div>
+      </div>
+      <iframe src={projectUrl} title="Shared project preview" />
+    </aside>
+  );
+}
+
 type Message = { id: string; conversation_id: string; sender_id: string; content: string; created_at: string };
 
 export function ChatDetails({ messages, people, projects, onOpen }: { messages: Message[]; people: Person[]; projects: Project[]; onOpen: (id: string) => void }) {

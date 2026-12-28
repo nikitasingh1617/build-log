@@ -20,7 +20,7 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
+import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
 import { ChatMenu, useChatState } from "./controls";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -86,6 +86,8 @@ export default function MessagesPage() {
   const [activeConversation, setActiveConversation] =
     useState<Conversation | null>(null);
   const [activeProject, setActiveProject] = useState<Project | null>(null);
+  // Shared projects open beside the active conversation in the same workspace.
+  const [preview, setPreview] = useState<{ chat: string; id: string } | null>(null);
   const [tab, setTab] = useState<"direct" | "project">("direct");
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -572,6 +574,7 @@ export default function MessagesPage() {
       await loadData(currentUserId);
       setTab("direct");
       setInfo(false);
+      setPreview(null);
       setActiveProject(null);
       setActiveConversation(conversation);
     } catch (e: unknown) {
@@ -621,6 +624,7 @@ export default function MessagesPage() {
       const conversation = data as Conversation | null;
       if (!conversation) return;
       const project = projects.find((p) => p.id === conversation.project_id) || null;
+      setPreview(null);
       setActiveProject(conversation.type === "project" ? project : null);
       setTab(conversation.type === "project" ? "project" : "direct");
       setActiveConversation(conversation);
@@ -708,6 +712,7 @@ export default function MessagesPage() {
       }
 
       setInfo(false);
+      setPreview(null);
       setActiveConversation(conversation);
       setActiveProject(project);
       setTab("project");
@@ -1035,6 +1040,8 @@ export default function MessagesPage() {
         "Conversation"
       : "Choose a conversation");
 
+  const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
+
   return (
     <main
       className="pin-adapt pin-chat min-h-screen bg-[var(--dash-bg)] text-[var(--dash-text)]"
@@ -1049,13 +1056,14 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
+        <section className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
                 <button
                   onClick={() => {
                     setTab("direct");
+                    setPreview(null);
                     setActiveConversation(null);
                     setActiveProject(null);
                   }}
@@ -1073,6 +1081,7 @@ export default function MessagesPage() {
                 <button
                   onClick={() => {
                     setTab("project");
+                    setPreview(null);
                     setActiveConversation(null);
                     setActiveProject(null);
                   }}
@@ -1130,6 +1139,7 @@ export default function MessagesPage() {
                     return (
                       <ChatList key={type} title={title} empty={empty} rows={rows} activeId={activeConversation?.id} unread={unread} onOpen={(id) => {
                         setInfo(false);
+                        setPreview(null);
                         setActiveConversation(conversations.find((c) => c.id === id) || null);
                         setActiveProject(null);
                       }}>
@@ -1138,6 +1148,7 @@ export default function MessagesPage() {
                     await loadData(user.id);
                     const { data } = await supabase.from("conversations").select("*").eq("id", id).single();
                     setInfo(false);
+                    setPreview(null);
                     setActiveProject(null);
                     setActiveConversation(data as Conversation);
                   }} />}
@@ -1213,7 +1224,7 @@ export default function MessagesPage() {
               }} />
             )}
             <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-5 py-4">
-              {activeConversation && <button type="button" className="dc-back" aria-label="Back to chats" onClick={() => { setActiveConversation(null); setActiveProject(null); setInfo(false); }}>←</button>}
+              {activeConversation && <button type="button" className="dc-back" aria-label="Back to chats" onClick={() => { setActiveConversation(null); setActiveProject(null); setPreview(null); setInfo(false); }}>←</button>}
               <span className="dc-hash grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-orange-300">
                 {activeProject ? (
                   <Hash size={19} />
@@ -1242,7 +1253,7 @@ export default function MessagesPage() {
                 )}
               </div>
 
-              {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => setInfo(!info)}>Details</button>}
+              {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo(!info); }}>Details</button>}
               {activeProject && (
                 <a
                   href={`/project/${activeProject.id}`}
@@ -1296,7 +1307,7 @@ export default function MessagesPage() {
                         <div className="dc-text">
                           {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
                           {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
-                          <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => window.open(`/project/${encodeURIComponent(id)}`, "_blank", "noopener,noreferrer")} /></div>
+                          <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: message.conversation_id, id }); }} /></div>
                           {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
                             ? <VoiceMessagePlayer key={attachment.path} src={attachment.url} durationLabel="Voice message" />
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
@@ -1430,13 +1441,13 @@ export default function MessagesPage() {
             </form>
             </>}
           </div>
-          {activeConversation?.type === "direct" && info && (
+          {!shown && activeConversation?.type === "direct" && info && (
             <aside className="dc-side info" aria-label="Chat details">
               <div className="dc-side-head"><strong>Details</strong><button type="button" onClick={() => setInfo(false)} aria-label="Close details">✕</button></div>
-              <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => window.open(`/project/${encodeURIComponent(id)}`, "_blank", "noopener,noreferrer")} />
+              <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: activeConversation.id, id }); }} />
             </aside>
           )}
-          {!info && activeConversation?.type === "direct" && (() => {
+          {!shown && !info && activeConversation?.type === "direct" && (() => {
             const other = (members[activeConversation.id] || []).find((p) => p.id !== user?.id);
             return other ? <aside className="dc-side profile">
               <div className="dc-banner" />
@@ -1452,6 +1463,7 @@ export default function MessagesPage() {
               </div>
             </aside> : null;
           })()}
+          {shown && <ProjectPane key={shown} id={shown} onClose={() => setPreview(null)} />}
         </section>
       </div>
       {micPromptOpen && <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMicPromptOpen(false); }}>
@@ -1476,7 +1488,7 @@ export default function MessagesPage() {
           <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-4"><Search size={17} className="text-slate-500"/><input autoFocus value={quickQuery} onChange={(e) => setQuickQuery(e.target.value)} placeholder="Search conversations and people…" className="h-14 min-w-0 flex-1 bg-transparent text-sm outline-none"/><kbd className="rounded border border-[var(--dash-border)] px-2 py-1 text-[10px] text-slate-500">ESC</kbd></div>
           <div className="max-h-[55vh] overflow-y-auto p-2">
             <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">Conversations</p>
-            {conversations.filter((c) => `${c.name || ""} ${(members[c.id] || []).map((p) => `${p.full_name || ""} ${p.username}`).join(" ")}`.toLowerCase().includes(quickQuery.toLowerCase())).slice(0,8).map((c) => <button key={c.id} type="button" onClick={() => { setActiveConversation(c); setActiveProject(null); setInfo(false); setQuickOpen(false); setQuickQuery(""); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500/10 text-orange-300">{c.type === "project" ? "#" : "◉"}</span><span className="min-w-0 flex-1 truncate">{c.name || (members[c.id] || []).filter((p) => p.id !== user?.id).map((p) => p.full_name || p.username).join(", ") || "Conversation"}</span><span className="text-[10px] text-slate-500">{c.type}</span></button>)}
+            {conversations.filter((c) => `${c.name || ""} ${(members[c.id] || []).map((p) => `${p.full_name || ""} ${p.username}`).join(" ")}`.toLowerCase().includes(quickQuery.toLowerCase())).slice(0,8).map((c) => <button key={c.id} type="button" onClick={() => { setActiveConversation(c); setActiveProject(null); setPreview(null); setInfo(false); setQuickOpen(false); setQuickQuery(""); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500/10 text-orange-300">{c.type === "project" ? "#" : "◉"}</span><span className="min-w-0 flex-1 truncate">{c.name || (members[c.id] || []).filter((p) => p.id !== user?.id).map((p) => p.full_name || p.username).join(", ") || "Conversation"}</span><span className="text-[10px] text-slate-500">{c.type}</span></button>)}
             <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">People</p>
             {profiles.filter((p) => p.id !== user?.id && `${p.full_name || ""} ${p.username}`.toLowerCase().includes(quickQuery.toLowerCase())).slice(0,6).map((p) => <button key={p.id} type="button" onClick={() => { setQuickOpen(false); setQuickQuery(""); void startDirect(p); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-orange-600 text-xs font-bold text-white">{p.avatar_url ? <img src={p.avatar_url} alt="" className="h-full w-full object-cover"/> : initials(p.full_name || p.username)}</span><span className="min-w-0 flex-1 truncate">{p.full_name || p.username}</span><span className="text-xs text-slate-500">@{p.username}</span></button>)}
             {!conversations.length && !profiles.length && <p className="p-6 text-center text-xs text-slate-500">No conversations or people to show yet.</p>}
