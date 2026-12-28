@@ -17,6 +17,7 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
   const [projects, setProjects] = useState<{ id: string; title: string }[]>([]);
   const [follows, setFollows] = useState<string[]>([]);
   const [people, setPeople] = useState<string[]>([]);
+  const [suggestedPeople, setSuggestedPeople] = useState<{ id: string; username: string; full_name: string | null; avatar_url: string | null }[]>([]);
   const [tab, setTab] = useState("latest");
   const [only, setOnly] = useState<string | null | undefined>(undefined);
   const [posts, setPosts] = useState<Post[] | null>(null);
@@ -41,8 +42,13 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
       setMe(profile.data);
       setProjects([...(own.data || []), ...((joined.data || []) as unknown as { project: { id: string; title: string } | null }[]).flatMap((j) => j.project || [])]);
       setFollows((followed.data || []).map((f) => f.project_id));
-      const { data: persons } = await db.from("user_follows").select("following_id").eq("follower_id", user.id);
-      setPeople((persons || []).map((f) => f.following_id));
+      const [{ data: persons }, { data: builders }] = await Promise.all([
+        db.from("user_follows").select("following_id").eq("follower_id", user.id),
+        db.from("profiles").select("id, username, full_name, avatar_url").neq("id", user.id).order("created_at", { ascending: false }).limit(12),
+      ]);
+      const ids = (persons || []).map((f) => f.following_id);
+      setPeople(ids);
+      setSuggestedPeople((builders || []).filter((p) => !ids.includes(p.id)).slice(0, 5));
     })();
   }, [db]);
 
@@ -68,6 +74,17 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
     return () => window.clearTimeout(timer);
   }, [error]);
 
+  async function togglePerson(personId: string) {
+    if (!uid) return;
+    const on = people.includes(personId);
+    const { error: followError } = on
+      ? await db.from("user_follows").delete().eq("follower_id", uid).eq("following_id", personId)
+      : await db.from("user_follows").insert({ follower_id: uid, following_id: personId });
+    if (followError) return setError(followError.message);
+    setPeople((current) => on ? current.filter((id) => id !== personId) : [...current, personId]);
+    setSuggestedPeople((current) => on ? current : current.filter((person) => person.id !== personId));
+  }
+
   async function toggleFollow(projectId: string) {
     const on = follows.includes(projectId);
     const { error: followError } = on
@@ -77,7 +94,7 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
     setFollows(on ? follows.filter((id) => id !== projectId) : [...follows, projectId]);
   }
 
-  const empty: Record<string, string> = { latest: "No posts yet. Start the stream with what you're building.", following: "Follow people or projects to see their updates here." };
+  const empty: Record<string, string> = { latest: "No community posts yet. Start the stream with what you're building.", following: "Follow people or projects to see their updates here." };
   return (
     <div className="st-layout">
       <div className="st-main">
@@ -85,15 +102,34 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
           <>
             {uid ? <Composer db={db} uid={uid} me={me} projects={projects} preset={preset} onPosted={async () => { setTab("latest"); await Promise.all([load(), onChange()]); }} onError={setError} />
               : <div className="st-card st-signin"><p>Sign in to share progress and help others.</p><a className="st-primary" href="/auth/login?next=/stream">Sign in</a></div>}
-            <nav className="st-tabs" aria-label="Filter posts">{TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { if (tab !== key) { setPosts(null); setTab(key); } }}>{label}</button>)}</nav>
+            <nav className="st-tabs" aria-label="Filter posts">{TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { if (tab !== key) { setPosts(null); setTab(key); } }}>{key === "latest" ? "Community" : "Following"}</button>)}</nav>
           </>
         )}
         {failed && <div className="st-card st-empty"><p>The stream could not load.</p><button type="button" className="st-primary" onClick={() => void load()}>Try again</button></div>}
         {!failed && !posts && [1, 2, 3].map((n) => <div key={n} className="st-card st-skeleton" aria-hidden />)}
         {!failed && posts?.length === 0 && <div className="st-card st-empty"><p>{only ? "This post was deleted." : empty[tab]}</p></div>}
-        {!failed && posts?.map((post) => <PostCard key={post.id} db={db} post={post} uid={uid} me={me} open={post.id === only} following={Boolean(post.project_id && follows.includes(post.project_id))} onFollow={(id) => void toggleFollow(id)} onChange={async () => { await Promise.all([load(), onChange()]); }} onError={setError} />)}
+        {!failed && posts?.map((post) => <PostCard key={post.id} db={db} post={post} uid={uid} me={me} open={post.id === only} following={Boolean(post.project_id && follows.includes(post.project_id))} followingAuthor={people.includes(post.author_id)} onFollow={(id) => void toggleFollow(id)} onFollowPerson={(id) => void togglePerson(id)} onChange={async () => { await Promise.all([load(), onChange()]); }} onError={setError} />)}
         {!failed && !only && posts && posts.length >= limit && <button type="button" className="st-ghost st-more" onClick={() => setLimit(limit + 15)}>Load older posts</button>}
       </div>
+      {!only && <aside className="st-rail">
+        <section className="st-card st-rail-card">
+          <div className="st-rail-kicker">Your network</div>
+          <h3>Build your circle</h3>
+          <p>Follow builders to keep their progress close.</p>
+          {uid ? suggestedPeople.length ? <div className="st-people-list">{suggestedPeople.map((person) => <div className="st-person" key={person.id}>
+            <a href={`/profile/${encodeURIComponent(person.username)}`} className="st-mini-avatar">{person.avatar_url ? <img src={person.avatar_url} alt="" /> : (person.username[0] || "?").toUpperCase()}</a>
+            <div className="st-mini-who"><a href={`/profile/${encodeURIComponent(person.username)}`}>{person.full_name || person.username}</a><span>@{person.username}</span></div>
+            <button type="button" onClick={() => void togglePerson(person.id)}>Follow</button>
+          </div>)}</div> : <p className="st-rail-note">You’re following the builders we can suggest right now.</p> : <a className="st-rail-link" href="/auth/login?next=/stream">Sign in to follow builders →</a>}
+          <div className="st-rail-stats"><span><b>{people.length}</b> people</span><span><b>{follows.length}</b> projects</span></div>
+        </section>
+        <section className="st-card st-rail-card">
+          <div className="st-rail-kicker">Explore</div><h3>Find your next spark.</h3>
+          <a className="st-rail-link" href="/search">Search builders & projects <span>↗</span></a>
+          <a className="st-rail-link" href="/explore">Browse projects <span>↗</span></a>
+          <a className="st-rail-link" href="/leaderboard">Community leaderboard <span>↗</span></a>
+        </section>
+      </aside>}
       {error && <div className="st-toast" role="alert">{error}<button type="button" aria-label="Dismiss" onClick={() => setError("")}>×</button></div>}
     </div>
   );

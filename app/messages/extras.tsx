@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type Person = { id: string; username: string; full_name: string | null };
@@ -77,8 +78,16 @@ export function ShareProject({ projects, disabled, onShare }: { projects: Projec
 
 export function MessageBody({ content, projects, onOpen }: { content: string; projects: Project[]; onOpen: (id: string) => void }) {
   const id = content.match(SHARE)?.[1];
-  if (!id) return <>{content}</>;
-  return <button type="button" className="pin-shared" onClick={() => onOpen(id)}><small>Shared project</small><strong>{projects.find((p) => p.id === id)?.title || "Open project"}</strong></button>;
+  if (id) return <button type="button" className="pin-shared" onClick={() => onOpen(id)}><small>Shared project</small><strong>{projects.find((p) => p.id === id)?.title || "Open project"}</strong></button>;
+  const parts = content.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|https?:\/\/[^\s<>"]+|@[A-Za-z0-9_]+)/g);
+  return <>{parts.map((part, index) => {
+    if (/^\*\*[^*]+\*\*$/.test(part)) return <strong key={index}>{part.slice(2, -2)}</strong>;
+    if (/^\*[^*]+\*$/.test(part)) return <em key={index}>{part.slice(1, -1)}</em>;
+    if (/^`[^`]+`$/.test(part)) return <code key={index} className="rounded bg-black/20 px-1.5 py-0.5 text-[.92em]">{part.slice(1, -1)}</code>;
+    if (/^https?:\/\//.test(part)) return <a key={index} href={part} target="_blank" rel="noreferrer" className="text-orange-300 underline underline-offset-2">{part}</a>;
+    if (/^@[A-Za-z0-9_]+$/.test(part)) return <Link key={index} href={`/profile/${encodeURIComponent(part.slice(1))}`} className="rounded bg-orange-500/10 px-1 text-orange-300">{part}</Link>;
+    return <span key={index}>{part}</span>;
+  })}</>;
 }
 
 export function ProjectPane({ id, onClose }: { id: string; onClose: () => void }) {

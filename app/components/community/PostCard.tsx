@@ -7,10 +7,10 @@ import { ago, Avatar, KINDS, Name, type Person, type Post } from "./shared";
 
 type Props = {
   db: SupabaseClient; post: Post; uid: string | null; me: Person; open: boolean; following: boolean;
-  onFollow: (projectId: string) => void; onChange: () => Promise<void>; onError: (message: string) => void;
+  onFollow: (projectId: string) => void; onFollowPerson?: (personId: string) => void; followingAuthor?: boolean; onChange: () => Promise<void>; onError: (message: string) => void;
 };
 
-export default function PostCard({ db, post, uid, me, open, following, onFollow, onChange, onError }: Props) {
+export default function PostCard({ db, post, uid, me, open, following, onFollow, onFollowPerson, followingAuthor, onChange, onError }: Props) {
   const [expanded, setExpanded] = useState(open);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,6 +54,7 @@ export default function PostCard({ db, post, uid, me, open, following, onFollow,
           <Name who={post.author} />
           <span>@{post.author?.username} · {ago(post.created_at)}</span>
         </div>
+        {uid && uid !== post.author_id && onFollowPerson && <button type="button" className="st-person-follow" aria-pressed={Boolean(followingAuthor)} onClick={() => onFollowPerson(post.author_id)}>{followingAuthor ? "Following" : "+ Follow"}</button>}
         {post.solution_reply_id && <span className="st-badge solved"><Check size={12} /> Solved</span>}
         <span className={`st-badge ${post.kind}`}>{KINDS[post.kind]?.label}</span>
       </header>

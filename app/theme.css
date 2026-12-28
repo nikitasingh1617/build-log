@@ -908,3 +908,13 @@ html:not([data-theme="light"]) .pin-chat { --dash-bg:#1a1a1e; --dash-panel:#1a1a
   .pin-chat .dc-info { padding:0 8px; }
 }
 @media (max-width:640px) { .pin-chat .dc-wide { display:none; } .pin-chat a[aria-label="View project"] { padding:8px; font-size:16px; } }
+
+/* Dense chat composer controls */
+.pin-chat .dc-composer { display:grid; grid-template-columns:40px minmax(0,1fr) 40px; align-items:end; gap:6px; }
+.pin-chat .dc-composer > div:nth-child(1), .pin-chat .dc-composer > div:nth-child(2) { grid-column:1 / -1; width:100%; }
+.pin-chat .dc-composer > div:nth-child(3) { grid-column:1; grid-row:3; align-self:end; }
+.pin-chat .dc-composer textarea { grid-column:2; grid-row:3; width:100%; min-width:0; }
+.pin-chat .dc-composer > button[type="submit"] { grid-column:3; grid-row:3; }
+.pin-chat .dc-composer > div:nth-child(1) { min-height:26px; }
+.pin-chat .dc-composer > div:nth-child(2) { min-height:26px; }
+.pin-chat .dc-composer > div:nth-child(3) { min-height:40px; }

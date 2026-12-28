@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { forgetPush } from "@/lib/push-client";
+import FollowPerson from "@/app/components/FollowPerson";
 
 type Profile = {
   id: string;
@@ -509,6 +510,7 @@ export default function ProfilePage() {
                 <p className="mt-1 text-sm text-red-400">
                   @{profile.username}
                 </p>
+                <FollowPerson id={profile.id} username={profile.username} />
 
                 <div className={`mt-3 flex flex-wrap items-center gap-4 text-sm ${muted}`}>
                   {profile.campus && (

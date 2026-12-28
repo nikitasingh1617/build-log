@@ -39,12 +39,18 @@ type Project = {
   author_id: string;
 };
 
+type ChatAttachment = { path: string; name: string; type: string; size: number; url?: string };
 type ChatMessage = {
   id: string;
   conversation_id: string;
   sender_id: string;
   content: string;
   created_at: string;
+  reply_to?: string | null;
+  edited_at?: string | null;
+  reactions?: { user_id: string; emoji: string }[];
+  pins?: { message_id: string; pinned_by: string }[];
+  attachments?: ChatAttachment[];
 };
 
 const initials = (name: string) =>
@@ -54,6 +60,7 @@ export default function MessagesPage() {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const bottomRef = useRef<HTMLDivElement>(null);
+  const draftRef = useRef<HTMLTextAreaElement>(null);
 
   const [user, setUser] = useState<{ id: string } | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -68,6 +75,21 @@ export default function MessagesPage() {
   const [tab, setTab] = useState<"direct" | "project">("direct");
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
+  const [messageSearch, setMessageSearch] = useState("");
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [editingMessage, setEditingMessage] = useState<string | null>(null);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState("");
+  const [typing, setTyping] = useState(false);
+  const [onlineMembers, setOnlineMembers] = useState(0);
+  const [queuedAttachments, setQueuedAttachments] = useState<ChatAttachment[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const mediaRecorder = useRef<MediaRecorder | null>(null);
+  const recordingChunks = useRef<Blob[]>([]);
+  const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const presenceChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const [sending, setSending] = useState(false);
   const [starting, setStarting] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -80,6 +102,10 @@ export default function MessagesPage() {
   const [version, setVersion] = useState(0);
   const chatState = useChatState(supabase, user?.id, activeConversation?.id, version);
   const visibleMessages = messages.filter((m) => m.created_at > (chatState[m.conversation_id]?.cleared_at || ""));
+  const searchedMessages = messageSearch.trim()
+    ? visibleMessages.filter((m) => m.content.toLowerCase().includes(messageSearch.trim().toLowerCase()))
+    : visibleMessages;
+  const pinnedMessages = visibleMessages.filter((m) => m.pins?.length);
   const unread = useUnread(supabase, user?.id, activeConversation?.id, messages.length);
   const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
 
@@ -87,7 +113,7 @@ export default function MessagesPage() {
     async (conversationId: string) => {
       const { data, error: messageError } = await supabase
         .from("messages")
-        .select("id, conversation_id, sender_id, content, created_at")
+        .select("id, conversation_id, sender_id, content, created_at, reply_to, edited_at, reactions:message_reactions(user_id, emoji), pins:message_pins(message_id, pinned_by), attachments")
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: true });
 
@@ -97,6 +123,12 @@ export default function MessagesPage() {
       }
 
       const fetched = (data || []) as ChatMessage[];
+      await Promise.all(fetched.map(async (message) => {
+        message.attachments = await Promise.all((message.attachments || []).map(async (attachment) => {
+          const { data: signed } = await supabase.storage.from("chat-attachments").createSignedUrl(attachment.path, 60 * 60);
+          return { ...attachment, url: signed?.signedUrl };
+        }));
+      }));
       setMessages((current) => {
         const currentForConversation = current.filter(
           (message) => message.conversation_id === conversationId
@@ -357,6 +389,50 @@ export default function MessagesPage() {
   }, [user?.id, supabase, loadData]);
 
   useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setQuickOpen(true);
+      }
+      if (event.key === "Escape") { setQuickOpen(false); setQuickQuery(""); }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
+
+  useEffect(() => {
+    if (!activeConversation || !user) { setTyping(false); setOnlineMembers(0); return; }
+    const channel = supabase.channel(`presence-${activeConversation.id}`, { config: { presence: { key: user.id } } });
+    presenceChannel.current = channel;
+    channel.on("presence", { event: "sync" }, () => {
+      const state = channel.presenceState();
+      setOnlineMembers(Object.keys(state).length);
+    }).on("broadcast", { event: "typing" }, ({ payload }) => {
+      if (payload?.user_id !== user.id) {
+        setTyping(true);
+        if (typingTimer.current) clearTimeout(typingTimer.current);
+        typingTimer.current = setTimeout(() => setTyping(false), 1800);
+      }
+    }).subscribe(async (status) => {
+      if (status === "SUBSCRIBED") await channel.track({ user_id: user.id, online_at: new Date().toISOString() });
+    });
+    return () => {
+      if (typingTimer.current) clearTimeout(typingTimer.current);
+      presenceChannel.current = null;
+      void supabase.removeChannel(channel);
+      setTyping(false);
+      setOnlineMembers(0);
+    };
+  }, [activeConversation?.id, user?.id, supabase]);
+
+  const broadcastTyping = () => {
+    if (!activeConversation || !user) return;
+    void presenceChannel.current?.send({
+      type: "broadcast", event: "typing", payload: { user_id: user.id },
+    });
+  };
+
+  useEffect(() => {
     const log = bottomRef.current?.closest(".pin-chat-log");
     log?.scrollTo({ top: log.scrollHeight, behavior: "smooth" });
   }, [messages]);
@@ -580,13 +656,57 @@ export default function MessagesPage() {
     }
   };
 
+  const uploadAttachment = async (file: File | Blob, preferredName?: string) => {
+    if (!user || !activeConversation) return;
+    if (file.size > 15 * 1024 * 1024) { setError("Files must be 15 MB or smaller."); return; }
+    setUploading(true);
+    const originalName = preferredName || (file instanceof File ? file.name : "voice-note.webm");
+    const safeName = originalName.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-90);
+    const path = `${activeConversation.id}/${user.id}/${crypto.randomUUID()}-${safeName}`;
+    const normalizedType = file.type.split(";")[0] || "application/octet-stream";
+    const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, file, {
+      contentType: normalizedType, upsert: false,
+    });
+    if (uploadError) setError(uploadError.message);
+    else setQueuedAttachments((items) => [...items, { path, name: originalName, type: normalizedType, size: file.size }].slice(0, 5));
+    setUploading(false);
+  };
+
+  const startVoiceNote = async () => {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) { setError("Voice recording is not supported in this browser."); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      mediaRecorder.current = recorder;
+      recordingChunks.current = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) recordingChunks.current.push(event.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(recordingChunks.current, { type: recorder.mimeType || "audio/webm" });
+        stream.getTracks().forEach((track) => track.stop());
+        void uploadAttachment(blob, `voice-note-${Date.now()}.webm`);
+      };
+      recorder.start();
+      setRecording(true);
+    } catch { setError("Microphone access was blocked. Allow microphone access to record a voice note."); }
+  };
+
+  const stopVoiceNote = () => {
+    if (mediaRecorder.current?.state === "recording") mediaRecorder.current.stop();
+    setRecording(false);
+  };
+
+  const applyFormat = (marker: string) => {
+    setDraft((current) => current ? `${marker}${current}${marker}` : `${marker}text${marker}`);
+    requestAnimationFrame(() => draftRef.current?.focus());
+  };
+
   const sendMessage = async (event: React.FormEvent) => {
     event.preventDefault();
 
     if (
       !user ||
       !activeConversation ||
-      !draft.trim() ||
+      (!draft.trim() && !queuedAttachments.length) ||
       sending
     ) {
       return;
@@ -596,21 +716,56 @@ export default function MessagesPage() {
     setError("");
 
     const content = draft.trim();
-
-    const { error: sendError } = await supabase.from("messages").insert({
-      conversation_id: activeConversation.id,
-      sender_id: user.id,
-      content,
-    });
+    const editing = editingMessage;
+    const { error: sendError } = editing
+      ? await supabase.from("messages").update({ content }).eq("id", editing).eq("sender_id", user.id)
+      : await supabase.from("messages").insert({
+          conversation_id: activeConversation.id,
+          sender_id: user.id,
+          content,
+          reply_to: replyTo?.id || null,
+          attachments: queuedAttachments.map(({ path, name, type, size }) => ({ path, name, type, size })),
+        });
 
     if (sendError) {
       setError(sendError.message);
     } else {
       setDraft("");
+      setReplyTo(null);
+      setEditingMessage(null);
+      setQueuedAttachments([]);
       await loadMessages(activeConversation.id);
     }
 
     setSending(false);
+  };
+
+  const reactToMessage = async (message: ChatMessage, emoji: string) => {
+    if (!user) return;
+    const mine = (message.reactions || []).some((r) => r.user_id === user.id && r.emoji === emoji);
+    const { error: actionError } = mine
+      ? await supabase.from("message_reactions").delete().eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji)
+      : await supabase.from("message_reactions").insert({ message_id: message.id, user_id: user.id, emoji });
+    if (actionError) setError(actionError.message);
+    else if (activeConversation) await loadMessages(activeConversation.id);
+  };
+
+  const pinMessage = async (message: ChatMessage) => {
+    if (!user || !activeConversation) return;
+    const pinned = Boolean(message.pins?.length);
+    const { error: actionError } = pinned
+      ? await supabase.from("message_pins").delete().eq("message_id", message.id)
+      : await supabase.from("message_pins").insert({ message_id: message.id, conversation_id: activeConversation.id, pinned_by: user.id });
+    if (actionError) setError(actionError.message);
+    else await loadMessages(activeConversation.id);
+  };
+
+  const deleteMessage = async (message: ChatMessage) => {
+    if (!user || !activeConversation || message.sender_id !== user.id) return;
+    if (!window.confirm("Delete this message for everyone in this conversation?")) return;
+    const { error: actionError } = await supabase.from("messages").delete().eq("id", message.id).eq("sender_id", user.id);
+    if (actionError) setError(actionError.message);
+    else await loadMessages(activeConversation.id);
   };
 
   const visiblePeople = profiles.filter((profile) => {
@@ -699,6 +854,9 @@ export default function MessagesPage() {
                 </button>
               </div>
 
+              <button type="button" onClick={() => setQuickOpen(true)} className="mt-3 flex w-full items-center justify-between rounded-lg border border-[var(--dash-border)] px-3 py-2 text-left text-xs text-slate-500 hover:border-orange-400/40">
+                <span>Jump to a conversation or person…</span><kbd className="rounded border border-[var(--dash-border)] px-1.5 py-0.5 text-[10px]">Ctrl K</kbd>
+              </button>
               <div className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--dash-border)] bg-black/20 px-3">
                 <Search size={15} className="text-slate-500" />
 
@@ -833,6 +991,7 @@ export default function MessagesPage() {
                 <h2 className="truncate text-sm font-bold">
                   {activeTitle}
                 </h2>
+                {activeConversation && <span className="ml-2 inline-flex items-center gap-1.5 text-[10px] text-slate-500"><i className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{typing ? "Someone is typing…" : `${onlineMembers || 1} online`}</span>}
 
                 <p className="text-xs text-slate-500">
                   {activeProject
@@ -860,6 +1019,15 @@ export default function MessagesPage() {
               )}
             </div>
 
+            <div className="flex items-center gap-2 border-b border-[var(--dash-border)] px-4 py-2">
+              <Search size={14} className="text-slate-500" />
+              <input value={messageSearch} onChange={(e) => setMessageSearch(e.target.value)} placeholder="Search messages in this conversation…" className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-slate-500" aria-label="Search messages in conversation" />
+              {messageSearch && <button type="button" onClick={() => setMessageSearch("")} className="text-xs text-slate-400">Clear</button>}
+            </div>
+            {pinnedMessages.length > 0 && <div className="mx-4 mt-2 rounded-lg border border-orange-400/20 bg-orange-500/5 px-3 py-2">
+              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-orange-300">Pinned messages · {pinnedMessages.length}</div>
+              <div className="flex flex-wrap gap-2">{pinnedMessages.slice(-3).map((message) => <button key={message.id} type="button" onClick={() => document.getElementById(`message-${message.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} className="max-w-full truncate rounded-md bg-black/10 px-2 py-1 text-left text-[11px] text-slate-300">{message.content || "Attachment"}</button>)}</div>
+            </div>}
             <div className="pin-chat-log flex-1 space-y-4 overflow-y-auto p-5">
               {!activeConversation ? (
                 <div className="flex h-full min-h-[380px] flex-col items-center justify-center text-center">
@@ -876,8 +1044,8 @@ export default function MessagesPage() {
                     project discussion to talk with the community.
                   </p>
                 </div>
-              ) : visibleMessages.length ? (
-                visibleMessages.map((message, index) => {
+              ) : searchedMessages.length ? (
+                searchedMessages.map((message, index) => {
                   const sender = profiles.find((p) => p.id === message.sender_id);
                   const name = sender?.full_name || sender?.username || "Builder";
                   const sent = new Date(message.created_at);
@@ -892,7 +1060,21 @@ export default function MessagesPage() {
                         {joined ? <time className="dc-gutter">{time.replace(/\s?[ap]\.?m\.?$/i, "")}</time> : <span className="dc-face">{sender?.avatar_url ? <img src={sender.avatar_url} alt="" /> : name[0].toUpperCase()}</span>}
                         <div className="dc-text">
                           {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
-                          <div className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} /></div>
+                          {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
+                          <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} /></div>
+                          {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
+                            ? <div key={attachment.path} className="rounded-lg border border-[var(--dash-border)] bg-black/10 p-2"><div className="mb-1 text-[10px] text-slate-400">🎙️ {attachment.name}</div><audio controls preload="none" src={attachment.url} className="h-8 max-w-full"/></div>
+                            : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) found.count++; else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
+                            <div className="ml-auto flex items-center gap-1 opacity-75">
+                              {message.edited_at && <span className="text-[10px] text-slate-500">edited</span>}
+                              <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditingMessage(null); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Reply</button>
+                              <button type="button" title="Add reaction" onClick={() => void reactToMessage(message, "👍")} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">☺ +</button>
+                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">{message.pins?.length ? "Unpin" : "Pin"}</button>
+                              {message.sender_id === user?.id && <><button type="button" title="Edit message" onClick={() => { setEditingMessage(message.id); setReplyTo(null); setDraft(message.content); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Edit</button><button type="button" title="Delete message" onClick={() => void deleteMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-red-400 hover:bg-white/5">Delete</button></>}
+                            </div>
+                          </div>
                         </div>
                       </div>
                     </Fragment>
@@ -900,7 +1082,7 @@ export default function MessagesPage() {
                 })
               ) : (
                 <div className="flex h-full min-h-[380px] items-center justify-center text-center text-sm text-slate-500">
-                  No messages yet. Say hello! 👋
+                  {messageSearch ? "No messages match that search." : "No messages yet. Say hello! 👋"}
                 </div>
               )}
 
@@ -914,15 +1096,38 @@ export default function MessagesPage() {
               if (shareError) setError(shareError.message);
               else await loadMessages(activeConversation.id);
             }} />
+            {(replyTo || editingMessage) && <div className="mx-4 mt-3 flex items-center justify-between rounded-lg border border-orange-400/20 bg-orange-500/5 px-3 py-2 text-xs">
+              <span className="truncate text-orange-200">{editingMessage ? "Editing your message" : `Replying to ${(profiles.find((p) => p.id === replyTo?.sender_id)?.full_name || "message")}: ${replyTo?.content.slice(0, 90)}`}</span>
+              <button type="button" onClick={() => { setReplyTo(null); setEditingMessage(null); setDraft(""); }} className="ml-3 text-slate-400">Cancel</button>
+            </div>}
             <form
               onSubmit={sendMessage}
               className="dc-form"
             >
               <div className="dc-composer">
+                <div className="flex items-center gap-1">
+                  <label title="Attach a file" className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,.pdf,.txt,audio/*" disabled={uploading || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
+                  <button type="button" title={recording ? "Stop voice note" : "Record voice note"} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
+                  <span className="text-[10px] text-slate-500">{uploading ? "Uploading…" : recording ? "Recording voice note…" : queuedAttachments.length ? `${queuedAttachments.length} attachment(s) ready` : ""}</span>
+                </div>
+                {queuedAttachments.length > 0 && <div className="flex flex-wrap gap-1">{queuedAttachments.map((file) => <span key={file.path} className="rounded-md border border-orange-400/20 px-2 py-1 text-[10px] text-orange-200">{file.name}<button type="button" onClick={() => setQueuedAttachments((items) => items.filter((item) => item.path !== file.path))} className="ml-2">×</button></span>)}</div>}
+                <div className="flex items-center gap-1 border-b border-[var(--dash-border)] pb-1">
+                  <button type="button" title="Bold" onClick={() => applyFormat("**")} className="rounded px-2 py-1 text-xs font-black text-slate-400 hover:bg-white/5">B</button>
+                  <button type="button" title="Italic" onClick={() => applyFormat("*")} className="rounded px-2 py-1 text-xs italic text-slate-400 hover:bg-white/5">I</button>
+                  <button type="button" title="Inline code" onClick={() => applyFormat("`")} className="rounded px-2 py-1 text-xs font-mono text-slate-400 hover:bg-white/5">{`</>`}</button>
+                  <button type="button" title="Mention a member" onClick={() => { setDraft((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@`); draftRef.current?.focus(); }} className="rounded px-2 py-1 text-xs font-bold text-slate-400 hover:bg-white/5">@</button>
+                </div>
+                <div className="relative flex items-center">
+                  <button type="button" aria-label="Insert emoji" aria-expanded={emojiOpen} onClick={() => setEmojiOpen((v) => !v)} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-lg text-slate-400 hover:bg-white/5">☺</button>
+                  {emojiOpen && <div className="absolute bottom-11 left-0 z-30 grid w-48 grid-cols-4 gap-1 rounded-xl border border-[var(--dash-border)] bg-[var(--dash-panel)] p-2 shadow-2xl">
+                    {["😀","😂","🥹","😍","🔥","🚀","🎉","👏","💡","👀","❤️","🙏"].map((emoji) => <button key={emoji} type="button" onClick={() => { setDraft((v) => v + emoji); setEmojiOpen(false); }} className="rounded-lg p-2 text-lg hover:bg-white/10">{emoji}</button>)}
+                  </div>}
+                </div>
                 <textarea
+                  ref={draftRef}
                   aria-label="Write a message. Press Enter to send, Shift plus Enter for a new line."
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => { setDraft(e.target.value); broadcastTyping(); }}
                   onKeyDown={(e) => {
                     if (
                       e.key === "Enter" &&
@@ -937,7 +1142,7 @@ export default function MessagesPage() {
                   rows={1}
                   maxLength={5000}
                   placeholder={
-                    activeConversation
+                    editingMessage ? "Edit your message…" : replyTo ? "Write a reply…" : activeConversation
                       ? `Message ${activeConversation.type === "direct" ? "@" : ""}${activeTitle}`
                       : "Choose a conversation first"
                   }
@@ -947,7 +1152,7 @@ export default function MessagesPage() {
                 <button
                   type="submit"
                   disabled={
-                    !activeConversation || !draft.trim() || sending
+                    !activeConversation || (!draft.trim() && !queuedAttachments.length) || sending || uploading
                   }
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#5865f2] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label="Send message"
@@ -982,6 +1187,19 @@ export default function MessagesPage() {
           {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
         </section>
       </div>
+      {quickOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuickOpen(false); }}>
+        <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl">
+          <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-4"><Search size={17} className="text-slate-500"/><input autoFocus value={quickQuery} onChange={(e) => setQuickQuery(e.target.value)} placeholder="Search conversations and people…" className="h-14 min-w-0 flex-1 bg-transparent text-sm outline-none"/><kbd className="rounded border border-[var(--dash-border)] px-2 py-1 text-[10px] text-slate-500">ESC</kbd></div>
+          <div className="max-h-[55vh] overflow-y-auto p-2">
+            <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">Conversations</p>
+            {conversations.filter((c) => `${c.name || ""} ${(members[c.id] || []).map((p) => `${p.full_name || ""} ${p.username}`).join(" ")}`.toLowerCase().includes(quickQuery.toLowerCase())).slice(0,8).map((c) => <button key={c.id} type="button" onClick={() => { setActiveConversation(c); setActiveProject(null); setInfo(false); setQuickOpen(false); setQuickQuery(""); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-orange-500/10 text-orange-300">{c.type === "project" ? "#" : "◉"}</span><span className="min-w-0 flex-1 truncate">{c.name || (members[c.id] || []).filter((p) => p.id !== user?.id).map((p) => p.full_name || p.username).join(", ") || "Conversation"}</span><span className="text-[10px] text-slate-500">{c.type}</span></button>)}
+            <p className="px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">People</p>
+            {profiles.filter((p) => p.id !== user?.id && `${p.full_name || ""} ${p.username}`.toLowerCase().includes(quickQuery.toLowerCase())).slice(0,6).map((p) => <button key={p.id} type="button" onClick={() => { setQuickOpen(false); setQuickQuery(""); void startDirect(p); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm hover:bg-white/5"><span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-orange-600 text-xs font-bold text-white">{p.avatar_url ? <img src={p.avatar_url} alt="" className="h-full w-full object-cover"/> : initials(p.full_name || p.username)}</span><span className="min-w-0 flex-1 truncate">{p.full_name || p.username}</span><span className="text-xs text-slate-500">@{p.username}</span></button>)}
+            {!conversations.length && !profiles.length && <p className="p-6 text-center text-xs text-slate-500">No conversations or people to show yet.</p>}
+          </div>
+          <div className="border-t border-[var(--dash-border)] px-4 py-2 text-[10px] text-slate-500">Navigate instantly · Enter to open · Esc to close</div>
+        </div>
+      </div>}
     </main>
   );
 }
