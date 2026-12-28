@@ -92,6 +92,10 @@ export default function MessagesPage() {
   const [queuedAttachments, setQueuedAttachments] = useState<ChatAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
+  const [recordingPaused, setRecordingPaused] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [voiceDraft, setVoiceDraft] = useState<Blob | null>(null);
+  const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
   const [micPromptOpen, setMicPromptOpen] = useState(false);
   const [micPromptError, setMicPromptError] = useState("");
   const mediaRecorder = useRef<MediaRecorder | null>(null);
@@ -105,6 +109,16 @@ export default function MessagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState("idle");
+
+  useEffect(() => {
+    if (!recording || recordingPaused) return;
+    const timer = window.setInterval(() => setRecordingSeconds((seconds) => seconds + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [recording, recordingPaused]);
+
+  useEffect(() => () => {
+    if (voicePreviewUrl) URL.revokeObjectURL(voicePreviewUrl);
+  }, [voicePreviewUrl]);
 
   useEffect(() => {
     if (!emojiOpen) return;
@@ -735,9 +749,18 @@ export default function MessagesPage() {
       recorder.onstop = () => {
         const blob = new Blob(recordingChunks.current, { type: recorder.mimeType || "audio/webm" });
         stream.getTracks().forEach((track) => track.stop());
-        void uploadAttachment(blob, `voice-note-${Date.now()}.webm`);
+        if (!blob.size) {
+          setError("The recording was empty. Please try again.");
+          return;
+        }
+        if (voicePreviewUrl) URL.revokeObjectURL(voicePreviewUrl);
+        setVoicePreviewUrl(URL.createObjectURL(blob));
+        setVoiceDraft(blob);
+        setRecordingPaused(false);
       };
-      recorder.start();
+      recorder.start(250);
+      setRecordingSeconds(0);
+      setRecordingPaused(false);
       setRecording(true);
       setMicPromptOpen(false);
     } catch (cause) {
@@ -762,9 +785,37 @@ export default function MessagesPage() {
   };
 
   const stopVoiceNote = () => {
-    if (mediaRecorder.current?.state === "recording") mediaRecorder.current.stop();
+    if (mediaRecorder.current && mediaRecorder.current.state !== "inactive") mediaRecorder.current.stop();
     setRecording(false);
+    setRecordingPaused(false);
   };
+
+  const togglePauseVoiceNote = () => {
+    const recorder = mediaRecorder.current;
+    if (!recorder) return;
+    if (recorder.state === "recording") {
+      recorder.pause();
+      setRecordingPaused(true);
+    } else if (recorder.state === "paused") {
+      recorder.resume();
+      setRecordingPaused(false);
+    }
+  };
+
+  const discardVoiceNote = () => {
+    if (mediaRecorder.current && mediaRecorder.current.state !== "inactive") {
+      mediaRecorder.current.stop();
+    }
+    if (voicePreviewUrl) URL.revokeObjectURL(voicePreviewUrl);
+    setVoicePreviewUrl(null);
+    setVoiceDraft(null);
+    setRecording(false);
+    setRecordingPaused(false);
+    setRecordingSeconds(0);
+  };
+
+  const formatRecordingTime = (seconds: number) =>
+    `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${(seconds % 60).toString().padStart(2, "0")}`;
 
   const applyFormat = (marker: string) => {
     setDraft((current) => current ? `${marker}${current}${marker}` : `${marker}text${marker}`);
@@ -777,7 +828,7 @@ export default function MessagesPage() {
     if (
       !user ||
       !activeConversation ||
-      (!draft.trim() && !queuedAttachments.length) ||
+      (!draft.trim() && !queuedAttachments.length && !voiceDraft) ||
       sending
     ) {
       return;
@@ -786,8 +837,36 @@ export default function MessagesPage() {
     setSending(true);
     setError("");
 
-    const content = draft.trim();
     const editing = editingMessage;
+    let attachments = [...queuedAttachments];
+    let content = draft.trim();
+
+    // Upload a finished voice recording only when the user presses Send.
+    // Audio-only messages still need non-empty content for the existing
+    // messages_content_check database constraint.
+    if (!editing && voiceDraft) {
+      setUploading(true);
+      const extension = voiceDraft.type.includes("ogg") ? "ogg" : voiceDraft.type.includes("mp4") ? "m4a" : "webm";
+      const mimeType = voiceDraft.type.split(";")[0] || "audio/webm";
+      const fileName = `voice-note-${Date.now()}.${extension}`;
+      const path = `${activeConversation.id}/${user.id}/${crypto.randomUUID()}-${fileName}`;
+      const { error: uploadError } = await supabase.storage.from("chat-attachments").upload(path, voiceDraft, {
+        contentType: mimeType,
+        upsert: false,
+      });
+      setUploading(false);
+      if (uploadError) {
+        setError(`Voice note upload failed: ${uploadError.message}`);
+        setSending(false);
+        return;
+      }
+      attachments = [...attachments, { path, name: fileName, type: mimeType, size: voiceDraft.size }];
+    }
+
+    if (!content && (voiceDraft || attachments.length)) {
+      content = voiceDraft ? "🎙️ Voice message" : "📎 Attachment";
+    }
+
     const { error: sendError } = editing
       ? await supabase.from("messages").update({ content }).eq("id", editing).eq("sender_id", user.id)
       : await supabase.from("messages").insert({
@@ -795,7 +874,7 @@ export default function MessagesPage() {
           sender_id: user.id,
           content,
           reply_to: replyTo?.id || null,
-          attachments: queuedAttachments.map(({ path, name, type, size }) => ({ path, name, type, size })),
+          attachments: attachments.map(({ path, name, type, size }) => ({ path, name, type, size })),
         });
 
     if (sendError) {
@@ -805,6 +884,10 @@ export default function MessagesPage() {
       setReplyTo(null);
       setEditingMessage(null);
       setQueuedAttachments([]);
+      if (voicePreviewUrl) URL.revokeObjectURL(voicePreviewUrl);
+      setVoicePreviewUrl(null);
+      setVoiceDraft(null);
+      setRecordingSeconds(0);
       await loadMessages(activeConversation.id);
     }
 
@@ -1179,7 +1262,7 @@ export default function MessagesPage() {
                           {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
                           <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => setPreview({ chat: message.conversation_id, id })} /></div>
                           {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
-                            ? <div key={attachment.path} className="rounded-lg border border-[var(--dash-border)] bg-black/10 p-2"><div className="mb-1 text-[10px] text-slate-400">🎙️ {attachment.name}</div><audio controls preload="none" src={attachment.url} className="h-8 max-w-full"/></div>
+                            ? <div key={attachment.path} className="dc-voice-message"><div className="dc-voice-icon" aria-hidden="true">♫</div><div className="dc-voice-player"><div className="dc-voice-title">Voice message</div><audio controls preload="metadata" src={attachment.url} /></div></div>
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
                           <div className="mt-1 flex flex-wrap items-center gap-1">
                             {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) found.count++; else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
@@ -1223,9 +1306,9 @@ export default function MessagesPage() {
               <div className="dc-composer">
                 <div className="dc-composer-tools">
                   <div className="flex items-center gap-1">
-                    <label title="Attach a file" aria-label="Attach a file" className="dc-tool-button grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,.pdf,.txt,audio/*" disabled={uploading || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
-                    <button type="button" title={recording ? "Stop voice note" : "Record voice note"} aria-label={recording ? "Stop voice note" : "Record voice note"} aria-pressed={recording} disabled={uploading} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`dc-tool-button grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300 ring-1 ring-red-400/40" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
-                    <span className="ml-1 text-[11px] text-slate-500">{uploading ? "Uploading…" : recording ? "Recording… select ■ to finish" : queuedAttachments.length ? `${queuedAttachments.length} attachment(s) ready` : "Attach or record"}</span>
+                    <label title="Attach a file" aria-label="Attach a file" className="dc-tool-button grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,.pdf,.txt,audio/*" disabled={uploading || recording || !!voiceDraft || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
+                    <button type="button" title={recording ? "Finish recording" : "Record voice message"} aria-label={recording ? "Finish recording" : "Record voice message"} aria-pressed={recording} disabled={uploading || !!voiceDraft} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`dc-tool-button grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300 ring-1 ring-red-400/40" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
+                    <span className="ml-1 text-[11px] text-slate-500">{uploading ? "Uploading…" : recording ? `${recordingPaused ? "Paused" : "Recording"} · ${formatRecordingTime(recordingSeconds)}` : voiceDraft ? "Voice message ready to send" : queuedAttachments.length ? `${queuedAttachments.length} attachment(s) ready` : "Attach or record"}</span>
                   </div>
                   <div className="flex items-center gap-1" aria-label="Message formatting">
                     <button type="button" title="Bold" onClick={() => applyFormat("**")} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-black text-slate-400 hover:bg-white/5">B</button>
@@ -1234,6 +1317,19 @@ export default function MessagesPage() {
                     <button type="button" title="Mention a member" onClick={() => { setDraft((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@`); draftRef.current?.focus(); }} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-bold text-slate-400 hover:bg-white/5">@</button>
                   </div>
                 </div>
+                {recording && <div className="dc-recording-panel">
+                  <span className={`dc-recording-dot ${recordingPaused ? "is-paused" : ""}`} />
+                  <div className="dc-waveform" aria-label="Recording in progress">{Array.from({ length: 28 }, (_, index) => <i key={index} style={{ height: `${8 + ((index * 17) % 23)}px`, animationDelay: `${index * 24}ms` }} />)}</div>
+                  <strong className="dc-recording-time">{formatRecordingTime(recordingSeconds)}</strong>
+                  <button type="button" onClick={togglePauseVoiceNote} className="dc-recording-action">{recordingPaused ? "Resume" : "Pause"}</button>
+                  <button type="button" onClick={stopVoiceNote} className="dc-recording-send">Done</button>
+                  <button type="button" onClick={discardVoiceNote} aria-label="Discard recording" className="dc-recording-discard">×</button>
+                </div>}
+                {voiceDraft && voicePreviewUrl && !recording && <div className="dc-voice-preview">
+                  <div className="dc-voice-icon" aria-hidden="true">♫</div>
+                  <div className="min-w-0 flex-1"><div className="dc-voice-title">Preview voice message · {formatRecordingTime(recordingSeconds)}</div><audio controls preload="metadata" src={voicePreviewUrl} /></div>
+                  <button type="button" onClick={discardVoiceNote} className="dc-recording-discard" aria-label="Discard voice message">×</button>
+                </div>}
                 {queuedAttachments.length > 0 && <div className="dc-composer-files flex flex-wrap gap-1">{queuedAttachments.map((file) => <span key={file.path} className="rounded-md border border-orange-400/20 px-2 py-1 text-[10px] text-orange-200">{file.name}<button type="button" onClick={() => setQueuedAttachments((items) => items.filter((item) => item.path !== file.path))} className="ml-2">×</button></span>)}</div>}
                 <div className="dc-composer-emoji relative flex items-center">
                   <button ref={emojiButtonRef} type="button" aria-label="Insert emoji" aria-expanded={emojiOpen} onClick={toggleEmojiPicker} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--dash-border)] text-xl text-slate-300 transition hover:border-[#5865f2]/60 hover:bg-[#5865f2]/10">😊</button>
@@ -1273,7 +1369,7 @@ export default function MessagesPage() {
                 <button
                   type="submit"
                   disabled={
-                    !activeConversation || (!draft.trim() && !queuedAttachments.length) || sending || uploading
+                    !activeConversation || (!draft.trim() && !queuedAttachments.length && !voiceDraft) || sending || uploading
                   }
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#5865f2] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label="Send message"
