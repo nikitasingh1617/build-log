@@ -92,7 +92,8 @@ export default function MessagesPage() {
   const [queuedAttachments, setQueuedAttachments] = useState<ChatAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
-  const [voiceError, setVoiceError] = useState("");
+  const [micPromptOpen, setMicPromptOpen] = useState(false);
+  const [micPromptError, setMicPromptError] = useState("");
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const recordingChunks = useRef<Blob[]>([]);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -712,13 +713,20 @@ export default function MessagesPage() {
     setUploading(false);
   };
 
-  const startVoiceNote = async () => {
-    setVoiceError("");
+  const startVoiceNote = () => {
+    setMicPromptError("");
+    setMicPromptOpen(true);
+  };
+
+  const requestMicrophoneAccess = async () => {
+    setMicPromptError("");
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      setVoiceError("Voice notes need a supported browser on a secure HTTPS connection.");
+      setMicPromptError("Voice notes need a supported browser and a secure HTTPS connection.");
       return;
     }
     try {
+      // This runs only after the user presses the in-app Allow microphone button,
+      // which lets the browser display its native permission prompt.
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       mediaRecorder.current = recorder;
@@ -731,13 +739,14 @@ export default function MessagesPage() {
       };
       recorder.start();
       setRecording(true);
+      setMicPromptOpen(false);
     } catch (cause) {
       const name = cause instanceof DOMException ? cause.name : "";
-      setVoiceError(name === "NotAllowedError" || name === "PermissionDeniedError"
-        ? "Microphone permission is blocked. Select the lock icon beside the address, allow Microphone, then try again."
+      setMicPromptError(name === "NotAllowedError" || name === "PermissionDeniedError"
+        ? "Microphone access was denied or previously blocked. Allow Microphone for this site in your browser's site settings, then select Try again."
         : name === "NotFoundError"
-          ? "No microphone was found. Connect or enable a microphone and try again."
-          : "Could not start recording. Check your microphone and browser permissions.");
+          ? "No microphone was found. Connect or enable a microphone, then try again."
+          : "Could not access the microphone. Check that it is connected and that your browser allows access.");
     }
   };
 
@@ -1212,7 +1221,6 @@ export default function MessagesPage() {
                     <button type="button" title="Mention a member" onClick={() => { setDraft((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@`); draftRef.current?.focus(); }} className="dc-tool-button rounded-lg px-2.5 py-2 text-xs font-bold text-slate-400 hover:bg-white/5">@</button>
                   </div>
                 </div>
-                {voiceError && <div role="status" className="dc-composer-voicehelp dc-voice-help"><span>{voiceError}</span><button type="button" onClick={() => setVoiceError("")} aria-label="Dismiss microphone help">×</button></div>}
                 {queuedAttachments.length > 0 && <div className="dc-composer-files flex flex-wrap gap-1">{queuedAttachments.map((file) => <span key={file.path} className="rounded-md border border-orange-400/20 px-2 py-1 text-[10px] text-orange-200">{file.name}<button type="button" onClick={() => setQueuedAttachments((items) => items.filter((item) => item.path !== file.path))} className="ml-2">×</button></span>)}</div>}
                 <div className="dc-composer-emoji relative flex items-center">
                   <button ref={emojiButtonRef} type="button" aria-label="Insert emoji" aria-expanded={emojiOpen} onClick={toggleEmojiPicker} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[var(--dash-border)] text-xl text-slate-300 transition hover:border-[#5865f2]/60 hover:bg-[#5865f2]/10">😊</button>
@@ -1287,6 +1295,23 @@ export default function MessagesPage() {
           {shown && <ProjectPane id={shown} onClose={() => setPreview(null)} />}
         </section>
       </div>
+      {micPromptOpen && <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMicPromptOpen(false); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="mic-permission-title" aria-describedby="mic-permission-description" className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--dash-border-strong)] bg-[var(--dash-panel)] shadow-2xl">
+          <div className="flex items-start gap-3 border-b border-[var(--dash-border)] px-5 py-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#5865f2]/15 text-xl" aria-hidden="true">🎙️</span>
+            <div className="min-w-0 flex-1">
+              <h2 id="mic-permission-title" className="text-base font-bold text-[var(--dash-text)]">Allow microphone access</h2>
+              <p id="mic-permission-description" className="mt-1 text-sm leading-6 text-[var(--dash-muted)]">Phoenix needs microphone access to record and send voice notes in this conversation. Your microphone is used only when you start recording.</p>
+            </div>
+          </div>
+          {micPromptError && <div role="alert" className="mx-5 mt-4 rounded-xl border border-amber-400/25 bg-amber-400/10 px-3 py-2.5 text-xs leading-5 text-amber-200">{micPromptError}<p className="mt-1 text-amber-100/80">If your browser previously blocked access, open the site settings from the icon beside the address bar, change Microphone to Allow, then return here.</p></div>}
+          <div className="flex flex-col-reverse gap-2 px-5 py-4 sm:flex-row sm:justify-end">
+            <button type="button" onClick={() => setMicPromptOpen(false)} className="rounded-xl border border-[var(--dash-border)] px-4 py-2.5 text-sm font-semibold text-[var(--dash-text)] transition hover:bg-white/5">Not now</button>
+            <button type="button" onClick={() => void requestMicrophoneAccess()} className="rounded-xl bg-[#5865f2] px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110">{micPromptError ? "Try again" : "Allow microphone"}</button>
+          </div>
+          <p className="px-5 pb-4 text-[11px] leading-5 text-[var(--dash-muted)]">Your browser will show its own permission prompt next. Choose Allow to begin recording.</p>
+        </section>
+      </div>}
       {quickOpen && <div className="fixed inset-0 z-[100] flex items-start justify-center bg-black/70 px-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setQuickOpen(false); }}>
         <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl">
           <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-4"><Search size={17} className="text-slate-500"/><input autoFocus value={quickQuery} onChange={(e) => setQuickQuery(e.target.value)} placeholder="Search conversations and people…" className="h-14 min-w-0 flex-1 bg-transparent text-sm outline-none"/><kbd className="rounded border border-[var(--dash-border)] px-2 py-1 text-[10px] text-slate-500">ESC</kbd></div>
