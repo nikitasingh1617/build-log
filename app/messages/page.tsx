@@ -88,11 +88,10 @@ export default function MessagesPage() {
   const [recording, setRecording] = useState(false);
   const mediaRecorder = useRef<MediaRecorder | null>(null);
   const recordingChunks = useRef<Blob[]>([]);
+  const messageActionLocks = useRef(new Set<string>());
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const presenceChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const [sending, setSending] = useState(false);
-  const [pinningMessage, setPinningMessage] = useState<string | null>(null);
-  const reactionLocks = useRef<Set<string>>(new Set());
   const [starting, setStarting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -743,64 +742,46 @@ export default function MessagesPage() {
   };
 
   const reactToMessage = async (message: ChatMessage, emoji: string) => {
-    if (!user) { setError("Sign in to react to messages."); return; }
-    const lock = `${message.id}:${emoji}`;
-    if (reactionLocks.current.has(lock)) return;
-    reactionLocks.current.add(lock);
+    if (!user || messageActionLocks.current.has(`reaction:${message.id}:${emoji}`)) return;
+    const lock = `reaction:${message.id}:${emoji}`;
+    messageActionLocks.current.add(lock);
     setError("");
     try {
-      // Read the authoritative row first. The rendered message can be stale when
-      // two tabs/devices react at nearly the same time.
-      const { data: existing, error: readError } = await supabase
-        .from("message_reactions").select("message_id")
-        .eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji).maybeSingle();
-      if (readError) throw readError;
-      if (existing) {
-        const { error: deleteError } = await supabase.from("message_reactions")
-          .delete().eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji);
-        if (deleteError) throw deleteError;
-      } else {
-        const { error: insertError } = await supabase.from("message_reactions")
-          .upsert({ message_id: message.id, user_id: user.id, emoji },
-            { onConflict: "message_id,user_id,emoji", ignoreDuplicates: true });
-        if (insertError) throw insertError;
-      }
-      if (activeConversation?.id === message.conversation_id) await loadMessages(message.conversation_id);
+      const mine = (message.reactions || []).some((r) => r.user_id === user.id && r.emoji === emoji);
+      const result = mine
+        ? await supabase.from("message_reactions").delete().eq("message_id", message.id).eq("user_id", user.id).eq("emoji", emoji)
+        : await supabase.from("message_reactions").upsert(
+            { message_id: message.id, user_id: user.id, emoji },
+            { onConflict: "message_id,user_id,emoji", ignoreDuplicates: true },
+          );
+      if (result.error) setError(`Reaction failed: ${result.error.message}`);
+      else if (activeConversation) await loadMessages(activeConversation.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update the reaction.");
+      setError(cause instanceof Error ? cause.message : "Could not update reaction.");
     } finally {
-      reactionLocks.current.delete(lock);
+      messageActionLocks.current.delete(lock);
     }
   };
 
   const pinMessage = async (message: ChatMessage) => {
-    if (!user || !activeConversation || pinningMessage) return;
-    const conversationId = activeConversation.id;
-    const pinned = Boolean(message.pins?.length);
-    setPinningMessage(message.id);
+    if (!user || !activeConversation || messageActionLocks.current.has(`pin:${message.id}`)) return;
+    const lock = `pin:${message.id}`;
+    messageActionLocks.current.add(lock);
     setError("");
     try {
-      if (pinned) {
-        const { error: actionError } = await supabase
-          .from("message_pins")
-          .delete()
-          .eq("message_id", message.id)
-          .eq("conversation_id", conversationId);
-        if (actionError) throw actionError;
-      } else {
-        // A previous click or another chat member may already have pinned it.
-        // Treat the primary-key conflict as an already-pinned success, not a UI error.
-        const { error: actionError } = await supabase
-          .from("message_pins")
-          .upsert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id },
-            { onConflict: "message_id", ignoreDuplicates: true });
-        if (actionError) throw actionError;
-      }
-      await loadMessages(conversationId);
+      const pinned = Boolean(message.pins?.length);
+      const result = pinned
+        ? await supabase.from("message_pins").delete().eq("message_id", message.id)
+        : await supabase.from("message_pins").upsert(
+            { message_id: message.id, conversation_id: activeConversation.id, pinned_by: user.id },
+            { onConflict: "message_id", ignoreDuplicates: true },
+          );
+      if (result.error) setError(`Pin action failed: ${result.error.message}`);
+      else await loadMessages(activeConversation.id);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update the pinned message.");
+      setError(cause instanceof Error ? cause.message : "Could not update pinned message.");
     } finally {
-      setPinningMessage(null);
+      messageActionLocks.current.delete(lock);
     }
   };
 
@@ -855,9 +836,8 @@ export default function MessagesPage() {
         <h1 className="sr-only">Messages</h1>
 
         {error && (
-          <div role="alert" className="pin-chat-error-toast">
-            <span>{error}</span>
-            <button type="button" aria-label="Dismiss error" onClick={() => setError("")}>×</button>
+          <div className="mb-4 rounded-xl border border-red-400/20 bg-red-500/10 p-3 text-sm text-red-300">
+            {error}
           </div>
         )}
 
@@ -1112,11 +1092,11 @@ export default function MessagesPage() {
                             : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
                           <div className="mt-1 flex flex-wrap items-center gap-1">
                             {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) found.count++; else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
-                            <div className="ml-auto flex items-center gap-1 opacity-75">
+                            <div className="dc-message-actions ml-auto flex items-center gap-1">
                               {message.edited_at && <span className="text-[10px] text-slate-500">edited</span>}
                               <button type="button" title="Reply" onClick={() => { setReplyTo(message); setEditingMessage(null); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Reply</button>
                               <button type="button" title="Add reaction" onClick={() => void reactToMessage(message, "👍")} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">☺ +</button>
-                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} disabled={pinningMessage === message.id} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5 disabled:opacity-40">{pinningMessage === message.id ? "…" : message.pins?.length ? "Unpin" : "Pin"}</button>
+                              <button type="button" title={message.pins?.length ? "Unpin message" : "Pin message"} onClick={() => void pinMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">{message.pins?.length ? "Unpin" : "Pin"}</button>
                               {message.sender_id === user?.id && <><button type="button" title="Edit message" onClick={() => { setEditingMessage(message.id); setReplyTo(null); setDraft(message.content); }} className="rounded px-1.5 py-1 text-[11px] text-slate-400 hover:bg-white/5">Edit</button><button type="button" title="Delete message" onClick={() => void deleteMessage(message)} className="rounded px-1.5 py-1 text-[11px] text-red-400 hover:bg-white/5">Delete</button></>}
                             </div>
                           </div>
