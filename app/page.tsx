@@ -1,7 +1,6 @@
 "use client";
 
 import Today from "@/app/components/community/Today";
-import StreamFeed from "@/app/components/community/StreamFeed";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -9,7 +8,7 @@ import {
   Code2,
   Flame,
   Gamepad2,
-  Github,
+  
   Moon,
   Plus,
   RefreshCw,
@@ -179,7 +178,7 @@ export default function Home() {
 
     root.classList.add("bl-motion-ready");
     const targets = root.querySelectorAll(
-      ".community-ribbon, #discover > div, #discover article, #leaderboard, #activity"
+      ".community-ribbon, #discover > div, #discover article, #leaderboard"
     );
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
@@ -618,16 +617,6 @@ export default function Home() {
               ) : (
                 <div className="bl-empty-leaderboard"><Trophy size={22} /><span>The leaderboard is waiting for its first champions.</span></div>
               )}
-            </section>
-
-            {/* Activity */}
-            <section id="activity" className="bl-activity-section">
-              <div className="bl-section-heading">
-                <div><span className="bl-section-kicker">COMMUNITY STREAM</span><h2>What&apos;s happening</h2></div>
-                <Github size={19} />
-              </div>
-              <StreamFeed preview />
-              <a href="/stream">Open Build Stream →</a>
             </section>
 
             <footer className="bl-dashboard-footer">

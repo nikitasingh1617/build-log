@@ -1,16 +1,16 @@
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Composer from "./Composer";
 import PostCard from "./PostCard";
-import StreamRail from "./StreamRail";
-import { ago, Avatar, KINDS, SELECT, type Person, type Post } from "./shared";
+import { SELECT, type Person, type Post } from "./shared";
 import "./stream.css";
 
-const TABS = [["latest", "Latest"], ["following", "Following"], ["help", "Needs help"]];
+const TABS = [["latest", "Latest"], ["following", "Following"]];
 
-export default function StreamFeed({ preview = false }: { preview?: boolean }) {
+export type Preset = { kind: string; project: string; nonce: number };
+
+export default function StreamFeed({ preset, onChange }: { preset: Preset | null; onChange: () => Promise<void> }) {
   const [db] = useState(createClient);
   const [uid, setUid] = useState<string | null>(null);
   const [me, setMe] = useState<Person>(null);
@@ -19,12 +19,12 @@ export default function StreamFeed({ preview = false }: { preview?: boolean }) {
   const [tab, setTab] = useState("latest");
   const [only, setOnly] = useState<string | null | undefined>(undefined);
   const [posts, setPosts] = useState<Post[] | null>(null);
-  const [limit, setLimit] = useState(preview ? 3 : 15);
+  const [limit, setLimit] = useState(15);
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(0);
 
-  useEffect(() => { setOnly(preview ? null : new URLSearchParams(window.location.search).get("post")); }, [preview]);
+  useEffect(() => { setOnly(new URLSearchParams(window.location.search).get("post")); }, []);
 
   useEffect(() => {
     void (async () => {
@@ -48,7 +48,6 @@ export default function StreamFeed({ preview = false }: { preview?: boolean }) {
     const current = ++request.current;
     let query = db.from("posts").select(SELECT).order("created_at", { ascending: false }).limit(limit);
     if (only) query = query.eq("id", only);
-    else if (tab === "help") query = query.in("kind", ["stuck", "feedback"]).is("solution_reply_id", null);
     else if (tab === "following") query = query.in("project_id", follows);
     const { data, error: loadError } = await query;
     if (current !== request.current) return;
@@ -72,22 +71,13 @@ export default function StreamFeed({ preview = false }: { preview?: boolean }) {
     setFollows(on ? follows.filter((id) => id !== projectId) : [...follows, projectId]);
   }
 
-  if (preview) {
-    return (
-      <div className="st-mini">
-        {posts?.map((p) => <Link key={p.id} className="st-card" href={`/stream?post=${p.id}`}><Avatar who={p.author} small /><span><b>{p.author?.username}</b> · {KINDS[p.kind]?.label} · {ago(p.created_at)}<br />{p.body.length > 90 ? `${p.body.slice(0, 90).trimEnd()}…` : p.body}</span></Link>)}
-        {posts?.length === 0 && <p className="st-muted">No posts yet.</p>}
-      </div>
-    );
-  }
-
-  const empty: Record<string, string> = { latest: "No posts yet. Start the stream with what you're building.", following: "Follow a project from any post to see its updates here.", help: "Nobody is stuck right now." };
+  const empty: Record<string, string> = { latest: "No posts yet. Start the stream with what you're building.", following: "Follow a project from any post to see its updates here." };
   return (
     <div className="st-layout">
       <div className="st-main">
         {only ? <button type="button" className="st-ghost" onClick={() => { window.history.replaceState(null, "", "/stream"); setPosts(null); setOnly(null); }}>← All posts</button> : (
           <>
-            {uid ? <Composer db={db} uid={uid} me={me} projects={projects} onPosted={async () => { setTab("latest"); await load(); }} onError={setError} />
+            {uid ? <Composer db={db} uid={uid} me={me} projects={projects} preset={preset} onPosted={async () => { setTab("latest"); await Promise.all([load(), onChange()]); }} onError={setError} />
               : <div className="st-card st-signin"><p>Sign in to share progress and help others.</p><a className="st-primary" href="/auth/login?next=/stream">Sign in</a></div>}
             <nav className="st-tabs" aria-label="Filter posts">{TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { if (tab !== key) { setPosts(null); setTab(key); } }}>{label}</button>)}</nav>
           </>
@@ -95,10 +85,9 @@ export default function StreamFeed({ preview = false }: { preview?: boolean }) {
         {failed && <div className="st-card st-empty"><p>The stream could not load.</p><button type="button" className="st-primary" onClick={() => void load()}>Try again</button></div>}
         {!failed && !posts && [1, 2, 3].map((n) => <div key={n} className="st-card st-skeleton" aria-hidden />)}
         {!failed && posts?.length === 0 && <div className="st-card st-empty"><p>{only ? "This post was deleted." : empty[tab]}</p></div>}
-        {!failed && posts?.map((post) => <PostCard key={post.id} db={db} post={post} uid={uid} me={me} open={post.id === only} following={Boolean(post.project_id && follows.includes(post.project_id))} onFollow={(id) => void toggleFollow(id)} onChange={load} onError={setError} />)}
+        {!failed && posts?.map((post) => <PostCard key={post.id} db={db} post={post} uid={uid} me={me} open={post.id === only} following={Boolean(post.project_id && follows.includes(post.project_id))} onFollow={(id) => void toggleFollow(id)} onChange={async () => { await Promise.all([load(), onChange()]); }} onError={setError} />)}
         {!failed && !only && posts && posts.length >= limit && <button type="button" className="st-ghost st-more" onClick={() => setLimit(limit + 15)}>Load older posts</button>}
       </div>
-      <StreamRail db={db} />
       {error && <div className="st-toast" role="alert">{error}<button type="button" aria-label="Dismiss" onClick={() => setError("")}>×</button></div>}
     </div>
   );

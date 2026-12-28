@@ -4,9 +4,9 @@ import { ImagePlus, Loader2, X } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Avatar, KINDS, type Person } from "./shared";
 
-type Props = { db: SupabaseClient; uid: string; me: Person; projects: { id: string; title: string }[]; onPosted: () => Promise<void>; onError: (message: string) => void };
+type Props = { db: SupabaseClient; uid: string; me: Person; projects: { id: string; title: string }[]; onPosted: () => Promise<void>; onError: (message: string) => void; preset: { kind: string; project: string; nonce: number } | null };
 
-export default function Composer({ db, uid, me, projects, onPosted, onError }: Props) {
+export default function Composer({ db, uid, me, projects, onPosted, onError, preset }: Props) {
   const [kind, setKind] = useState("progress");
   const [project, setProject] = useState("");
   const [body, setBody] = useState("");
@@ -14,6 +14,10 @@ export default function Composer({ db, uid, me, projects, onPosted, onError }: P
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const text = useRef<HTMLTextAreaElement>(null);
+
+  // "Post progress" and "I'm stuck" on the week card fill the composer in.
+  useEffect(() => { if (!preset) return; setKind(preset.kind); setProject(preset.project); text.current?.focus(); }, [preset]);
 
   useEffect(() => { setProject(new URLSearchParams(window.location.search).get("project") || ""); }, []);
   useEffect(() => {
@@ -57,7 +61,7 @@ export default function Composer({ db, uid, me, projects, onPosted, onError }: P
       </div>
       <div className="st-row">
         <Avatar who={me} />
-        <textarea aria-label="Your post" rows={3} maxLength={1000} placeholder={KINDS[kind].hint} value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea ref={text} aria-label="Your post" rows={3} maxLength={1000} placeholder={KINDS[kind].hint} value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
       {preview && <div className="st-preview"><img src={preview} alt="Your screenshot" /><button type="button" aria-label="Remove screenshot" onClick={() => setImage(null)}><X size={15} /></button></div>}
       <div className="st-composer-foot">

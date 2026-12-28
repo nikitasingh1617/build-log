@@ -71,3 +71,28 @@
 .cm-who { display:flex; align-items:center; gap:8px; margin:0; }
 .cm-who small, .cm-on { color:var(--dash-muted); font-size:12px; }
 .cm-who .st-avatar { display:grid; place-items:center; width:28px; height:28px; border-radius:99px; object-fit:cover; background:linear-gradient(135deg,#b72d22,#d4973a); color:#fff; font-size:12px; font-weight:800; }
+
+.sw-page { min-height:100vh; padding:28px 20px 64px; background:var(--dash-bg); color:var(--dash-text); }
+.sw-head, .sw-body { width:100%; max-width:1040px; margin:0 auto; }
+.sw-head { margin-bottom:22px; }
+.sw-head h1 { margin:0 0 4px; font-size:clamp(28px,4vw,38px); font-weight:800; letter-spacing:-.035em; }
+.sw-head p { margin:0; color:var(--dash-muted); font-size:13px; }
+.sw-body { display:grid; grid-template-columns:minmax(0,1fr); gap:20px; }
+.sw-cols { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr)); gap:20px; align-items:start; }
+.sw-mine { border-color:rgba(212,90,37,.55); }
+.sw-mine.done { border-color:#2f9e68; }
+.sw-mine h2 { overflow-wrap:anywhere; }
+.sw-mine :is(input:not([type=file]),select) { min-width:0; min-height:42px; padding:0 13px; border:1px solid var(--dash-border); border-radius:10px; background:var(--dash-bg); color:inherit; font:inherit; }
+.sw-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; }
+.sw-row select { margin-right:auto; max-width:240px; }
+.sw-ghost { min-height:38px; padding:0 14px; border:1px solid var(--dash-border); border-radius:10px; background:none; color:inherit; }
+.sw-file { display:flex; align-items:center; gap:8px; position:relative; color:var(--dash-muted); font-size:13px; cursor:pointer; overflow-wrap:anywhere; }
+.sw-file input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+.sw-list { display:grid; margin:0; padding:0; list-style:none; }
+.sw-list li { display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid var(--dash-border); }
+.sw-list li > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.sw-list p { display:flex; flex-wrap:wrap; gap:8px; margin:0; font-size:13px; }
+.sw-project { color:var(--pin-gold-soft); font-size:12px; }
+.sw-list span { display:block; font-size:13.5px; line-height:1.55; }
+.sw-list .st-avatar { display:grid; place-items:center; flex:none; width:28px; height:28px; border-radius:99px; object-fit:cover; background:linear-gradient(135deg,#b72d22,#d4973a); color:#fff; font-size:12px; font-weight:800; }
+.sw-body .cm-stuck { margin-bottom:0; }

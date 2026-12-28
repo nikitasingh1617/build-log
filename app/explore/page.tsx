@@ -1,9 +1,5 @@
  "use client";
 
-import NeedsFeedback from "@/app/components/community/NeedsFeedback";
-import "@/app/components/community/community.css";
-import StuckList from "@/app/components/community/StuckList";
-import HelpWanted from "@/app/components/community/HelpWanted";
 import { safeUrl } from "@/lib/url";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -88,9 +84,6 @@ export default function ExplorePage() {
   }, []);
 
   const supabase = useMemo(() => createClient(), []);
-  const [view, setView] = useState("projects");
-  useEffect(() => { const wanted = new URLSearchParams(window.location.search).get("view"); if (wanted === "help" || wanted === "feedback") { setView(wanted); window.setTimeout(() => document.getElementById("views")?.scrollIntoView(), 300); } }, []);
-  const showProjects = () => { setView("projects"); window.setTimeout(() => document.getElementById("discover")?.scrollIntoView({ behavior: "smooth" })); };
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -225,7 +218,7 @@ export default function ExplorePage() {
                 <h1 className={`max-w-4xl text-4xl font-black leading-[1.04] tracking-tight sm:text-5xl lg:text-6xl ${dark ? "text-[#fff8ed]" : "text-[#211812]"}`}>Find your next<br className="hidden sm:block" /> <span className="text-[#d99b37]">favorite build.</span></h1>
                 <p className={`mt-4 max-w-2xl text-sm leading-7 sm:text-base ${muted}`}>Explore student projects by category, see what’s gaining momentum, and find the people building things worth sharing.</p>
                 <div className="mt-6 flex flex-wrap gap-3">
-                  <a href="#discover" onClick={(e) => { e.preventDefault(); showProjects(); }} className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-lg shadow-black/20 transition hover:-translate-y-0.5 ${action}`}>Browse projects <ArrowUpRight size={16} /></a>
+                  <a href="#discover" className={`inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-bold text-white shadow-lg shadow-black/20 transition hover:-translate-y-0.5 ${action}`}>Browse projects <ArrowUpRight size={16} /></a>
                   <a href="/submit" className={`inline-flex items-center gap-2 rounded-xl border ${border} ${soft} px-5 py-3 text-sm font-bold transition hover:border-[#d49a38]/50`}><Sparkles size={16} className="text-[#d49a38]" /> Share your work</a>
                 </div>
               </div>
@@ -255,7 +248,7 @@ export default function ExplorePage() {
               const Icon = c.icon;
               const selected = category === c.id;
               return (
-                <button key={c.id} onClick={() => { setCategory(selected ? "all" : c.id); showProjects(); }} className={`group flex min-h-[112px] flex-col justify-between rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-1 ${selected ? "border-[#d49a38]/60 bg-[#d49a38]/[0.12] shadow-lg shadow-[#8d4b16]/10" : `${border} ${panel} hover:border-[#d49a38]/40`}`}>
+                <button key={c.id} onClick={() => { setCategory(selected ? "all" : c.id); document.getElementById("discover")?.scrollIntoView({ behavior: "smooth" }); }} className={`group flex min-h-[112px] flex-col justify-between rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-1 ${selected ? "border-[#d49a38]/60 bg-[#d49a38]/[0.12] shadow-lg shadow-[#8d4b16]/10" : `${border} ${panel} hover:border-[#d49a38]/40`}`}>
                   <div className="flex items-center justify-between"><span className={`grid h-9 w-9 place-items-center rounded-xl ${selected ? "bg-[#d49a38] text-[#1b1208]" : dark ? "bg-white/[0.06] text-[#dca84c]" : "bg-[#f2e8d8] text-[#a96d25]"}`}><Icon size={18} /></span><span className={`text-xs font-bold tabular-nums ${muted}`}>{categoryCounts[c.id] || 0}</span></div>
                   <span className="mt-4 text-xs font-bold leading-4 sm:text-sm">{c.label}</span>
                 </button>
@@ -281,14 +274,7 @@ export default function ExplorePage() {
           </section>
         )}
 
-        <div className="px-4 sm:px-7">
-          <nav id="views" className="cm-tabs" aria-label="Explore views">
-            {[["projects", "Projects"], ["help", "Needs help"], ["feedback", "Needs feedback"]].map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}
-          </nav>
-          {view !== "projects" && <div className="cm-panel">{view === "help" ? <><StuckList /><HelpWanted /></> : <NeedsFeedback />}</div>}
-        </div>
 
-        {view === "projects" && (
         <section id="discover" className="mx-auto max-w-[1480px] px-4 pb-16 sm:px-7">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div><p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#d49a38]">The project directory</p><h2 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{category === "all" ? "Explore all projects" : categoryDefinitions.find(c => c.id === category)?.label}</h2><p className={`mt-1 text-sm ${muted}`}>Find a project, learn how it was made, and connect with its builder.</p></div>
@@ -337,7 +323,6 @@ export default function ExplorePage() {
               ))}
             </div>}
         </section>
-        )}
 
         <footer className={`border-t ${border} px-4 py-7 sm:px-7`}>
           <div className="mx-auto flex max-w-[1480px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
