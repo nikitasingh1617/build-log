@@ -1250,3 +1250,61 @@ html[data-theme="light"] .phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
   .phoenix-call-incoming-actions button{width:38px;height:38px}
   .phoenix-call-window{top:calc(8px + env(safe-area-inset-top));left:50%;right:auto;bottom:auto;width:calc(100vw - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top))}
 }
+
+
+/* Phoenix call polish: stable video tiles, true expanded stage, clear avatars. */
+.phoenix-call-window.is-expanded{
+  position:fixed!important;inset:0!important;top:0!important;left:0!important;right:0!important;bottom:0!important;
+  transform:none!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important;
+  max-width:none!important;border-radius:0!important;display:flex!important;flex-direction:column!important;
+  background:#101116!important;z-index:10020!important;box-shadow:none!important;
+}
+.phoenix-call-window.is-expanded .phoenix-call-window-head{
+  flex:0 0 auto;padding:16px 22px;background:rgba(16,17,22,.94);color:#fff;border-bottom:1px solid rgba(255,255,255,.1)
+}
+.phoenix-call-window.is-expanded .phoenix-call-stage{
+  flex:1 1 auto;min-height:0!important;max-height:none!important;height:auto!important;
+  padding:18px;display:flex;align-items:center;justify-content:center;gap:16px;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 35%,#272936 0%,#15161d 52%,#0d0e12 100%);
+}
+.phoenix-call-stage.is-video .phoenix-call-media-tile{
+  position:relative;flex:1 1 50%;min-width:0;min-height:0;height:100%;max-width:calc(50% - 8px);
+  border-radius:22px;overflow:hidden;background:#242630;display:flex;align-items:center;justify-content:center;
+}
+.phoenix-call-media-tile video{
+  display:block;width:100%;height:100%;object-fit:cover;background:#171820;
+}
+.phoenix-call-media-tile.is-local video{transform:scaleX(-1)}
+.phoenix-call-media-tile.is-avatar{background:linear-gradient(145deg,#282b39,#171922)}
+.phoenix-call-media-tile .phoenix-call-avatar-large{width:clamp(104px,16vw,190px);height:clamp(104px,16vw,190px);font-size:clamp(38px,6vw,68px)}
+.phoenix-call-avatar-large img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.phoenix-call-media-name{
+  position:absolute;left:14px;bottom:14px;z-index:2;padding:7px 11px;border-radius:999px;
+  color:#fff;background:rgba(0,0,0,.52);font-size:12px;font-weight:600;backdrop-filter:blur(10px)
+}
+.phoenix-call-media-tile audio{display:none}
+.phoenix-call-window.is-expanded .phoenix-call-controls{
+  flex:0 0 auto;justify-content:center;gap:14px;padding:18px 20px calc(22px + env(safe-area-inset-bottom));
+  background:rgba(16,17,22,.96);border-top:1px solid rgba(255,255,255,.1)
+}
+.phoenix-call-window.is-expanded .phoenix-call-controls button{
+  width:54px;height:54px;border-radius:50%;background:#30323c;color:#fff;border:1px solid rgba(255,255,255,.12)
+}
+.phoenix-call-window.is-expanded .phoenix-call-controls .phoenix-call-hangup{background:#e44854;border-color:#e44854}
+.phoenix-call-stage.is-audio{align-items:center;justify-content:center;flex-wrap:wrap}
+.phoenix-call-stage.is-audio .phoenix-call-media-tile{position:relative;min-width:180px;min-height:210px;flex:0 1 240px}
+.phoenix-call-ended-toast{
+  position:fixed;z-index:10050;top:calc(18px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:11px;max-width:min(480px,calc(100vw - 28px));padding:12px 15px;
+  border:1px solid rgba(255,255,255,.16);border-radius:14px;background:#20232c;color:#fff;
+  box-shadow:0 12px 40px rgba(0,0,0,.28);font-size:13px;font-weight:600
+}
+.phoenix-call-ended-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#343846}
+.phoenix-call-ended-toast button{display:grid;place-items:center;margin-left:6px;border:0;background:transparent;color:#cbd0dc;cursor:pointer}
+@media(max-width:700px){
+  .phoenix-call-window.is-expanded .phoenix-call-stage{padding:8px;gap:8px;flex-direction:column}
+  .phoenix-call-stage.is-video .phoenix-call-media-tile{flex:1 1 50%;width:100%;max-width:100%;height:50%;border-radius:14px}
+  .phoenix-call-window.is-expanded .phoenix-call-window-head{padding:12px 14px}
+  .phoenix-call-window.is-expanded .phoenix-call-controls{gap:10px;padding:13px 12px calc(16px + env(safe-area-inset-bottom))}
+  .phoenix-call-window.is-expanded .phoenix-call-controls button{width:48px;height:48px}
+}
