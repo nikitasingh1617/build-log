@@ -1534,3 +1534,12 @@ html[data-theme="light"] .phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
   .phoenix-call-stage.is-sharing .phoenix-call-participant-rail{flex-basis:92px!important;height:92px!important;min-height:92px!important;max-height:92px!important}
   .phoenix-call-stage.is-sharing .phoenix-call-participant-rail .phoenix-call-media-tile{flex-basis:118px!important;width:118px!important;max-width:118px!important}
 }
+
+/* Persistent active-call mini dock: remains reachable while the call window is minimized. */
+.phoenix-call-window.is-minimized{display:none!important}
+.phoenix-call-floating-pill{position:fixed!important;right:22px!important;bottom:22px!important;z-index:2147483000!important;display:flex!important;align-items:center!important;gap:10px!important;min-height:48px!important;padding:0 15px!important;border:1px solid rgba(130,145,255,.35)!important;border-radius:999px!important;background:#171923!important;color:#f8f9ff!important;box-shadow:0 12px 38px rgba(0,0,0,.35)!important;font:600 13px/1.2 inherit!important;cursor:pointer!important}
+.phoenix-call-floating-pill strong{font-variant-numeric:tabular-nums!important;color:#c9ceff!important}
+.phoenix-call-floating-pill .phoenix-call-live-dot{width:8px!important;height:8px!important;border-radius:50%!important;background:#35d49a!important;box-shadow:0 0 0 4px rgba(53,212,154,.12)!important}
+.phoenix-call-floating-name{max-width:150px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.phoenix-call-restore-toast{position:fixed!important;right:22px!important;bottom:82px!important;z-index:2147483000!important;padding:10px 14px!important;border:1px solid rgba(130,145,255,.24)!important;border-radius:12px!important;background:#171923!important;color:#dfe3ff!important;box-shadow:0 8px 28px rgba(0,0,0,.25)!important;font-size:12px!important}
+@media(max-width:640px){.phoenix-call-floating-pill{right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important}.phoenix-call-restore-toast{right:12px!important;bottom:calc(72px + env(safe-area-inset-bottom))!important}}

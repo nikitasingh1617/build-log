@@ -30,6 +30,7 @@ type GlobalCallsValue = {
 };
 
 const GlobalCallsContext = createContext<GlobalCallsValue>({ startCall: async () => {}, busy: false });
+const ACTIVE_CALL_STORAGE_KEY = "phoenix:active-call:v1";
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" },
@@ -116,6 +117,9 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
   const [remotePeers, setRemotePeers] = useState<RemotePeer[]>([]);
   const [cameraStates, setCameraStates] = useState<Record<string, boolean>>({});
   const [seconds, setSeconds] = useState(0);
+  const [restoringCall, setRestoringCall] = useState(false);
+  const restoreAttempted = useRef(false);
+  const callStartedAt = useRef<number | null>(null);
   const [callError, setCallError] = useState("");
   const [dialing, setDialing] = useState(false);
   const ringTimer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -219,6 +223,8 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     setCameraFacing("user");
     setSharing(false);
     setSeconds(0);
+    callStartedAt.current = null;
+    if (typeof window !== "undefined") window.localStorage.removeItem(ACTIVE_CALL_STORAGE_KEY);
     setCall(null);
     setIncoming(null);
     setMinimized(false);
@@ -270,7 +276,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     return pc;
   }, []);
 
-  const joinRoom = useCallback(async (invite: CallInvite) => {
+  const joinRoom = useCallback(async (invite: CallInvite, reconnecting = false) => {
     const currentUser = userRef.current;
     if (!currentUser) throw new Error("Sign in to make a call.");
     const { data: membership, error: membershipError } = await supabase
@@ -320,6 +326,8 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     localStream.current = stream;
     setCameraOff(invite.mode === "video" && !videoAvailable);
     setCall(invite);
+    callStartedAt.current = callStartedAt.current || Date.now();
+    window.localStorage.setItem(ACTIVE_CALL_STORAGE_KEY, JSON.stringify({ invite, startedAt: callStartedAt.current }));
     setIncoming(null);
     setJoined(true);
     setMinimized(false);
@@ -331,6 +339,12 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       const remoteId = String(payload.userId || "");
       if (!remoteId || remoteId === currentUser.id) return;
       if (payload.screenStreamId) screenStreamIds.current.add(String(payload.screenStreamId));
+      if (payload.reconnect === true) {
+        const stalePeer = peers.current.get(remoteId);
+        stalePeer?.close();
+        peers.current.delete(remoteId);
+        if (stalePeer) screenSenders.current.delete(stalePeer);
+      }
       const pc = createPeer(remoteId);
       if (pc.signalingState !== "stable") return;
       const offer = await pc.createOffer();
@@ -405,7 +419,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") reject(new Error("Could not connect to the call. Please try again."));
       });
     });
-    await channel.send({ type: "broadcast", event: "join", payload: { userId: currentUser.id, screenStreamId: screenStream.current?.id || null } });
+    await channel.send({ type: "broadcast", event: "join", payload: { userId: currentUser.id, reconnect: reconnecting, screenStreamId: screenStream.current?.id || null } });
     await channel.send({ type: "broadcast", event: "camera-state", payload: { userId: currentUser.id, enabled: invite.mode === "video" && videoAvailable } });
   }, [cleanupCall, createPeer, supabase]);
 
@@ -489,6 +503,8 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       participantDetails: participants.filter((person) => person.id !== user.id),
     };
     if (!invite.participants.length) throw new Error("There is nobody else in this conversation to call.");
+    callStartedAt.current = Date.now();
+    window.localStorage.setItem(ACTIVE_CALL_STORAGE_KEY, JSON.stringify({ invite, startedAt: callStartedAt.current }));
     setCall(invite);
     try {
       const { data: authorizedParticipants, error: createError } = await supabase.rpc("create_phoenix_call", {
@@ -561,10 +577,43 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
   };
 
   useEffect(() => {
-    if (!call || !joined || remotePeers.length === 0) return;
-    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000);
+    if (!call || !joined) return;
+    if (!callStartedAt.current) callStartedAt.current = Date.now();
+    const update = () => setSeconds(Math.max(0, Math.floor((Date.now() - (callStartedAt.current || Date.now())) / 1000)));
+    update();
+    const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
-  }, [call, joined, remotePeers.length]);
+  }, [call, joined]);
+
+  // A browser refresh destroys WebRTC objects, but not the server-side call room.
+  // Persist only the room invite + start timestamp, validate the room again on
+  // restore, then acquire fresh devices and negotiate a new peer connection.
+  useEffect(() => {
+    if (!user?.id || restoreAttempted.current || typeof window === "undefined") return;
+    restoreAttempted.current = true;
+    const raw = window.localStorage.getItem(ACTIVE_CALL_STORAGE_KEY);
+    if (!raw) return;
+    let saved: { invite?: CallInvite; startedAt?: number };
+    try { saved = JSON.parse(raw) as { invite?: CallInvite; startedAt?: number }; }
+    catch { window.localStorage.removeItem(ACTIVE_CALL_STORAGE_KEY); return; }
+    const invite = saved.invite;
+    if (!invite?.room || !invite.conversationId || !invite.participants?.includes(user.id) && invite.caller?.id !== user.id) {
+      window.localStorage.removeItem(ACTIVE_CALL_STORAGE_KEY); return;
+    }
+    setRestoringCall(true);
+    callStartedAt.current = Number.isFinite(saved.startedAt) ? saved.startedAt! : Date.now();
+    setCall(invite);
+    setMinimized(true);
+    void joinRoom(invite, true).then(() => {
+      setSeconds(Math.max(0, Math.floor((Date.now() - (callStartedAt.current || Date.now())) / 1000)));
+      setMinimized(true);
+      setCallError("Call restored after refresh. Reconnecting your media…");
+    }).catch(async (error) => {
+      await cleanupCall();
+      window.localStorage.removeItem(ACTIVE_CALL_STORAGE_KEY);
+      setCallError(error instanceof Error ? error.message : "This call could not be restored.");
+    }).finally(() => setRestoringCall(false));
+  }, [cleanupCall, joinRoom, user?.id]);
 
   const toggleMute = () => {
     const next = !muted;
@@ -765,5 +814,9 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         </div>
       </>}
     </section>}
+    {call && minimized && <button type="button" className="phoenix-call-floating-pill" onClick={() => { setMinimized(false); setExpanded(false); }} aria-label="Reopen active call">
+      <span className="phoenix-call-live-dot"/><span className="phoenix-call-floating-name">{call.participantDetails[0]?.name || call.caller.name}</span><strong>{formatTime(seconds)}</strong><Maximize2 size={15}/>
+    </button>}
+    {restoringCall && <div className="phoenix-call-restore-toast" role="status">Reconnecting your call…</div>}
   </GlobalCallsContext.Provider>;
 }
