@@ -19,6 +19,8 @@ import {
   Pin as PinIcon,
   Pencil,
   Trash2,
+  Phone,
+  Video,
 } from "lucide-react";
 import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
 import { ChatMenu, useChatState } from "./controls";
@@ -26,6 +28,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useConfirm } from "@/app/components/ConfirmProvider";
 import { useGlobalPresence } from "@/app/components/GlobalPresence";
+import { useGlobalCalls } from "@/app/components/GlobalCalls";
 
 type Profile = {
   id: string;
@@ -79,6 +82,7 @@ const initials = (name: string) =>
 export default function MessagesPage() {
   const { confirm } = useConfirm();
   const { onlineUserIds } = useGlobalPresence();
+  const { startCall, busy: callBusy } = useGlobalCalls();
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -1357,6 +1361,10 @@ export default function MessagesPage() {
 
               <div className="dc-header-actions">
                 <div className="dc-header-action-row">
+                  {activeConversation && user && <div className="dc-call-actions" aria-label="Call controls">
+                    <button type="button" title="Start voice call" aria-label="Start voice call" disabled={callBusy} onClick={() => { const people = (members[activeConversation.id] || []).map((person) => ({ id: person.id, name: person.full_name || person.username, avatar: person.avatar_url })); void startCall(activeConversation.id, activeTitle, people, "voice").catch((reason) => setError(reason instanceof Error ? reason.message : "Could not start voice call.")); }}><Phone size={16}/></button>
+                    <button type="button" title="Start video call" aria-label="Start video call" disabled={callBusy} onClick={() => { const people = (members[activeConversation.id] || []).map((person) => ({ id: person.id, name: person.full_name || person.username, avatar: person.avatar_url })); void startCall(activeConversation.id, activeTitle, people, "video").catch((reason) => setError(reason instanceof Error ? reason.message : "Could not start video call.")); }}><Video size={16}/></button>
+                  </div>}
                   {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo((open) => !open); }}>Details</button>}
                   {activeConversation && user && (
                     <ChatMenu key={activeConversation.id} supabase={supabase} chat={activeConversation} userId={user.id} people={profiles} onDone={async (close) => {

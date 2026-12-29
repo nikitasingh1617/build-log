@@ -3524,7 +3524,8 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
   .pin-chat .pin-menu > summary { min-width: 68px; min-height: 32px; padding-inline: 9px; }
 }
 @media (max-width: 560px) {
-  .pin-chat .dc-header-actions { max-width: 112px; min-width: 0; }
+  .pin-chat .dc-header-actions { max-width: 180px; min-width: 0; }
+  .pin-chat .dc-header-action-row { flex-wrap: wrap; }
   .pin-chat .dc-header-action-row { gap: 5px; }
   .pin-chat .dc-header-actions .dc-info { padding-inline: 8px; font-size: 11px; }
   .pin-chat .pin-menu > summary { min-width: 62px; padding-inline: 7px; font-size: 11px; }
