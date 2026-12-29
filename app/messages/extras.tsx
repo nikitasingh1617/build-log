@@ -47,7 +47,6 @@ export function VoiceMessagePlayer({ src }: { src: string }) {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    const update = () => setCurrent(audio.currentTime || 0);
     let durationProbeStarted = false;
     const metadata = () => {
       const finiteDuration = Number.isFinite(audio.duration) && audio.duration > 0
