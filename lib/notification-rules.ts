@@ -1,9 +1,8 @@
 // Shared by the in-app runtime (browser) and the push sender (server).
-export const categoryFor = (eventType: string) => {
+export const categoryFor = (eventType: string) => {\n  if (eventType === "call_incoming" || eventType.startsWith("call_")) return "calls";
   if (eventType.includes("collab") || eventType.startsWith("task_") || eventType.startsWith("post_")) return "collaboration";
   if (eventType.includes("change") || eventType.includes("contribution") || eventType.includes("pull")) return "contributions";
   if (eventType.includes("message")) return "messages";
-  if (eventType.includes("call")) return "calls";
   if (eventType.includes("announcement")) return "announcements";
   if (eventType === "project_created" || eventType === "project_published") return "project_published";
   if (eventType.includes("project") || eventType.includes("update")) return "project_updated";

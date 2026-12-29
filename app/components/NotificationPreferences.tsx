@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import {
   Bell, BellRing, Check, Clock3, FolderKanban, GitPullRequest,
-  MessageCircle, Megaphone, Moon, Save, Sparkles, Volume2,
+  MessageCircle, Megaphone, Monitor, Moon, Save, Sparkles, Volume2,
   Users, type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { syncPush } from "@/lib/push-client";
 
 const categories: { key: string; title: string; description: string; Icon: LucideIcon }[] = [
   { key: "project_published", title: "New public projects", description: "When a new showcase project is published.", Icon: Sparkles },
@@ -20,13 +21,17 @@ const categories: { key: string; title: string; description: string; Icon: Lucid
 type Prefs = {
   enabled_categories: Record<string, boolean>;
   in_app_enabled: boolean;
+  desktop_enabled: boolean;
   sound_enabled: boolean;
+  call_desktop_enabled: boolean;
+  call_in_app_enabled: boolean;
   quiet_start: string;
   quiet_end: string;
 };
 const defaults: Prefs = {
   enabled_categories: Object.fromEntries(categories.map(({ key }) => [key, true])),
-  in_app_enabled: true, sound_enabled: true,
+  in_app_enabled: true, desktop_enabled: false, sound_enabled: true,
+  call_desktop_enabled: true, call_in_app_enabled: true,
   quiet_start: "", quiet_end: "",
 };
 
@@ -43,10 +48,11 @@ export default function NotificationPreferences() {
   const [userId, setUserId] = useState<string | null>(null);
   const [status, setStatus] = useState("Loading your preferences…");
   const [saving, setSaving] = useState(false);
+  const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [dirty, setDirty] = useState(false);
-  const [mutedCallers, setMutedCallers] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") setPermission("Notification" in window ? Notification.permission : "unsupported");
     const supabase = createClient();
     let alive = true;
     void supabase.auth.getUser().then(async ({ data, error: authError }) => {
@@ -54,27 +60,20 @@ export default function NotificationPreferences() {
       if (authError || !data.user) { setStatus("Sign in to manage notification preferences."); return; }
       setUserId(data.user.id);
       const { data: row, error } = await supabase.from("notification_preferences")
-        .select("enabled_categories,in_app_enabled,sound_enabled,quiet_start,quiet_end")
+        .select("enabled_categories,in_app_enabled,desktop_enabled,sound_enabled,call_desktop_enabled,call_in_app_enabled,quiet_start,quiet_end")
         .eq("user_id", data.user.id).maybeSingle();
       if (!alive) return;
       if (error) { setStatus(`Couldn't load preferences: ${error.message}`); return; }
       if (row) setPrefs({
         enabled_categories: { ...defaults.enabled_categories, ...(row.enabled_categories || {}) },
         in_app_enabled: row.in_app_enabled ?? true,
+        desktop_enabled: row.desktop_enabled ?? false,
         sound_enabled: row.sound_enabled ?? true,
+        call_desktop_enabled: row.call_desktop_enabled ?? true,
+        call_in_app_enabled: row.call_in_app_enabled ?? true,
         quiet_start: row.quiet_start?.slice(0, 5) || "",
         quiet_end: row.quiet_end?.slice(0, 5) || "",
       });
-      const { data: mutedRows } = await supabase.from("phoenix_muted_callers")
-        .select("muted_user_id").eq("user_id", data.user.id);
-      const mutedIds = (mutedRows || []).map((row) => row.muted_user_id);
-      if (mutedIds.length) {
-        const { data: profiles } = await supabase.from("profiles").select("id,full_name,username").in("id", mutedIds);
-        setMutedCallers(mutedIds.map((id) => {
-          const profile = profiles?.find((item) => item.id === id);
-          return { id, name: profile?.full_name || profile?.username || "Phoenix member" };
-        }));
-      }
       setStatus("Your preferences are up to date.");
     });
     return () => { alive = false; };
@@ -93,8 +92,10 @@ export default function NotificationPreferences() {
       user_id: userId,
       enabled_categories: next.enabled_categories,
       in_app_enabled: next.in_app_enabled,
-      desktop_enabled: false,
+      desktop_enabled: next.desktop_enabled,
       sound_enabled: next.sound_enabled,
+      call_desktop_enabled: next.call_desktop_enabled,
+      call_in_app_enabled: next.call_in_app_enabled,
       quiet_start: next.quiet_start || null,
       quiet_end: next.quiet_end || null,
       updated_at: new Date().toISOString(),
@@ -104,16 +105,40 @@ export default function NotificationPreferences() {
     setStatus(error ? `Save failed: ${error.message}` : "Preferences saved successfully.");
   }
 
-  async function unmuteCaller(id: string) {
-    if (!userId) return;
-    const { error } = await createClient().from("phoenix_muted_callers").delete()
-      .eq("user_id", userId).eq("muted_user_id", id);
-    if (!error) setMutedCallers((current) => current.filter((person) => person.id !== id));
+  async function enableDesktop() {
+    if (!("Notification" in window)) { setPermission("unsupported"); setStatus("This browser does not support desktop notifications."); return; }
+    const result = await Notification.requestPermission();
+    setPermission(result);
+    const next = { ...prefs, desktop_enabled: result === "granted" };
+    setPrefs(next); setDirty(true);
+    if (result === "granted") {
+      await save(next);
+      const push = await syncPush();
+      setStatus(push.ok ? "Alerts are on, including when Phoenix is closed." : `Alerts are on while Phoenix is open. Closed-app delivery is not ready: ${push.reason}`);
+    } else {
+      setStatus("Permission wasn't granted. You can change it in your browser's site settings.");
+    }
+  }
+
+  async function testDesktop() {
+    if (!("Notification" in window) || Notification.permission !== "granted") {
+      setStatus("Allow desktop notifications first."); return;
+    }
+    const options = { body: "Desktop notifications are working.", icon: "/phoenix-mark.webp" };
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration("/");
+      if (registration) await registration.showNotification("Phoenix notification test", options);
+      else new Notification("Phoenix notification test", options);
+      setStatus("Test sent. If nothing appeared, allow notifications for your browser in your computer's settings and turn off Do Not Disturb.");
+    } catch {
+      setStatus("This browser blocked the test notification.");
+    }
   }
 
   const quietInvalid = Boolean(prefs.quiet_start) !== Boolean(prefs.quiet_end);
   const delivery = [
     { key: "in_app_enabled" as const, title: "In-app notifications", detail: "Pop alerts down from the top of the screen inside Phoenix.", Icon: Bell },
+    { key: "desktop_enabled" as const, title: "Desktop notifications", detail: "Show system pop-ups, even when Phoenix is closed.", Icon: Monitor },
     { key: "sound_enabled" as const, title: "Notification sound", detail: "Play a chime when a new alert arrives.", Icon: Volume2 },
   ];
 
@@ -153,6 +178,31 @@ export default function NotificationPreferences() {
           </div>
         ))}
       </div>
+      <div className="pin-notice-browser">
+        <div className="pin-notice-browser-copy"><strong>Browser permission</strong>
+          <small>{permission === "granted" ? "Allowed by your browser" : permission === "denied" ? "Blocked — change this in browser site settings" : permission === "unsupported" ? "Not supported by this browser" : "Required before desktop alerts can appear"}</small></div>
+        <div className="pin-notice-browser-actions">
+          <button type="button" className="pin-notice-secondary" onClick={enableDesktop} disabled={permission === "unsupported"}><BellRing size={15}/>Allow alerts</button>
+          <button type="button" className="pin-notice-secondary" onClick={testDesktop}><Check size={15}/>Send test</button>
+        </div>
+      </div>
+    </div>
+
+    <div className="pin-notice-section">
+      <div className="pin-notice-section-title"><div><h3>Call notifications</h3><p>Control incoming-call alerts separately from your other notifications.</p></div></div>
+      <div className="pin-notice-delivery">
+        <div className="pin-notice-row">
+          <div className="pin-notice-row-icon"><Monitor size={18}/></div>
+          <div className="pin-notice-row-copy"><strong>Desktop incoming-call alerts</strong><small>Show an operating-system notification when someone calls, including when Phoenix is in the background. Requires desktop notifications and browser permission to be enabled.</small></div>
+          <Switch checked={prefs.call_desktop_enabled} onChange={(checked) => update({ call_desktop_enabled: checked })} label="Desktop incoming-call alerts"/>
+        </div>
+        <div className="pin-notice-row">
+          <div className="pin-notice-row-icon"><BellRing size={18}/></div>
+          <div className="pin-notice-row-copy"><strong>In-app incoming-call alerts</strong><small>Show the ringing banner and incoming-call prompt inside Phoenix. Turning this off does not disable ordinary in-app notifications.</small></div>
+          <Switch checked={prefs.call_in_app_enabled} onChange={(checked) => update({ call_in_app_enabled: checked })} label="In-app incoming-call alerts"/>
+        </div>
+      </div>
+      <p className="pin-notice-status">The general Desktop notifications and In-app notifications switches above remain master controls. These call switches only control incoming calls.</p>
     </div>
 
     <div className="pin-notice-section pin-notice-quiet">
@@ -170,20 +220,11 @@ export default function NotificationPreferences() {
 
     <footer className="pin-notice-footer">
       <div className="pin-notice-status" role="status" aria-live="polite">{status}
-        <small>Desktop notifications are off. Incoming calls ring inside Phoenix while the app is open.</small>
+        <small>Press &quot;Allow alerts&quot; once on each device. If your browser is fully quit, alerts arrive when it next runs, unless it is allowed to run in the background.</small>
       </div>
       <button type="button" className="pin-notice-save" onClick={() => void save()} disabled={!userId || saving || quietInvalid || !dirty}>
         <Save size={16}/>{saving ? "Saving…" : "Save preferences"}
       </button>
     </footer>
-    <div className="pin-notice-section">
-      <div className="pin-notice-section-title"><div><h3>Muted callers</h3><p>People here won&apos;t ring your Phoenix account. You can unmute them any time.</p></div></div>
-      {mutedCallers.length ? <div className="pin-notice-category-grid">
-        {mutedCallers.map((person) => <div className="pin-notice-row" key={person.id}>
-          <div className="pin-notice-row-copy"><strong>{person.name}</strong><small>Calls muted</small></div>
-          <button type="button" className="pin-notice-unmute" onClick={() => void unmuteCaller(person.id)}>Unmute</button>
-        </div>)}
-      </div> : <p className="pin-notice-empty">No muted callers.</p>}
-    </div>
   </section>;
 }
