@@ -19,6 +19,8 @@ import {
   Pin as PinIcon,
   Pencil,
   Trash2,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
 import { ChatMenu, useChatState } from "./controls";
@@ -101,6 +103,8 @@ export default function MessagesPage() {
   const [projectRatio, setProjectRatio] = useState(25);
   const [projectExpanded, setProjectExpanded] = useState(false);
   const [profileWidth, setProfileWidth] = useState(236);
+  const [listWidth, setListWidth] = useState(280);
+  const [listStretched, setListStretched] = useState(false);
   const [tab, setTab] = useState<"direct" | "project">("direct");
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -1004,15 +1008,14 @@ export default function MessagesPage() {
           .eq("conversation_id", conversationId);
         if (actionError) throw actionError;
       } else {
-        // A previous click or another chat member may already have pinned it.
-        // Treat the primary-key conflict as an already-pinned success, not a UI error.
+        // Use INSERT rather than upsert: message_pins grants INSERT/DELETE,
+        // not UPDATE. ON CONFLICT upserts can fail under that least-privilege
+        // grant even though a normal insert is allowed.
         const { error: actionError } = await supabase
           .from("message_pins")
-          .upsert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id },
-            { onConflict: "message_id", ignoreDuplicates: true });
+          .insert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id });
+        // A concurrent pin is already the desired state.
         if (actionError && actionError.code !== "23505") throw actionError;
-        // Another participant may have pinned the same message between our read
-        // and insert. A unique-key conflict means the desired pinned state exists.
       }
       await loadMessages(conversationId);
     } catch (cause) {
@@ -1090,10 +1093,11 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section style={{ "--profile-width": `${profileWidth}px`, ...(shown ? { "--project-ratio": `${projectRatio}%` } : {}) } as CSSProperties} className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}${shown && projectExpanded ? "project-expanded " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
+        <section style={{ "--profile-width": `${profileWidth}px`, "--list-width": `${listWidth}px`, ...(shown ? { "--project-ratio": `${projectRatio}%` } : {}) } as CSSProperties} className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}${shown && projectExpanded ? "project-expanded " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
+              <div className="pin-chat-side-tabs">
+                <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
                 <button
                   onClick={() => {
                     setTab("direct");
@@ -1127,6 +1131,20 @@ export default function MessagesPage() {
                 >
                   <MessagesSquare className="mr-1 inline" size={14} />
                   Discussions
+                </button>
+                </div>
+                <button
+                  type="button"
+                  className="pin-side-width-toggle"
+                  aria-label={listStretched ? "Shrink conversation list" : "Stretch conversation list"}
+                  aria-pressed={listStretched}
+                  title={listStretched ? "Shrink conversation list" : "Stretch conversation list"}
+                  onClick={() => {
+                    setListStretched((value) => !value);
+                    setListWidth((width) => width === 280 ? 340 : 280);
+                  }}
+                >
+                  {listStretched ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}
                 </button>
               </div>
 
@@ -1271,20 +1289,16 @@ export default function MessagesPage() {
                 <h2 className="truncate text-sm font-bold">
                   {activeTitle}
                 </h2>
-                {activeConversation && (typing || onlineMembers > 0) && <span className="ml-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500"><i className="h-1.5 w-1.5 rounded-full bg-emerald-400" />{typing ? "Someone is typing…" : activeConversation.type === "group" ? `${onlineMembers} ${onlineMembers === 1 ? "is" : "are"} online` : "Online"}</span>}
-
-                <p className="text-xs text-slate-500">
-                  {activeProject
-                    ? "Public project discussion"
-                    : activeConversation
-                      ? (activeConversation?.type === "group" ? "Group chat" : "Private conversation")
-                      : "Select a student or project to get started"}
-                </p>
-                {activeConversation && (
-                  <p className="mt-1 text-[10px] text-slate-500" aria-live="polite">
-                    {realtimeStatus === "SUBSCRIBED" ? "Live" : realtimeStatus === "connecting" ? "Connecting…" : "Live updates paused. Refresh to retry."}
-                  </p>
-                )}
+                {activeConversation && <span
+                  className={`mt-1 inline-flex items-center gap-1.5 text-[11px] font-semibold ${onlineMembers > 0 ? "text-emerald-500" : "text-slate-500"}`}
+                  role="status"
+                  aria-live="polite"
+                >
+                  <i className={`h-1.5 w-1.5 rounded-full ${onlineMembers > 0 ? "bg-emerald-500" : "bg-slate-400"}`} />
+                  {activeConversation.type === "group"
+                    ? (onlineMembers > 0 ? `${onlineMembers} online` : "Offline")
+                    : (onlineMembers > 0 ? "Online" : "Offline")}
+                </span>}
               </div>
 
               {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo(!info); }}>Details</button>}
@@ -1304,10 +1318,10 @@ export default function MessagesPage() {
               <input value={messageSearch} onChange={(e) => setMessageSearch(e.target.value)} placeholder="Search messages in this conversation…" className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-slate-500" aria-label="Search messages in conversation" />
               {messageSearch && <button type="button" onClick={() => setMessageSearch("")} className="text-xs text-slate-400">Clear</button>}
             </div>
-            {pinnedMessages.length > 0 && <div className="mx-4 mt-2 rounded-lg border border-orange-400/20 bg-orange-500/5 px-3 py-2">
-              <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-orange-300">Pinned messages · {pinnedMessages.length}</div>
-              <div className="flex flex-wrap gap-2">{pinnedMessages.slice(-3).map((message) => <button key={message.id} type="button" onClick={() => document.getElementById(`message-${message.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} className="max-w-full truncate rounded-md bg-black/10 px-2 py-1 text-left text-[11px] text-slate-300">{message.content || "Attachment"}</button>)}</div>
-            </div>}
+            {pinnedMessages.length > 0 && <section className="dc-pinned-top mx-4 mt-2" aria-label="Pinned messages">
+              <div className="dc-pinned-top-heading"><PinIcon size={13} /> <strong>Pinned at the top</strong><span>{pinnedMessages.length}</span></div>
+              <div className="dc-pinned-top-list">{pinnedMessages.map((message) => <button key={message.id} type="button" onClick={() => document.getElementById(`message-${message.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} title={message.content || "Attachment"}>{message.content?.trim() || "📎 Attachment"}</button>)}</div>
+            </section>}
             <div className="pin-chat-log flex-1 space-y-4 overflow-y-auto p-5">
               {!activeConversation ? (
                 <div className="flex h-full min-h-[380px] flex-col items-center justify-center text-center">

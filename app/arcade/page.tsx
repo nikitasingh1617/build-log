@@ -9,74 +9,48 @@ import {
 
 const games = [
   {
-    id: "sky",
-    title: "Phoenix: Sky Hunter",
-    genre: "ARCADE · SURVIVAL",
-    category: "Action",
-    description: "Take flight, gather fire coins, dodge danger and build your highest score.",
-    src: "/games/phoenix-coin/index.html?embed=1",
-    keys: "ARROWS / WASD",
-    emblem: "🔥",
-    art: "sky",
-    tag: "PHOENIX ORIGINAL",
-    featured: true,
-    players: "1 PLAYER",
-  },
-  {
-    id: "vighnaharta",
-    title: "Vighnaharta Run 2D",
-    genre: "RUNNER · ADVENTURE",
-    category: "Action",
-    description: "A colourful side-scrolling adventure with obstacles, coins and unlockables.",
-    src: "/games/vighnaharta-run2d/index.html?embed=1",
-    keys: "KEYBOARD / TOUCH",
-    emblem: "🐘",
-    art: "run",
-    tag: "ORIGINAL ADVENTURE",
-    players: "1 PLAYER",
-  },
-  {
-    id: "memory",
-    title: "Memory Match",
-    genre: "BRAIN · PUZZLE",
-    category: "Puzzle",
-    description: "Flip the cards, find every matching pair and beat the clock with fewer moves.",
-    src: "/games/phoenix-memory/index.html",
-    keys: "TAP / CLICK",
-    emblem: "🧠",
-    art: "memory",
-    tag: "QUICK PLAY",
-    players: "1 PLAYER",
-  },
-  {
-    id: "reflex",
-    title: "Reflex Rush",
-    genre: "REACTION · SKILL",
-    category: "Skill",
-    description: "Wait for the signal, hit at the perfect moment and test your reaction speed.",
-    src: "/games/phoenix-reflex/index.html",
-    keys: "TAP / CLICK",
-    emblem: "⚡",
-    art: "reflex",
-    tag: "SPEED TEST",
-    players: "1 PLAYER",
-  },
-  {
     id: "2048",
+    emblem: "🔢",
     title: "Phoenix 2048",
     genre: "NUMBER · STRATEGY",
     category: "Puzzle",
     description: "Slide, combine and climb toward the 2048 tile without filling the board.",
     src: "/games/phoenix-2048/index.html",
     keys: "ARROWS / SWIPE",
-    emblem: "🔢",
-    art: "tiles",
-    tag: "CLASSIC PUZZLE",
+    image: "/arcade/phoenix-2048.webp",
+    tag: "PLAYER FAVOURITE",
+    featured: true,
+    players: "1 PLAYER",
+  },
+  {
+    id: "sky",
+    emblem: "🔥",
+    title: "Phoenix: Sky Hunter",
+    genre: "ARCADE · SURVIVAL",
+    category: "Action",
+    description: "Take flight, gather fire coins, dodge danger and build your highest score.",
+    src: "/games/phoenix-coin/index.html?embed=1",
+    keys: "ARROWS / WASD",
+    image: "/arcade/phoenix-sky-hunter.webp",
+    tag: "PHOENIX ORIGINAL",
+    players: "1 PLAYER",
+  },
+  {
+    id: "vighnaharta",
+    emblem: "🐘",
+    title: "Vighnaharta Run 2D",
+    genre: "RUNNER · ADVENTURE",
+    category: "Action",
+    description: "A colourful side-scrolling adventure with obstacles, coins and unlockables.",
+    src: "/games/vighnaharta-run2d/index.html?embed=1",
+    keys: "KEYBOARD / TOUCH",
+    image: "/arcade/vighnaharta-run-2d.webp",
+    tag: "ORIGINAL ADVENTURE",
     players: "1 PLAYER",
   },
 ];
 
-const categories = ["All games", "Action", "Puzzle", "Skill"];
+const categories = ["All games", "Puzzle", "Action"];
 
 export default function ArcadePage() {
   const [activeGame, setActiveGame] = useState<(typeof games)[number] | null>(null);
@@ -100,7 +74,7 @@ export default function ArcadePage() {
           <div className="phoenix-arcade-v2-hero-copy">
             <div className="phoenix-arcade-v2-kicker"><Gamepad2 size={14} /> YOUR NEXT HIGH SCORE STARTS HERE</div>
             <h1>Play something <em>legendary.</em></h1>
-            <p>Original adventures, quick-fire challenges and brain-teasing mini games. Pick a game and jump straight in.</p>
+            <p>A small collection of Phoenix originals and clever classics. Choose a game and jump straight in.</p>
             <div className="phoenix-arcade-v2-stats">
               <span><Gamepad2 size={14} /><b>{games.length}</b> PLAYABLE GAMES</span>
               <span><Zap size={14} /> INSTANT PLAY</span>
@@ -125,11 +99,10 @@ export default function ArcadePage() {
           </div>
           <div className="phoenix-arcade-v2-grid">
             {filteredGames.map((game) => (
-              <article className={`phoenix-arcade-v2-card art-${game.art}`} key={game.id}>
+              <article className={`phoenix-arcade-v2-card${game.featured ? " is-featured" : ""}`} key={game.id}>
                 <div className="phoenix-arcade-v2-art">
+                  <img src={game.image} alt={`${game.title} game artwork`} loading="lazy" />
                   <span className="phoenix-arcade-v2-art-tag">{game.tag}</span>
-                  <div className="phoenix-arcade-v2-art-emblem">{game.emblem}</div>
-                  <div className="phoenix-arcade-v2-art-name">{game.title}</div>
                   {game.featured && <span className="phoenix-arcade-v2-featured"><Sparkles size={11} /> FEATURED</span>}
                 </div>
                 <div className="phoenix-arcade-v2-card-body">

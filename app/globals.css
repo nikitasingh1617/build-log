@@ -963,3 +963,184 @@ html[data-theme="light"] .phoenix-arcade-v2-hero{background:linear-gradient(112d
 @media(max-width:980px){.phoenix-arcade-v2-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.phoenix-arcade-v2-hero-mark{flex-basis:180px;width:180px}}
 @media(max-width:650px){.phoenix-arcade-v2{padding:12px 12px 26px}.phoenix-arcade-v2-topbar{margin-bottom:12px}.phoenix-arcade-v2-hero{min-height:0;padding:22px 18px}.phoenix-arcade-v2-hero-mark{display:none}.phoenix-arcade-v2-hero h1{font-size:35px}.phoenix-arcade-v2-hero-copy>p{font-size:12px}.phoenix-arcade-v2-stats{gap:8px 12px;margin-top:16px}.phoenix-arcade-v2-library{margin-top:21px}.phoenix-arcade-v2-library-head{align-items:stretch;flex-direction:column}.phoenix-arcade-v2-library-head h2{font-size:21px}.phoenix-arcade-v2-search{width:100%}.phoenix-arcade-v2-grid{grid-template-columns:1fr;gap:12px}.phoenix-arcade-v2-art{min-height:135px}.phoenix-arcade-v2-card p{min-height:0}.phoenix-arcade-v2-note{flex-direction:column;gap:6px}.phoenix-arcade-v2-modal{padding:6px}.phoenix-arcade-v2-modal iframe{height:calc(100dvh - 59px)}}
 @media(prefers-reduced-motion:reduce){.phoenix-arcade-v2-card,.phoenix-arcade-v2-back,.phoenix-arcade-v2-filters button,.phoenix-arcade-v2-card-bottom button{transition:none}}
+
+
+/* Arcade refinement: real game artwork, quieter hierarchy and clearer type. */
+.phoenix-arcade-v2 {
+  font-family: "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: 0;
+  --pa-gold: #c9a45b;
+}
+.phoenix-arcade-v2 :is(h1,h2,h3,p,button,input,span,a) {
+  font-family: inherit;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-live,
+.phoenix-arcade-v2 .phoenix-arcade-v2-kicker,
+.phoenix-arcade-v2 .phoenix-arcade-v2-overline,
+.phoenix-arcade-v2 .phoenix-arcade-v2-card-meta,
+.phoenix-arcade-v2 .phoenix-arcade-v2-card-bottom > span,
+.phoenix-arcade-v2 .phoenix-arcade-v2-note span:first-child {
+  letter-spacing: .055em;
+  font-size: 10px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-hero h1 {
+  font-size: clamp(30px, 4vw, 48px);
+  letter-spacing: -.035em;
+  line-height: 1.08;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #d0c9d3;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-library-head h2 {
+  font-size: 25px;
+  letter-spacing: -.025em;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card {
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pa-panel) 94%, #fff 6%);
+  box-shadow: 0 10px 30px rgba(0,0,0,.10);
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card.is-featured {
+  grid-column: 1 / -1;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-art {
+  min-height: 190px;
+  height: 190px;
+  align-items: stretch;
+  justify-content: flex-end;
+  background: #17141e;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-art::before {
+  display: none;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-art::after {
+  display: none;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-art > img {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center;
+  transition: transform .35s ease;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card:hover .phoenix-arcade-v2-art > img {
+  transform: scale(1.025);
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-art-tag {
+  position: absolute;
+  z-index: 2;
+  left: 14px;
+  bottom: 13px;
+  color: #fff8ed;
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-shadow: 0 1px 5px rgba(0,0,0,.8);
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-featured {
+  top: 13px;
+  right: 13px;
+  padding: 6px 9px;
+  border-color: rgba(237,205,156,.42);
+  border-radius: 7px;
+  background: rgba(20,17,22,.76);
+  color: #f0d1a1;
+  font-size: 9px;
+  letter-spacing: .04em;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card-body {
+  padding: 17px 18px 16px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card h3 {
+  margin: 8px 0 6px;
+  font-size: 18px;
+  letter-spacing: -.02em;
+  font-weight: 750;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card p {
+  min-height: 0;
+  max-width: 620px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card-bottom {
+  margin-top: 16px;
+  padding-top: 13px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card-bottom > span {
+  font-size: 10px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-card-bottom button {
+  min-width: 82px;
+  padding: 9px 13px;
+  border-radius: 9px;
+  font-size: 11px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-search {
+  width: min(280px, 42vw);
+  padding: 11px 13px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-search input {
+  font-size: 13px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-filters button {
+  padding: 8px 13px;
+  font-size: 11px;
+}
+.phoenix-arcade-v2 .phoenix-arcade-v2-note {
+  font-size: 11px;
+}
+html[data-theme="light"] .phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
+  color: #5f584f;
+}
+@media (min-width: 1100px) {
+  .phoenix-arcade-v2 .phoenix-arcade-v2-card.is-featured {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-card.is-featured .phoenix-arcade-v2-art {
+    height: 100%;
+    min-height: 250px;
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-card.is-featured .phoenix-arcade-v2-card-body {
+    justify-content: center;
+    padding: 22px 24px;
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-card.is-featured .phoenix-arcade-v2-card h3 {
+    font-size: 23px;
+  }
+}
+@media (max-width: 700px) {
+  .phoenix-arcade-v2 .phoenix-arcade-v2-grid {
+    grid-template-columns: minmax(0,1fr);
+    gap: 13px;
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-card.is-featured {
+    grid-column: auto;
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-art {
+    height: 168px;
+    min-height: 168px;
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-card-body {
+    padding: 15px;
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-card h3 {
+    font-size: 17px;
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-card p {
+    font-size: 12px;
+  }
+  .phoenix-arcade-v2 .phoenix-arcade-v2-search {
+    width: 100%;
+  }
+}

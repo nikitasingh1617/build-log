@@ -1,0 +1,13 @@
+PHOENIX ARCADE REFINEMENT — PATCH CONTENTS
+
+Extract these files over the project root, preserving folder paths.
+
+This update removes the Memory Match and Reflex Rush entries from the Arcade page.
+The full cumulative ZIP also removes their unused folders:
+- public/games/phoenix-memory/
+- public/games/phoenix-reflex/
+- supabase/public/games/phoenix-memory/
+- supabase/public/games/phoenix-reflex/
+
+The updated service worker cache is phoenix-arcade-v9.
+No database migration is required.

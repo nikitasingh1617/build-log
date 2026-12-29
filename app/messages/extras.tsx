@@ -48,29 +48,66 @@ export function VoiceMessagePlayer({ src }: { src: string }) {
     const audio = audioRef.current;
     if (!audio) return;
     const update = () => setCurrent(audio.currentTime || 0);
+    let durationProbeStarted = false;
     const metadata = () => {
-      const nextDuration = Number.isFinite(audio.duration) && audio.duration > 0
+      const finiteDuration = Number.isFinite(audio.duration) && audio.duration > 0
         ? audio.duration
         : audio.seekable.length && Number.isFinite(audio.seekable.end(audio.seekable.length - 1))
           ? audio.seekable.end(audio.seekable.length - 1)
           : 0;
-      setDuration(nextDuration);
+      if (finiteDuration > 0) {
+        setDuration(finiteDuration);
+        return;
+      }
+
+      // MediaRecorder WebM files can report Infinity until the browser seeks
+      // to the end and discovers the container's duration. Probe once, then
+      // restore the playhead so the voice note still starts from the beginning.
+      if (audio.duration === Infinity && !durationProbeStarted && audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+        durationProbeStarted = true;
+        const previousTime = audio.currentTime || 0;
+        const finishProbe = () => {
+          const discovered = Number.isFinite(audio.duration) && audio.duration > 0
+            ? audio.duration
+            : audio.seekable.length
+              ? audio.seekable.end(audio.seekable.length - 1)
+              : 0;
+          if (discovered > 0) setDuration(discovered);
+          audio.removeEventListener("seeked", finishProbe);
+          try { audio.currentTime = previousTime; } catch {}
+        };
+        audio.addEventListener("seeked", finishProbe, { once: true });
+        try { audio.currentTime = 1e101; } catch { audio.removeEventListener("seeked", finishProbe); }
+      }
+    };
+    const update = () => {
+      setCurrent(audio.currentTime || 0);
+      metadata();
     };
     const ended = () => { setPlaying(false); setCurrent(0); };
     const error = () => setFailed(true);
     audio.addEventListener("timeupdate", update);
     audio.addEventListener("loadedmetadata", metadata);
     audio.addEventListener("durationchange", metadata);
+    audio.addEventListener("loadeddata", metadata);
+    audio.addEventListener("canplay", metadata);
+    audio.addEventListener("progress", metadata);
+    audio.addEventListener("seeked", metadata);
     audio.addEventListener("ended", ended);
     audio.addEventListener("error", error);
     // Metadata can be available before the effect subscribes (especially for
     // cached voice notes). Read the current element state as well as events.
     if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) metadata();
+    else audio.load();
     if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) update();
     return () => {
       audio.removeEventListener("timeupdate", update);
       audio.removeEventListener("loadedmetadata", metadata);
       audio.removeEventListener("durationchange", metadata);
+      audio.removeEventListener("loadeddata", metadata);
+      audio.removeEventListener("canplay", metadata);
+      audio.removeEventListener("progress", metadata);
+      audio.removeEventListener("seeked", metadata);
       audio.removeEventListener("ended", ended);
       audio.removeEventListener("error", error);
     };

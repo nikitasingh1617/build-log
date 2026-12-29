@@ -1,0 +1,24 @@
+PHOENIX FOLLOW-UP FIXES
+
+Files changed:
+- app/arcade/page.tsx
+  Added an emblem to each arcade game so activeGame.emblem is type-safe.
+- app/messages/page.tsx
+  Uses INSERT for message pins (the pin table grants INSERT/DELETE, not UPDATE),
+  refreshes the conversation after pin/unpin, shows every pinned message in a
+  persistent strip above the conversation history, and replaces the "Private
+  conversation"/"Live" labels with a clear Online/Offline presence indicator.
+- app/theme.css
+  Styles the pinned-message strip.
+- supabase/migrations/0031_message_pins_permissions_repair.sql
+  Reapplies message_pins table grants and participant RLS policies safely.
+
+IMPORTANT:
+Apply the new Supabase migration 0031_message_pins_permissions_repair.sql to
+your Supabase project for the pin action to work if the existing pin permissions
+were missing or stale. No existing pin records are deleted.
+
+The uploaded build log showed a TypeScript error in app/arcade/page.tsx caused
+by game entries not all defining `emblem`; that is fixed here.
+The source files passed TypeScript transpilation syntax checks. This runtime
+does not contain node_modules, so a full `npm run build` was not run here.
