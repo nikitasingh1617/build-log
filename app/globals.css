@@ -1543,3 +1543,19 @@ html[data-theme="light"] .phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
 .phoenix-call-floating-name{max-width:150px!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
 .phoenix-call-restore-toast{position:fixed!important;right:22px!important;bottom:82px!important;z-index:2147483000!important;padding:10px 14px!important;border:1px solid rgba(130,145,255,.24)!important;border-radius:12px!important;background:#171923!important;color:#dfe3ff!important;box-shadow:0 8px 28px rgba(0,0,0,.25)!important;font-size:12px!important}
 @media(max-width:640px){.phoenix-call-floating-pill{right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important}.phoenix-call-restore-toast{right:12px!important;bottom:calc(72px + env(safe-area-inset-bottom))!important}}
+
+
+/* Final call-stage corrections: keep participant identities compact and fully visible. */
+.phoenix-call-participant-rail .phoenix-call-media-tile .phoenix-call-avatar-large{
+  width:58px!important;height:58px!important;min-width:58px!important;min-height:58px!important;
+  max-width:58px!important;max-height:58px!important;border-width:2px!important;font-size:22px!important;
+}
+.phoenix-call-participant-rail .phoenix-call-media-tile{
+  align-items:center!important;justify-content:center!important;
+}
+.phoenix-call-screen-stage .phoenix-call-media-tile video{
+  display:block!important;visibility:visible!important;opacity:1!important;
+}
+.phoenix-call-screen-stage .phoenix-call-media-tile{
+  min-height:0!important;overflow:hidden!important;
+}

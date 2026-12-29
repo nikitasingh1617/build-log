@@ -82,12 +82,21 @@ function CallMediaTile({ stream, person, local = false, videoEnabled = true, spe
   const audioRef = useRef<HTMLAudioElement | null>(null);
   useEffect(() => {
     const video = videoRef.current;
-    if (video && video.srcObject !== stream) video.srcObject = stream;
+    const playVideo = () => { if (video) void video.play().catch(() => undefined); };
+    if (video) {
+      if (video.srcObject !== stream) video.srcObject = stream;
+      video.addEventListener("loadedmetadata", playVideo);
+      video.addEventListener("canplay", playVideo);
+      playVideo();
+    }
     const audio = audioRef.current;
     if (audio && audio.srcObject !== stream) audio.srcObject = stream;
-    if (video) void video.play().catch(() => undefined);
     if (audio) audio.muted = local || speakerMuted;
     if (audio && !local) void audio.play().catch(() => undefined);
+    return () => {
+      video?.removeEventListener("loadedmetadata", playVideo);
+      video?.removeEventListener("canplay", playVideo);
+    };
   }, [stream, local, speakerMuted]);
   const hasVideo = videoEnabled && stream.getVideoTracks().some((track) => track.readyState === "live" && track.enabled);
   return <div className={`phoenix-call-media-tile${local ? " is-local" : ""}${hasVideo ? " has-video" : " is-avatar"}`}>
@@ -251,19 +260,27 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       if (event.candidate) void roomChannel.current?.send({ type: "broadcast", event: "ice", payload: { to: remoteId, from: userRef.current?.id, candidate: event.candidate.toJSON() } });
     };
     pc.ontrack = (event) => {
+      // Screen-share tracks are signalled with their MediaStream ID before/alongside
+      // renegotiation. Classify before creating the peer entry: the first track to
+      // arrive may be the presentation, not the participant camera.
       const stream = event.streams[0] || new MediaStream([event.track]);
+      const isScreen = event.track.kind === "video" && (
+        screenStreamIds.current.has(stream.id) ||
+        event.track.getSettings().displaySurface !== undefined
+      );
       event.track.addEventListener("ended", () => {
         setRemotePeers((current) => current.map((peer) => peer.id === remoteId && peer.screenStream?.id === stream.id
           ? { ...peer, screenStream: undefined } : peer));
       }, { once: true });
       setRemotePeers((current) => {
         const existing = current.find((peer) => peer.id === remoteId);
-        if (!existing) return [...current, { id: remoteId, stream }];
-        if (event.track.kind === "video") {
-          const isScreen = screenStreamIds.current.has(stream.id) ||
-            (stream.id !== existing.stream.id && stream.getVideoTracks()[0]?.getSettings().displaySurface !== undefined);
-          if (isScreen) return current.map((peer) => peer.id === remoteId ? { ...peer, screenStream: stream } : peer);
+        if (!existing) {
+          return [...current, isScreen
+            ? { id: remoteId, stream: new MediaStream(), screenStream: stream }
+            : { id: remoteId, stream }];
         }
+        if (isScreen) return current.map((peer) => peer.id === remoteId ? { ...peer, screenStream: stream } : peer);
+        // Keep the participant camera stream stable when the screen track arrives.
         return current.map((peer) => peer.id === remoteId ? { ...peer, stream } : peer);
       });
     };
