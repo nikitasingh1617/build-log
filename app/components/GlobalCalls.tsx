@@ -285,13 +285,33 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         if (Array.isArray(iceConfig.iceServers) && iceConfig.iceServers.length) iceServers.current = iceConfig.iceServers;
       }
     } catch { /* STUN fallback remains available if the ICE config endpoint is unreachable. */ }
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: invite.mode === "video" ? { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } : false });
+    // Audio is the only required device. A camera is an optional enhancement:
+    // browsers/devices that cannot open video must still be able to join the call.
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false,
+    });
+    let videoAvailable = invite.mode !== "video";
+    if (invite.mode === "video") {
+      try {
+        const videoOnly = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: "user" }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+        });
+        videoOnly.getVideoTracks().forEach((track) => stream.addTrack(track));
+        videoAvailable = videoOnly.getVideoTracks().length > 0;
+      } catch {
+        // Keep the audio stream and join with the camera off. The user can retry later.
+        videoAvailable = false;
+      }
+    }
     localStream.current = stream;
+    setCameraOff(invite.mode === "video" && !videoAvailable);
     setCall(invite);
     setIncoming(null);
     setJoined(true);
     setMinimized(false);
-    setCallError("");
+    setCallError(videoAvailable || invite.mode !== "video" ? "" : "Camera unavailable. You joined with your camera off.");
 
     const channel = supabase.channel(`phoenix-call-room-${invite.room}`, { config: { private: true, broadcast: { self: false } } });
     roomChannel.current = channel;
@@ -355,7 +375,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       });
     });
     await channel.send({ type: "broadcast", event: "join", payload: { userId: currentUser.id } });
-    await channel.send({ type: "broadcast", event: "camera-state", payload: { userId: currentUser.id, enabled: invite.mode === "video" } });
+    await channel.send({ type: "broadcast", event: "camera-state", payload: { userId: currentUser.id, enabled: invite.mode === "video" && videoAvailable } });
   }, [cleanupCall, createPeer, supabase]);
 
   useEffect(() => {
@@ -520,34 +540,79 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     localStream.current?.getAudioTracks().forEach((track) => { track.enabled = !next; });
     setMuted(next);
   };
-  const toggleCamera = () => {
-    const next = !cameraOff;
-    localStream.current?.getVideoTracks().forEach((track) => { track.enabled = !next; });
-    setCameraOff(next);
-    void roomChannel.current?.send({ type: "broadcast", event: "camera-state", payload: { userId: userRef.current?.id, enabled: !next } });
+  const toggleCamera = async () => {
+    if (!localStream.current || call?.mode !== "video") return;
+    if (!cameraOff) {
+      localStream.current.getVideoTracks().forEach((track) => { track.enabled = false; });
+      setCameraOff(true);
+      void roomChannel.current?.send({ type: "broadcast", event: "camera-state", payload: { userId: userRef.current?.id, enabled: false } });
+      return;
+    }
+    try {
+      const existing = localStream.current.getVideoTracks().find((track) => track.readyState === "live");
+      if (existing) {
+        existing.enabled = true;
+      } else {
+        const videoOnly = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: { facingMode: { ideal: cameraFacing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+        });
+        const nextTrack = videoOnly.getVideoTracks()[0];
+        localStream.current.addTrack(nextTrack);
+        peers.current.forEach((pc) => {
+          const sender = pc.getSenders().find((item) => item.track?.kind === "video" && item.track !== screenStream.current?.getVideoTracks()[0]);
+          if (sender) void sender.replaceTrack(nextTrack);
+          else {
+            pc.addTrack(nextTrack, localStream.current!);
+            if (pc.signalingState === "stable") {
+              void pc.createOffer().then(async (offer) => {
+                await pc.setLocalDescription(offer);
+                const remoteId = [...peers.current.entries()].find(([, peer]) => peer === pc)?.[0];
+                if (remoteId) await roomChannel.current?.send({ type: "broadcast", event: "offer", payload: { to: remoteId, from: userRef.current?.id, description: pc.localDescription } });
+              }).catch(() => undefined);
+            }
+          }
+        });
+      }
+      setCameraOff(false);
+      setCallError("");
+      void roomChannel.current?.send({ type: "broadcast", event: "camera-state", payload: { userId: userRef.current?.id, enabled: true } });
+    } catch {
+      setCallError("Camera is still unavailable. You can continue the call with audio.");
+    }
   };
   const flipCamera = async () => {
     if (!localStream.current || call?.mode !== "video") return;
     try {
       const nextFacing = cameraFacing === "user" ? "environment" : "user";
       const nextStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { exact: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+        video: { facingMode: { ideal: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
         audio: false,
       });
       const nextTrack = nextStream.getVideoTracks()[0];
       const previous = localStream.current.getVideoTracks()[0];
-      localStream.current.removeTrack(previous);
+      if (previous) localStream.current.removeTrack(previous);
       localStream.current.addTrack(nextTrack);
       peers.current.forEach((pc) => {
         const sender = pc.getSenders().find((item) => item.track?.kind === "video" && item.track !== screenStream.current?.getVideoTracks()[0]);
         if (sender) void sender.replaceTrack(nextTrack);
-        else pc.addTrack(nextTrack, localStream.current!);
+        else {
+          pc.addTrack(nextTrack, localStream.current!);
+          if (pc.signalingState === "stable") {
+            void pc.createOffer().then(async (offer) => {
+              await pc.setLocalDescription(offer);
+              const remoteId = [...peers.current.entries()].find(([, peer]) => peer === pc)?.[0];
+              if (remoteId) await roomChannel.current?.send({ type: "broadcast", event: "offer", payload: { to: remoteId, from: userRef.current?.id, description: pc.localDescription } });
+            }).catch(() => undefined);
+          }
+        }
       });
       previous?.stop();
       setCameraFacing(nextFacing);
       setCameraOff(false);
+      void roomChannel.current?.send({ type: "broadcast", event: "camera-state", payload: { userId: userRef.current?.id, enabled: true } });
     } catch {
-      setCallError("That camera is unavailable on this device.");
+      setCallError("That camera is unavailable. You can keep talking with your camera off.");
     }
   };
 
@@ -608,7 +673,8 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         {callError && <p className="phoenix-call-error">{callError}</p>}
         <div className="phoenix-call-controls">
           <button type="button" className={muted ? "is-off" : ""} onClick={toggleMute} aria-label={muted ? "Unmute microphone" : "Mute microphone"}>{muted ? <MicOff size={18}/> : <Mic size={18}/>}</button>
-          {call.mode === "video" && <button type="button" className={cameraOff ? "is-off" : ""} onClick={toggleCamera} aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}>{cameraOff ? <CameraOff size={18}/> : <Camera size={18}/>}</button>}\n          {call.mode === "video" && <button type="button" onClick={() => void flipCamera()} aria-label="Flip camera"><RefreshCw size={18}/></button>}
+          {call.mode === "video" && <button type="button" className={cameraOff ? "is-off" : ""} onClick={toggleCamera} aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}>{cameraOff ? <CameraOff size={18}/> : <Camera size={18}/>}</button>}
+          {call.mode === "video" && <button type="button" onClick={() => void flipCamera()} aria-label="Flip camera"><RefreshCw size={18}/></button>}
           <button type="button" className={speakerMuted ? "is-off" : ""} onClick={() => setSpeakerMuted((value) => !value)} aria-label={speakerMuted ? "Unmute speaker" : "Mute speaker"}>{speakerMuted ? <VolumeX size={18}/> : <Volume2 size={18}/>}</button>
           {call.mode === "video" && <button type="button" className={sharing ? "is-active" : ""} onClick={() => void toggleScreenShare()} aria-label={sharing ? "Stop sharing screen" : "Share screen"}><MonitorUp size={18}/></button>}
           <button type="button" className="phoenix-call-hangup" onClick={() => void endCall()} aria-label="End call"><PhoneOff size={19}/></button>
