@@ -50,24 +50,20 @@ function playCallTone(incomingTone: boolean) {
     unlockCallAudio();
     const context = callAudioContext;
     if (!context || context.state !== "running") return;
-    const now = context.currentTime;
-    const frequencies = incomingTone ? [880, 660] : [440, 480];
-    frequencies.forEach((frequency, index) => {
-      const start = now + index * 0.24;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.11, start + 0.025);
-      gain.gain.setValueAtTime(0.11, start + 0.16);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + 0.23);
-    });
-  } catch { /* Audio is best-effort; call UI still indicates ringing. */ }
+    const start = context.currentTime;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(incomingTone ? 660 : 523.25, start);
+    oscillator.frequency.exponentialRampToValueAtTime(incomingTone ? 784 : 659.25, start + 0.18);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.045, start + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.42);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + 0.44);
+  } catch { /* Audio is best-effort; visual ringing remains available. */ }
 }
 
 export function useGlobalCalls() {
@@ -148,7 +144,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     stopRinging();
     ringStartedAt.current = Date.now();
     playCallTone(incomingTone);
-    ringTimer.current = setInterval(() => playCallTone(incomingTone), incomingTone ? 1900 : 2600);
+    ringTimer.current = setInterval(() => playCallTone(incomingTone), incomingTone ? 4600 : 3600);
   }, [stopRinging]);
 
   useEffect(() => {
@@ -373,7 +369,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         if (callRef.current?.room === invite.room && ringStartedAt.current !== null &&
             Date.now() - ringStartedAt.current >= 44000) {
           setCallError("No answer. The call has ended.");
-          void endCall();
+          void endCall("missed");
         }
       }, 45000);
     } catch (error) {
@@ -395,32 +391,37 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
 
   const declineCall = async () => {
     if (!incoming) return;
+    const declined = incoming;
     stopRinging();
-    await sendUserEvent(incoming.caller.id, "call-decline", { room: incoming.room, userId: user?.id });
+    await sendUserEvent(declined.caller.id, "call-decline", { room: declined.room, userId: user?.id });
+    await supabase.rpc("finish_phoenix_call", { p_call_id: declined.room, p_outcome: "declined", p_duration_seconds: 0 });
     setIncoming(null);
   };
 
-  const endCall = async () => {
+  const endCall = async (outcome: "completed" | "missed" | "cancelled" = seconds > 0 ? "completed" : "cancelled") => {
     const active = callRef.current;
     if (active && user) {
-      await roomChannel.current?.send({ type: "broadcast", event: "leave", payload: { userId: user.id } });
-      if (user.id === active.caller.id) {
-        await roomChannel.current?.send({ type: "broadcast", event: "end", payload: { userId: user.id } });
-        await Promise.all(active.participants.map((id) => sendUserEvent(id, "call-cancel", { room: active.room })));
-      }
+      // Any participant ending the call ends the shared session for everyone.
+      await roomChannel.current?.send({ type: "broadcast", event: "end", payload: { userId: user.id } });
+      await Promise.all(active.participants.filter((id) => id !== user.id).map((id) =>
+        sendUserEvent(id, "call-cancel", { room: active.room, endedBy: user.id })
+      ).map((promise) => promise.catch(() => undefined)));
     }
-    if (active && user?.id === active.caller.id) {
-      await supabase.from("phoenix_calls").update({ ended_at: new Date().toISOString() })
-        .eq("id", active.room).is("ended_at", null);
+    if (active) {
+      await supabase.rpc("finish_phoenix_call", {
+        p_call_id: active.room,
+        p_outcome: outcome,
+        p_duration_seconds: seconds,
+      });
     }
     await cleanupCall();
   };
 
   useEffect(() => {
-    if (!call || !joined) return;
+    if (!call || !joined || remotePeers.length === 0) return;
     const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000);
     return () => window.clearInterval(timer);
-  }, [call, joined]);
+  }, [call, joined, remotePeers.length]);
 
   const toggleMute = () => {
     const next = !muted;
@@ -466,7 +467,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
 
   return <GlobalCallsContext.Provider value={value}>
     {children}
-    {incoming && !call && <div className="phoenix-call-incoming" role="dialog" aria-modal="true" aria-label="Incoming call">
+    {incoming && !call && <div className="phoenix-call-incoming" role="dialog" aria-modal="false" aria-label="Incoming call">
       <div className="phoenix-call-incoming-card">
         <div className="phoenix-call-avatar">{incoming.caller.avatar ? <img src={incoming.caller.avatar} alt="" /> : incoming.caller.name.slice(0, 1).toUpperCase()}</div>
         <span className="phoenix-call-eyebrow">INCOMING {incoming.mode.toUpperCase()} CALL · RINGING</span>
