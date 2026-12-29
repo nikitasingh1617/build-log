@@ -1,4 +1,4 @@
-const CACHE = "phoenix-arcade-v7";
+const CACHE = "phoenix-arcade-v8";
 const OFFLINE = "/offline.html";
 const REQUIRED_SKY_HUNTER_FILES = [
   "/games/phoenix-coin/assets/background.jpg",
@@ -88,7 +88,10 @@ const GAME_FILES = [
   "/games/vighnaharta-run2d/src/world/pandal.js",
   "/games/vighnaharta-run2d/src/world/particles.js",
   "/games/vighnaharta-run2d/src/world/props.js",
-  "/games/vighnaharta-run2d/src/world/snowAmbient.js"
+  "/games/vighnaharta-run2d/src/world/snowAmbient.js",
+  "/games/phoenix-memory/index.html",
+  "/games/phoenix-reflex/index.html",
+  "/games/phoenix-2048/index.html"
 ];
 
 self.addEventListener("install", event => {

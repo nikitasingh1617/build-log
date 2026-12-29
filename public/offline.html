@@ -3,26 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10041d">
-<title>Phoenix — Offline Arcade</title>
+<meta name="theme-color" content="#111018">
+<title>Phoenix — Offline Game</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,Arial,sans-serif;background:#100b18;color:#fff}
-body{padding:clamp(10px,2vw,22px);background:radial-gradient(ellipse at 50% 0%,#45204e 0,transparent 48%),#100b18}
-main{width:min(1180px,100%);margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 13px}
-.brand{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:900;letter-spacing:.12em}.mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid #ff8a2b88;border-radius:10px;background:#ff7b001c;color:#ffac42;font-size:19px}
-.actions{display:flex;align-items:center;gap:8px}.status{font-size:9px;font-weight:900;letter-spacing:.12em;color:#ffc16e}.btn{display:inline-flex;align-items:center;justify-content:center;padding:9px 12px;border:1px solid #ffffff25;border-radius:9px;background:#21182b;color:#fff;text-decoration:none;font-size:10px;font-weight:850}
-.intro{margin:8px 2px 12px}.intro h1{margin:0;font-size:clamp(24px,4vw,35px);line-height:1.08;letter-spacing:-.04em}.intro h1 em{color:#ffad50;font-style:normal}.intro p{margin:6px 0 0;color:#c5b8ce;font-size:11px}
-.game-frame{height:min(690px,calc(100dvh - 165px));min-height:350px;overflow:hidden;border:1px solid #ff8a2b;border-radius:16px;background:#08030f;box-shadow:0 0 32px #ff6b2525,0 18px 55px #0008}
-.game-frame iframe{display:block;width:100%;height:100%;border:0;background:#10041d}
-.note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;color:#b9adc3;font-size:10px}.note strong{color:#ffb85b}
-@media(max-width:600px){body{padding:10px}.top{align-items:flex-start}.status{display:none}.game-frame{height:calc(100dvh - 145px);min-height:300px;border-radius:12px}.note{align-items:flex-start;flex-direction:column}}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;padding:clamp(9px,1.5vw,18px);gap:clamp(8px,1.2vh,13px);font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;color:#f7f4fb;background:radial-gradient(ellipse at 76% 0,rgba(116,78,155,.2),transparent 38%),#111018}
+main{display:flex;flex:1;min-height:0;width:min(1440px,100%);flex-direction:column;margin:0 auto}
+.top{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:12px;min-height:38px}
+.brand{display:flex;align-items:center;gap:10px;color:#f7f2e9;font-size:10px;font-weight:900;letter-spacing:.15em}
+.mark{display:grid;place-items:center;width:33px;height:33px;border:1px solid rgba(232,181,111,.35);border-radius:10px;background:rgba(232,181,111,.1);font-size:18px}
+.actions{display:flex;align-items:center;gap:10px}.status{display:inline-flex;align-items:center;gap:7px;color:#a8a0b2;font-size:9px;font-weight:900;letter-spacing:.11em}.status:before{content:"";width:7px;height:7px;border-radius:50%;background:#65d9a0;box-shadow:0 0 9px #65d9a0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 11px;border:1px solid rgba(232,181,111,.28);border-radius:8px;background:rgba(255,255,255,.045);color:#e8c18e;text-decoration:none;font-size:10px;font-weight:850}
+.intro{display:flex;flex:0 0 auto;align-items:end;justify-content:space-between;gap:14px;margin:clamp(7px,1.2vh,13px) 2px}
+.intro h1{margin:0;color:#fbf9ff;font-size:clamp(18px,2.6vw,28px);line-height:1.05;letter-spacing:-.045em}.intro h1 em{color:#e9b66f;font-style:normal}
+.intro p{max-width:500px;margin:5px 0 0;color:#a9a2b3;font-size:10px;line-height:1.45}
+.game-frame{position:relative;display:flex;flex:1;min-height:0;overflow:hidden;border:1px solid rgba(232,181,111,.3);border-radius:14px;background:#08030f;box-shadow:0 18px 55px rgba(0,0,0,.4),0 0 32px rgba(232,151,68,.08)}
+.game-frame iframe{display:block;width:100%;height:100%;min-height:0;flex:1;border:0;background:#10041d}
+.note{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:10px;min-height:22px;color:#938b9f;font-size:9px}.note strong{color:#e8bd83}
+@media(max-width:640px){body{padding:8px;gap:7px}.top{min-height:32px}.brand{font-size:9px;letter-spacing:.1em}.mark{width:29px;height:29px}.status{display:none}.btn{padding:7px 9px;font-size:9px}.intro{margin:4px 2px 7px;align-items:start;flex-direction:column;gap:2px}.intro h1{font-size:20px}.intro p{font-size:9px}.game-frame{border-radius:10px}.note{align-items:flex-start;flex-direction:column;gap:2px;font-size:8px}}
+@media(max-height:460px){.intro{display:none}.top{min-height:30px}.note{min-height:14px}.game-frame{border-radius:9px}}
 </style>
 </head>
-<body><main>
-<header class="top"><div class="brand"><span class="mark">🔥</span> PHOENIX OFFLINE MODE</div><div class="actions"><span class="status">● ORIGINAL GAME · READY</span><a class="btn" href="/">TRY PHOENIX AGAIN ↗</a></div></header>
-<section class="intro"><h1>Your connection flew away.<br><em>Your Phoenix didn't.</em></h1><p>Keep playing your original Phoenix: Sky Hunter while you reconnect.</p></section>
-<section class="game-frame" aria-label="Phoenix Sky Hunter game">
-<iframe title="Phoenix: Sky Hunter" src="/games/phoenix-coin/index.html" allow="autoplay; fullscreen"></iframe>
+<body>
+<main>
+<header class="top">
+  <div class="brand"><span class="mark">🔥</span> PHOENIX OFFLINE MODE</div>
+  <div class="actions"><span class="status">ORIGINAL GAME READY</span><a class="btn" href="/">Back to Phoenix ↗</a></div>
+</header>
+<section class="intro">
+  <div><h1>Connection lost. <em>Keep rising.</em></h1><p>Your Phoenix is still here. Sky Hunter is ready to play while you reconnect.</p></div>
 </section>
-<footer class="note"><span><strong>PHOENIX: SKY HUNTER</strong> · Original game, original controls and artwork.</span><span>WASD / Arrow keys · P to pause</span></footer>
-</main></body></html>
+<section class="game-frame" aria-label="Phoenix Sky Hunter game">
+  <iframe title="Phoenix: Sky Hunter" src="/games/phoenix-coin/index.html" allow="autoplay; fullscreen"></iframe>
+</section>
+<footer class="note"><span><strong>PHOENIX: SKY HUNTER</strong> · Original Phoenix bird arcade game</span><span>WASD / Arrow keys · P to pause · Landscape recommended</span></footer>
+</main>
+</body>
+</html>

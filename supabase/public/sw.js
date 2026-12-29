@@ -1,5 +1,19 @@
-const CACHE = "phoenix-arcade-v5";
+const CACHE = "phoenix-arcade-v8";
 const OFFLINE = "/offline.html";
+const REQUIRED_SKY_HUNTER_FILES = [
+  "/games/phoenix-coin/assets/background.jpg",
+  "/games/phoenix-coin/assets/coin.png",
+  "/games/phoenix-coin/assets/phoenix.png",
+  "/games/phoenix-coin/assets/sounds/coin.mp3",
+  "/games/phoenix-coin/assets/sounds/gameover.mp3",
+  "/games/phoenix-coin/assets/sounds/hit.mp3",
+  "/games/phoenix-coin/assets/sounds/levelup.mp3",
+  "/games/phoenix-coin/embed.css",
+  "/games/phoenix-coin/game.js",
+  "/games/phoenix-coin/index.html",
+  "/games/phoenix-coin/style.css"
+];
+
 const GAME_FILES = [
   "/games/phoenix-coin/assets/background.jpg",
   "/games/phoenix-coin/assets/coin.png",
@@ -74,7 +88,10 @@ const GAME_FILES = [
   "/games/vighnaharta-run2d/src/world/pandal.js",
   "/games/vighnaharta-run2d/src/world/particles.js",
   "/games/vighnaharta-run2d/src/world/props.js",
-  "/games/vighnaharta-run2d/src/world/snowAmbient.js"
+  "/games/vighnaharta-run2d/src/world/snowAmbient.js",
+  "/games/phoenix-memory/index.html",
+  "/games/phoenix-reflex/index.html",
+  "/games/phoenix-2048/index.html"
 ];
 
 self.addEventListener("install", event => {
@@ -82,9 +99,17 @@ self.addEventListener("install", event => {
     const cache = await caches.open(CACHE);
     // The fallback page is the only required install asset.
     await cache.add(OFFLINE);
-    // Cache each game file independently: a single optional asset failure
-    // must never abort service-worker installation.
-    await Promise.allSettled(GAME_FILES.map(async path => {
+    // Sky Hunter is the offline fallback, so do not activate this worker
+    // until every file it needs is safely stored for this visitor.
+    await Promise.all(REQUIRED_SKY_HUNTER_FILES.map(async path => {
+      const response = await fetch(path, { cache: "reload" });
+      if (!response.ok) throw new Error(`Could not precache ${path}`);
+      await cache.put(path, response);
+    }));
+
+    // The secondary game is optional; its missing files must not block Sky Hunter.
+    const optionalFiles = GAME_FILES.filter(path => !REQUIRED_SKY_HUNTER_FILES.includes(path));
+    await Promise.allSettled(optionalFiles.map(async path => {
       try {
         const response = await fetch(path, { cache: "reload" });
         if (response.ok) await cache.put(path, response);
