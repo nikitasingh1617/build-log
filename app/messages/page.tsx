@@ -19,14 +19,13 @@ import {
   Pin as PinIcon,
   Pencil,
   Trash2,
-  PanelLeftClose,
-  PanelLeftOpen,
 } from "lucide-react";
 import { Badge, ChatDetails, ChatList, Suggestions, MessageBody, NewGroup, ProjectPane, ShareProject, VoiceMessagePlayer, useUnread } from "./extras";
 import { ChatMenu, useChatState } from "./controls";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useConfirm } from "@/app/components/ConfirmProvider";
+import { useGlobalPresence } from "@/app/components/GlobalPresence";
 
 type Profile = {
   id: string;
@@ -79,6 +78,7 @@ const initials = (name: string) =>
 
 export default function MessagesPage() {
   const { confirm } = useConfirm();
+  const { onlineUserIds } = useGlobalPresence();
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -104,7 +104,6 @@ export default function MessagesPage() {
   const [projectExpanded, setProjectExpanded] = useState(false);
   const [profileWidth, setProfileWidth] = useState(236);
   const [listWidth, setListWidth] = useState(280);
-  const [listStretched, setListStretched] = useState(false);
   const [tab, setTab] = useState<"direct" | "project">("direct");
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -116,7 +115,6 @@ export default function MessagesPage() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState("");
   const [typing, setTyping] = useState(false);
-  const [onlineMembers, setOnlineMembers] = useState(0);
   const [queuedAttachments, setQueuedAttachments] = useState<ChatAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -513,39 +511,35 @@ export default function MessagesPage() {
     return () => window.removeEventListener("keydown", onShortcut);
   }, []);
 
+  // Presence is app-wide: a person remains online while browsing any Phoenix page.
+  // Only the typing signal is scoped to the active conversation.
+  const onlineMembers = useMemo(() => {
+    if (!activeConversation || !user) return 0;
+    const participantIds = new Set((members[activeConversation.id] || []).map((member) => member.id));
+    const countable = activeConversation.type === "group"
+      ? [...onlineUserIds].filter((id) => participantIds.has(id))
+      : [...onlineUserIds].filter((id) => id !== user.id && participantIds.has(id));
+    return countable.length;
+  }, [activeConversation?.id, activeConversation?.type, members, onlineUserIds, user?.id]);
+
   useEffect(() => {
-    if (!activeConversation || !user) { setTyping(false); setOnlineMembers(0); return; }
-    const channel = supabase.channel(`presence-${activeConversation.id}`, { config: { presence: { key: user.id } } });
+    if (!activeConversation || !user) { setTyping(false); return; }
+    const channel = supabase.channel(`presence-${activeConversation.id}`);
     presenceChannel.current = channel;
-    channel.on("presence", { event: "sync" }, () => {
-      const state = channel.presenceState() as Record<string, Array<{ user_id?: string }>>;
-      const onlineIds = new Set(Object.values(state).flat()
-        .map((presence) => presence.user_id)
-        .filter((id): id is string => Boolean(id)));
-      const participantIds = new Set((members[activeConversation.id] || []).map((member) => member.id));
-      // In a DM the status describes the other person, never the current user.
-      // In a group the count represents all online participants, including you.
-      const countable = activeConversation.type === "group"
-        ? [...onlineIds].filter((id) => participantIds.has(id))
-        : [...onlineIds].filter((id) => id !== user.id && participantIds.has(id));
-      setOnlineMembers(countable.length);
-    }).on("broadcast", { event: "typing" }, ({ payload }) => {
+    channel.on("broadcast", { event: "typing" }, ({ payload }) => {
       if (payload?.user_id !== user.id) {
         setTyping(true);
         if (typingTimer.current) clearTimeout(typingTimer.current);
         typingTimer.current = setTimeout(() => setTyping(false), 1800);
       }
-    }).subscribe(async (status) => {
-      if (status === "SUBSCRIBED") await channel.track({ user_id: user.id, online_at: new Date().toISOString() });
-    });
+    }).subscribe();
     return () => {
       if (typingTimer.current) clearTimeout(typingTimer.current);
       presenceChannel.current = null;
       void supabase.removeChannel(channel);
       setTyping(false);
-      setOnlineMembers(0);
     };
-  }, [activeConversation?.id, activeConversation?.type, user?.id, supabase, members]);
+  }, [activeConversation?.id, user?.id, supabase]);
 
   const broadcastTyping = () => {
     if (!activeConversation || !user) return;
@@ -1190,19 +1184,6 @@ export default function MessagesPage() {
                   Discussions
                 </button>
                 </div>
-                <button
-                  type="button"
-                  className="pin-side-width-toggle"
-                  aria-label={listStretched ? "Shrink conversation list" : "Stretch conversation list"}
-                  aria-pressed={listStretched}
-                  title={listStretched ? "Shrink conversation list" : "Stretch conversation list"}
-                  onClick={() => {
-                    setListStretched((value) => !value);
-                    setListWidth((width) => width === 280 ? 340 : 280);
-                  }}
-                >
-                  {listStretched ? <PanelLeftClose size={17} /> : <PanelLeftOpen size={17} />}
-                </button>
               </div>
 
               <button type="button" onClick={() => setQuickOpen(true)} className="mt-3 flex w-full items-center justify-between rounded-lg border border-[var(--dash-border)] px-3 py-2 text-left text-xs text-slate-500 hover:border-orange-400/40">
@@ -1375,11 +1356,6 @@ export default function MessagesPage() {
               </div>
 
               <div className="dc-header-actions">
-                {activeProject && (
-                  <a href={`/project/${activeProject.id}`} aria-label="View project" className="dc-view-project">
-                    View project <ArrowUpRight size={12} />
-                  </a>
-                )}
                 <div className="dc-header-action-row">
                   {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo((open) => !open); }}>Details</button>}
                   {activeConversation && user && (
@@ -1394,6 +1370,11 @@ export default function MessagesPage() {
                     }} />
                   )}
                 </div>
+                {activeProject && (
+                  <a href={`/project/${activeProject.id}`} aria-label="View project" className="dc-view-project">
+                    View project <ArrowUpRight size={12} />
+                  </a>
+                )}
               </div>
             </div>
 

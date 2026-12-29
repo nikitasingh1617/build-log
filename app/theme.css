@@ -2814,48 +2814,32 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
   }
 }
 .pin-chat .pin-chat-side-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
+  display: block;
   min-width: 0;
   width: 100%;
 }
 .pin-chat .pin-chat-side-tabs > .grid {
+  display: grid;
+  width: 100%;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
 }
 .pin-chat .pin-chat-side-tabs > .grid > button {
   display: inline-flex;
   min-width: 0;
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 8px 7px;
+  gap: 7px;
+  padding: 10px 12px;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.2;
 }
 .pin-chat .pin-chat-side-tabs > .grid > button svg {
   flex: 0 0 auto;
   margin: 0;
-}
-.pin-chat .pin-side-width-toggle {
-  display: grid;
-  flex: 0 0 40px;
-  width: 40px;
-  min-height: 40px;
-  place-items: center;
-  border: 1px solid var(--dash-border);
-  border-radius: 10px;
-  background: var(--dash-panel);
-  color: var(--dash-muted);
-  transition: background .15s ease, border-color .15s ease, color .15s ease;
-}
-.pin-chat .pin-side-width-toggle:hover,
-.pin-chat .pin-side-width-toggle[aria-pressed="true"] {
-  border-color: var(--pin-gold);
-  background: color-mix(in srgb, var(--pin-gold) 10%, var(--dash-panel));
-  color: var(--pin-gold-soft);
 }
 .pin-chat .pin-chat-side > div:first-child > button.mt-3 {
   gap: 8px;
@@ -3646,4 +3630,83 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
 }
 .pin-chat .dc-pinned-list > button:hover {
   border-color: var(--dash-accent, #5865f2);
+}
+
+
+/* Header placement requested: conversation identity on the left; Details and
+   Options anchored to the far-right edge, with View project beneath them. */
+.pin-chat .pin-chat-col > div:has(> .dc-hash) {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 12px !important;
+  min-height: 72px;
+  padding: 12px 22px 12px 20px !important;
+}
+.pin-chat .pin-chat-col > div:has(> .dc-hash) > .dc-hash {
+  flex: 0 0 40px !important;
+}
+.pin-chat .pin-chat-col > div:has(> .dc-hash) > .min-w-0 {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  max-width: none !important;
+}
+.pin-chat .dc-header-actions {
+  flex: 0 0 auto !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  min-width: max-content !important;
+  margin-left: auto !important;
+}
+.pin-chat .dc-header-action-row {
+  justify-content: flex-end !important;
+  gap: 8px !important;
+}
+.pin-chat .dc-header-actions .dc-info,
+.pin-chat .dc-header-action-row > .pin-menu > summary {
+  min-height: 35px !important;
+  height: 35px !important;
+}
+.pin-chat .dc-view-project {
+  align-self: flex-end !important;
+  min-height: 18px !important;
+  margin: 0 3px 0 0 !important;
+  padding: 0 2px !important;
+  font-size: 10px !important;
+  line-height: 1 !important;
+}
+@media (max-width: 760px) {
+  .pin-chat .pin-chat-col > div:has(> .dc-hash) {
+    gap: 7px !important;
+    padding: 9px 10px 9px 12px !important;
+  }
+  .pin-chat .pin-chat-col > div:has(> .dc-hash) > .dc-hash {
+    flex-basis: 34px !important;
+    width: 34px;
+    height: 34px;
+  }
+  .pin-chat .dc-header-actions {
+    min-width: 0 !important;
+    max-width: none !important;
+    margin-left: auto !important;
+  }
+  .pin-chat .dc-header-action-row { gap: 5px !important; }
+  .pin-chat .dc-header-actions .dc-info,
+  .pin-chat .dc-header-action-row > .pin-menu > summary {
+    min-width: 0 !important;
+    min-height: 31px !important;
+    height: 31px !important;
+    padding-inline: 8px !important;
+    font-size: 11px !important;
+  }
+  .pin-chat .dc-view-project { font-size: 9px !important; }
+}
+@media (max-width: 420px) {
+  .pin-chat .pin-chat-col > div:has(> .dc-hash) { gap: 5px !important; }
+  .pin-chat .pin-chat-col > div:has(> .dc-hash) > .min-w-0 { flex: 1 1 70px !important; }
+  .pin-chat .dc-header-action-row { gap: 4px !important; }
+  .pin-chat .dc-header-actions .dc-info,
+  .pin-chat .dc-header-action-row > .pin-menu > summary { padding-inline: 6px !important; }
 }

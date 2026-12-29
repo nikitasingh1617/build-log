@@ -5,6 +5,7 @@ import NotificationRuntime from "./components/NotificationRuntime";
 import AppShell from "./components/AppShell";
 import ServiceWorkerRegister from "./components/ServiceWorkerRegister";
 import ConfirmProvider from "./components/ConfirmProvider";
+import { GlobalPresenceProvider } from "./components/GlobalPresence";
 
 export const metadata: Metadata = {
   title: "Phoenix Innovation Hub — Phoenix Innovation Network",
@@ -18,5 +19,5 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`try{document.documentElement.dataset.theme=localStorage.getItem("build-log-theme")==="light"?"light":"dark"}catch(e){}`}}/></head><body><ServiceWorkerRegister/><NotificationRuntime/><ConfirmProvider><AppShell>{children}</AppShell></ConfirmProvider></body></html>;
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`try{document.documentElement.dataset.theme=localStorage.getItem("build-log-theme")==="light"?"light":"dark"}catch(e){}`}}/></head><body><ServiceWorkerRegister/><NotificationRuntime/><GlobalPresenceProvider><ConfirmProvider><AppShell>{children}</AppShell></ConfirmProvider></GlobalPresenceProvider></body></html>;
 }
