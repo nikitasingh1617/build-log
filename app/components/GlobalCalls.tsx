@@ -787,7 +787,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
           <button type="button" className="phoenix-call-decline" onClick={() => void declineCall()} aria-label="Decline call"><PhoneOff size={19}/></button>
           <button type="button" className="phoenix-call-accept" onClick={() => void acceptCall()} aria-label="Accept call"><Phone size={19}/></button>
         </div>
-        {callError && <p className="phoenix-call-error">{callError}</p>}
+        {callError && !(callError.startsWith("Camera unavailable.") && localStream.current?.getVideoTracks().some((track) => track.readyState === "live" && track.enabled)) && <p className="phoenix-call-error">{callError}</p>}
       </div>
     </div>}
     {call && <section className={`phoenix-call-window${minimized ? " is-minimized" : ""}${expanded && !minimized ? " is-expanded" : ""}`} aria-label="Phoenix call" role="dialog">
@@ -795,7 +795,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         <div className="phoenix-call-window-actions"><button type="button" onClick={() => { setMinimized((value) => !value); setExpanded(false); }} aria-label={minimized ? "Restore call" : "Minimize call"}>{minimized ? <Maximize2 size={16}/> : <Minimize2 size={16}/>}</button><button type="button" onClick={() => { setExpanded((value) => !value); setMinimized(false); }} aria-label={expanded ? "Compact call" : "Expand call"}>{expanded ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}</button><button type="button" onClick={() => void endCall()} aria-label="Close call"><X size={16}/></button></div>
       </header>
       {!minimized && <>
-        <div className={`phoenix-call-stage${call.mode === "video" ? " is-video" : " is-audio"}${sharing || remotePeers.some((peer) => peer.screenStream) ? " is-sharing" : ""}`}>
+        <div className={`phoenix-call-stage${call.mode === "video" ? " is-video" : " is-audio"}${sharing || Boolean(screenStream.current) || remotePeers.some((peer) => peer.screenStream) ? " is-sharing" : ""}`}>
           {call.mode === "video" && (screenStream.current || remotePeers.some((peer) => peer.screenStream)) ? <>
             <div className="phoenix-call-screen-stage">
               {remotePeers.some((peer) => peer.screenStream)
@@ -805,7 +805,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
                   })
                 : <div className="phoenix-call-share-status"><MonitorUp size={30}/><strong>You’re sharing your screen</strong><span>Your screen is being shared with everyone in this call.</span></div>}
             </div>
-            <div className="phoenix-call-participant-rail">
+            <div className="phoenix-call-participant-rail" style={{ display: "flex", flex: "0 0 112px", height: 112, minHeight: 112, maxHeight: 112, width: "100%", overflowX: "auto", overflowY: "hidden", alignItems: "stretch", gap: 10 }}>
               {localStream.current && <CallMediaTile stream={localStream.current} person={user} local videoEnabled={!cameraOff} />}
               {remotePeers.map((peer) => {
                 const person = peer.id === call.caller.id ? call.caller : call.participantDetails.find((item) => item.id === peer.id);
@@ -820,7 +820,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
             }) : <div className="phoenix-call-waiting"><CallAvatar person={call.caller} large/><strong>{call.caller.name}</strong><span>Connecting securely…</span></div>}
           </>}
         </div>
-        {callError && <p className="phoenix-call-error">{callError}</p>}
+        {callError && !(callError.startsWith("Camera unavailable.") && localStream.current?.getVideoTracks().some((track) => track.readyState === "live" && track.enabled)) && <p className="phoenix-call-error">{callError}</p>}
         <div className="phoenix-call-controls">
           <button type="button" className={muted ? "is-off" : ""} onClick={toggleMute} aria-label={muted ? "Unmute microphone" : "Mute microphone"}>{muted ? <MicOff size={18}/> : <Mic size={18}/>}</button>
           {call.mode === "video" && <button type="button" className={cameraOff ? "is-off" : ""} onClick={toggleCamera} aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}>{cameraOff ? <CameraOff size={18}/> : <Camera size={18}/>}</button>}
