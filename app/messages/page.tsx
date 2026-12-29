@@ -924,8 +924,10 @@ export default function MessagesPage() {
       attachments = [...attachments, { path, name: fileName, type: mimeType, size: voiceDraft.size }];
     }
 
-    if (!content && (voiceDraft || attachments.length)) {
-      content = voiceDraft ? "🎙️ Voice message" : "📎 Attachment";
+    // Voice notes keep a short label for the existing audio UI. For
+    // image/video/file-only messages, the media itself is the message.
+    if (!content && voiceDraft) {
+      content = "🎙️ Voice message";
     }
 
     const { error: sendError } = editing
@@ -1341,8 +1343,8 @@ export default function MessagesPage() {
                         <div className="dc-text">
                           {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
                           {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
-                          {!isVoicePlaceholder && !!message.content.trim() && <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: message.conversation_id, id }); }} /></div>}
-                          {!!message.attachments?.length && <div className="dc-chat-attachments mt-2 grid gap-2">{message.attachments.map((attachment) => {
+                          {!isVoicePlaceholder && !(/^📎\s*Attachment$/i.test(message.content.trim()) && !!message.attachments?.length) && !!message.content.trim() && <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: message.conversation_id, id }); }} /></div>}
+                          {!!message.attachments?.length && <div className={`dc-chat-attachments mt-2 ${message.sender_id === user?.id ? "is-own" : "is-other"}`}>{message.attachments.map((attachment) => {
                             const kind = attachmentKind(attachment);
                             if (kind === "audio" && attachment.url) {
                               return <VoiceMessagePlayer key={attachment.path} src={attachment.url} />;
