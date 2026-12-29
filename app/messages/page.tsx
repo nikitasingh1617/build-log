@@ -50,6 +50,15 @@ type Project = {
 };
 
 type ChatAttachment = { path: string; name: string; type: string; size: number; url?: string };
+type ChatMediaPreview = { url: string; type: "image" | "video"; name: string };
+const attachmentKind = (attachment: ChatAttachment): "image" | "video" | "audio" | "file" => {
+  const type = (attachment.type || "").toLowerCase();
+  const name = (attachment.name || "").toLowerCase();
+  if (type.startsWith("image/") || /\\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(name)) return "image";
+  if (type.startsWith("video/") || /\\.(mp4|webm|mov|m4v|ogv)$/i.test(name)) return "video";
+  if (type.startsWith("audio/") || /\\.(mp3|wav|ogg|m4a|aac|opus)$/i.test(name)) return "audio";
+  return "file";
+};
 type ChatMessage = {
   id: string;
   conversation_id: string;
@@ -109,6 +118,7 @@ export default function MessagesPage() {
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [voiceDraft, setVoiceDraft] = useState<Blob | null>(null);
   const [voicePreviewUrl, setVoicePreviewUrl] = useState<string | null>(null);
+  const [mediaPreview, setMediaPreview] = useState<ChatMediaPreview | null>(null);
   const [micPromptOpen, setMicPromptOpen] = useState(false);
   const [micPromptError, setMicPromptError] = useState("");
   const mediaRecorder = useRef<MediaRecorder | null>(null);
@@ -137,6 +147,15 @@ export default function MessagesPage() {
   useEffect(() => () => {
     if (voicePreviewUrl) URL.revokeObjectURL(voicePreviewUrl);
   }, [voicePreviewUrl]);
+
+  useEffect(() => {
+    if (!mediaPreview) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMediaPreview(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mediaPreview]);
 
   // Conversation-scoped composer state must never leak into another DM/group.
   // In particular, reply_to and attachment paths belong to one conversation;
@@ -1323,9 +1342,26 @@ export default function MessagesPage() {
                           {!joined && <p><strong>{name}</strong> <time>{sent.toLocaleDateString([], { day: "2-digit", month: "2-digit", year: "numeric" })} {time}</time></p>}
                           {message.reply_to && <button type="button" className="mb-1 block text-left text-[11px] text-orange-300" onClick={() => document.getElementById(`message-${message.reply_to}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}>↳ Reply to an earlier message</button>}
                           {!isVoicePlaceholder && !!message.content.trim() && <div id={`message-${message.id}`} className="whitespace-pre-wrap break-words"><MessageBody content={message.content} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: message.conversation_id, id }); }} /></div>}
-                          {!!message.attachments?.length && <div className="mt-2 grid gap-2">{message.attachments.map((attachment) => attachment.type.startsWith("audio/") && attachment.url
-                            ? <VoiceMessagePlayer key={attachment.path} src={attachment.url} />
-                            : <a key={attachment.path} href={attachment.url || "#"} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">{attachment.type.startsWith("image/") ? "🖼️" : "📎"}</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>)}</div>}
+                          {!!message.attachments?.length && <div className="dc-chat-attachments mt-2 grid gap-2">{message.attachments.map((attachment) => {
+                            const kind = attachmentKind(attachment);
+                            if (kind === "audio" && attachment.url) {
+                              return <VoiceMessagePlayer key={attachment.path} src={attachment.url} />;
+                            }
+                            if (kind === "image" && attachment.url) {
+                              return <button key={attachment.path} type="button" className="dc-chat-image-button" onClick={() => setMediaPreview({ url: attachment.url!, type: "image", name: attachment.name })} aria-label={`View image ${attachment.name}`}>
+                                <img className="dc-chat-image" src={attachment.url} alt={attachment.name || "Image attachment"} loading="lazy" />
+                              </button>;
+                            }
+                            if (kind === "video" && attachment.url) {
+                              return <div key={attachment.path} className="dc-chat-video-wrap">
+                                <video className="dc-chat-video" src={attachment.url} controls playsInline preload="metadata" aria-label={attachment.name || "Video attachment"} />
+                                <div className="dc-chat-media-caption"><span className="truncate">{attachment.name}</span><button type="button" onClick={() => setMediaPreview({ url: attachment.url!, type: "video", name: attachment.name })}>Expand</button></div>
+                              </div>;
+                            }
+                            return attachment.url
+                              ? <a key={attachment.path} href={attachment.url} download={attachment.name} className="flex min-w-0 items-center gap-2 rounded-lg border border-[var(--dash-border)] bg-black/10 px-3 py-2 text-xs hover:border-orange-400/50"><span className="text-base">📎</span><span className="min-w-0 flex-1 truncate">{attachment.name}</span><span className="shrink-0 text-slate-500">{(attachment.size / 1024).toFixed(0)} KB</span></a>
+                              : <div key={attachment.path} className="rounded-lg border border-[var(--dash-border)] px-3 py-2 text-xs text-slate-500">Attachment unavailable: {attachment.name}</div>;
+                          })}</div>}
                           <div className="dc-message-actions mt-1 flex flex-wrap items-center gap-1">
                             {(message.reactions || []).reduce((acc, reaction) => { const found = acc.find((x) => x.emoji === reaction.emoji); if (found) { found.count++; found.mine = found.mine || reaction.user_id === user?.id; } else acc.push({ emoji: reaction.emoji, count: 1, mine: reaction.user_id === user?.id }); return acc; }, [] as {emoji:string;count:number;mine:boolean}[]).map((reaction) => <button key={reaction.emoji} type="button" onClick={() => void reactToMessage(message, reaction.emoji)} className={`dc-reaction-chip rounded-full border px-2 py-0.5 text-[11px] ${reaction.mine ? "border-orange-400/60 bg-orange-500/10" : "border-[var(--dash-border)]"}`}>{reaction.emoji} {reaction.count}</button>)}
                             <div className="dc-message-action-menu ml-auto" ref={actionMenuMessage === message.id ? messageActionMenuRef : null}>
@@ -1377,7 +1413,7 @@ export default function MessagesPage() {
               <div className="dc-composer">
                 <div className="dc-composer-tools">
                   <div className="flex items-center gap-1">
-                    <label title="Attach a file" aria-label="Attach a file" className="dc-tool-button grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,.pdf,.txt,audio/*" disabled={uploading || recording || !!voiceDraft || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
+                    <label title="Attach a file" aria-label="Attach a file" className="dc-tool-button grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,video/*,.pdf,.txt,audio/*" disabled={uploading || recording || !!voiceDraft || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
                     <button type="button" title={recording ? "Finish recording" : "Record voice message"} aria-label={recording ? "Finish recording" : "Record voice message"} aria-pressed={recording} disabled={uploading || !!voiceDraft} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`dc-tool-button grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300 ring-1 ring-red-400/40" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
                     <span className="ml-1 text-[11px] text-slate-500">{uploading ? "Uploading…" : recording ? `${recordingPaused ? "Paused" : "Recording"} · ${formatRecordingTime(recordingSeconds)}` : voiceDraft ? "Voice message ready to send" : queuedAttachments.length ? `${queuedAttachments.length} attachment(s) ready` : "Attach or record"}</span>
                   </div>
@@ -1482,6 +1518,12 @@ export default function MessagesPage() {
           {shown && <ProjectPane key={shown} id={shown} expanded={projectExpanded} onToggleExpanded={() => setProjectExpanded((value) => !value)} projectPercent={projectRatio} onResize={setProjectRatio} onClose={() => { setPreview(null); setProjectExpanded(false); setProjectRatio(25); }} />}
         </section>
       </div>
+      {mediaPreview && <div className="dc-media-lightbox" role="dialog" aria-modal="true" aria-label={mediaPreview.type === "image" ? "Image preview" : "Video preview"} onMouseDown={(event) => { if (event.target === event.currentTarget) setMediaPreview(null); }}>
+        <button type="button" className="dc-media-lightbox-close" onClick={() => setMediaPreview(null)} aria-label="Close media preview">×</button>
+        {mediaPreview.type === "image"
+          ? <img src={mediaPreview.url} alt={mediaPreview.name || "Image attachment"} />
+          : <video src={mediaPreview.url} controls autoPlay playsInline />}
+      </div>}
       {micPromptOpen && <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-black/70 px-4 py-6 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setMicPromptOpen(false); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="mic-permission-title" aria-describedby="mic-permission-description" className="w-full max-w-md overflow-hidden rounded-2xl border border-[var(--dash-border-strong)] bg-[var(--dash-panel)] shadow-2xl">
           <div className="flex items-start gap-3 border-b border-[var(--dash-border)] px-5 py-4">

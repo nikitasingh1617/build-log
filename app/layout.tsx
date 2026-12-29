@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./theme.css";
 import NotificationRuntime from "./components/NotificationRuntime";
@@ -9,6 +9,12 @@ import ConfirmProvider from "./components/ConfirmProvider";
 export const metadata: Metadata = {
   title: "Phoenix Innovation Hub — Phoenix Innovation Network",
   description: "A home for NIAT creators to build, showcase ideas, and spark what comes next.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

@@ -42,3 +42,15 @@ This archive consolidates the changes and includes the reported missing-import a
 - Added a draggable, keyboard-accessible divider with sensible min/max panel widths.
 - Expand hides the conversation and lets the project occupy the workspace; Restore returns to the previous split layout.
 - Close restores the regular inbox panels. All prior cumulative fixes remain in the source tree.
+
+
+## 2026-12-29 — Inline media and mobile responsiveness
+
+- Image attachments now render as images inside the conversation; tapping opens an in-app lightbox rather than a new browser tab.
+- Video attachments are accepted and render with native inline playback controls; the expanded player remains inside the app.
+- Existing audio/voice-note playback and generic document attachments remain supported.
+- Mobile inbox now switches between the conversation list and one full-screen chat, with the DM profile rail hidden unless details are explicitly opened.
+- Chat history and composer use a constrained flex layout so the message list takes the available vertical space and the composer stays usable above mobile safe areas.
+- Shared project preview stacks with the conversation on phones; desktop retains the 75/25 split and draggable divider.
+- Added project-wide small-screen overflow guardrails and an explicit device-width viewport declaration.
+- Source-level TSX syntax validation passed for the changed page and root layout. A full dependency-backed Next.js production build and live Supabase media upload/playback test still need to be run in the deployment environment.
