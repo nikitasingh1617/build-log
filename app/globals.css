@@ -1506,3 +1506,31 @@ html[data-theme="light"] .phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
 .phoenix-call-share-status svg{color:#9299ff}
 .phoenix-call-share-status strong{font-size:16px;font-weight:650}
 .phoenix-call-share-status span{max-width:340px;color:#9da4b4;font-size:12px}
+
+/* Screen-share stage: reserve real space for the presentation and a complete
+   participant rail; don't let the compact-call sizing rules clip either. */
+.phoenix-call-window.is-expanded .phoenix-call-stage.is-sharing,
+.phoenix-call-window:not(.is-minimized) .phoenix-call-stage.is-sharing{
+  display:flex!important;flex:1 1 0!important;min-height:0!important;height:0!important;
+  max-height:none!important;overflow:hidden!important;box-sizing:border-box!important;
+}
+.phoenix-call-stage.is-sharing .phoenix-call-screen-stage{
+  flex:1 1 0!important;min-height:160px!important;height:auto!important;max-height:none!important;
+  width:100%!important;box-sizing:border-box!important;
+}
+.phoenix-call-stage.is-sharing .phoenix-call-participant-rail{
+  flex:0 0 112px!important;height:112px!important;min-height:112px!important;max-height:112px!important;
+  width:100%!important;overflow-x:auto!important;overflow-y:hidden!important;align-items:stretch!important;
+  box-sizing:border-box!important;padding:0 2px 5px!important;
+}
+.phoenix-call-stage.is-sharing .phoenix-call-participant-rail .phoenix-call-media-tile{
+  flex:0 0 156px!important;width:156px!important;max-width:156px!important;height:100%!important;
+  min-height:0!important;max-height:none!important;overflow:hidden!important;
+}
+.phoenix-call-stage.is-sharing .phoenix-call-participant-rail .phoenix-call-media-tile video{
+  display:block!important;width:100%!important;height:100%!important;object-fit:cover!important;
+}
+@media(max-width:640px){
+  .phoenix-call-stage.is-sharing .phoenix-call-participant-rail{flex-basis:92px!important;height:92px!important;min-height:92px!important;max-height:92px!important}
+  .phoenix-call-stage.is-sharing .phoenix-call-participant-rail .phoenix-call-media-tile{flex-basis:118px!important;width:118px!important;max-width:118px!important}
+}

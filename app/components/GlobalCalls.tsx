@@ -124,6 +124,8 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
   const roomChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const localStream = useRef<MediaStream | null>(null);
   const screenStream = useRef<MediaStream | null>(null);
+  const screenSenders = useRef(new Map<RTCPeerConnection, RTCRtpSender>());
+  const screenStreamIds = useRef(new Set<string>());
   const peers = useRef(new Map<string, RTCPeerConnection>());
   const pendingCandidates = useRef(new Map<string, RTCIceCandidateInit[]>());
   const callRef = useRef<CallInvite | null>(null);
@@ -197,6 +199,8 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     stopRinging();
     for (const peer of peers.current.values()) peer.close();
     peers.current.clear();
+    screenSenders.current.clear();
+    screenStreamIds.current.clear();
     pendingCandidates.current.clear();
     if (roomChannel.current) {
       await supabase.removeChannel(roomChannel.current);
@@ -228,24 +232,33 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     const existing = peers.current.get(remoteId);
     if (existing) return existing;
     const pc = new RTCPeerConnection({ iceServers: iceServers.current });
-    const outgoingTracks = [
-      ...(localStream.current?.getAudioTracks() || []),
-      ...(screenStream.current?.getVideoTracks() || localStream.current?.getVideoTracks() || []),
-    ];
-    const outgoingStream = new MediaStream(outgoingTracks);
-    outgoingTracks.forEach((track) => pc.addTrack(track, outgoingStream));
+    // Keep microphone, camera, and screen share as separate media streams.
+    // Sending both video tracks independently lets the remote side render the
+    // presentation and participant camera at the same time.
+    const microphoneTracks = localStream.current?.getAudioTracks() || [];
+    const cameraTracks = localStream.current?.getVideoTracks() || [];
+    const screenTracks = screenStream.current?.getVideoTracks() || [];
+    if (microphoneTracks.length) pc.addTrack(microphoneTracks[0], localStream.current!);
+    if (cameraTracks.length) pc.addTrack(cameraTracks[0], localStream.current!);
+    if (screenTracks.length) screenSenders.current.set(pc, pc.addTrack(screenTracks[0], screenStream.current!));
     pc.onicecandidate = (event) => {
       if (event.candidate) void roomChannel.current?.send({ type: "broadcast", event: "ice", payload: { to: remoteId, from: userRef.current?.id, candidate: event.candidate.toJSON() } });
     };
     pc.ontrack = (event) => {
       const stream = event.streams[0] || new MediaStream([event.track]);
+      event.track.addEventListener("ended", () => {
+        setRemotePeers((current) => current.map((peer) => peer.id === remoteId && peer.screenStream?.id === stream.id
+          ? { ...peer, screenStream: undefined } : peer));
+      }, { once: true });
       setRemotePeers((current) => {
         const existing = current.find((peer) => peer.id === remoteId);
         if (!existing) return [...current, { id: remoteId, stream }];
-        if (event.track.kind === "video" && existing.stream.getVideoTracks().length > 0 && stream.id !== existing.stream.id) {
-          return [...current.filter((peer) => peer.id !== remoteId), { ...existing, screenStream: stream }];
+        if (event.track.kind === "video") {
+          const isScreen = screenStreamIds.current.has(stream.id) ||
+            (stream.id !== existing.stream.id && stream.getVideoTracks()[0]?.getSettings().displaySurface !== undefined);
+          if (isScreen) return current.map((peer) => peer.id === remoteId ? { ...peer, screenStream: stream } : peer);
         }
-        return [...current.filter((peer) => peer.id !== remoteId), { ...existing, stream }];
+        return current.map((peer) => peer.id === remoteId ? { ...peer, stream } : peer);
       });
     };
     pc.onconnectionstatechange = () => {
@@ -317,16 +330,18 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     channel.on("broadcast", { event: "join" }, async ({ payload }) => {
       const remoteId = String(payload.userId || "");
       if (!remoteId || remoteId === currentUser.id) return;
+      if (payload.screenStreamId) screenStreamIds.current.add(String(payload.screenStreamId));
       const pc = createPeer(remoteId);
       if (pc.signalingState !== "stable") return;
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      await channel.send({ type: "broadcast", event: "offer", payload: { to: remoteId, from: currentUser.id, description: pc.localDescription } });
+      await channel.send({ type: "broadcast", event: "offer", payload: { to: remoteId, from: currentUser.id, description: pc.localDescription, screenStreamId: screenStream.current?.id || null } });
     });
     channel.on("broadcast", { event: "offer" }, async ({ payload }) => {
       if (payload.to !== currentUser.id) return;
       const remoteId = String(payload.from || "");
       if (!remoteId) return;
+      if (payload.screenStreamId) screenStreamIds.current.add(String(payload.screenStreamId));
       const pc = createPeer(remoteId);
       await pc.setRemoteDescription(payload.description as RTCSessionDescriptionInit);
       const queued = pendingCandidates.current.get(remoteId) || [];
@@ -334,11 +349,12 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       pendingCandidates.current.delete(remoteId);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      await channel.send({ type: "broadcast", event: "answer", payload: { to: remoteId, from: currentUser.id, description: pc.localDescription } });
+      await channel.send({ type: "broadcast", event: "answer", payload: { to: remoteId, from: currentUser.id, description: pc.localDescription, screenStreamId: screenStream.current?.id || null } });
     });
     channel.on("broadcast", { event: "answer" }, async ({ payload }) => {
       if (payload.to !== currentUser.id) return;
       const pc = peers.current.get(String(payload.from || ""));
+      if (payload.screenStreamId) screenStreamIds.current.add(String(payload.screenStreamId));
       if (!pc || pc.signalingState !== "have-local-offer") return;
       await pc.setRemoteDescription(payload.description as RTCSessionDescriptionInit);
       const queued = pendingCandidates.current.get(String(payload.from || "")) || [];
@@ -357,9 +373,25 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       const remoteId = String(payload.userId || "");
       if (remoteId && remoteId !== currentUser.id) setCameraStates((current) => ({ ...current, [remoteId]: Boolean(payload.enabled) }));
     });
+    channel.on("broadcast", { event: "screen-share-state" }, ({ payload }) => {
+      const remoteId = String(payload.userId || "");
+      if (remoteId && remoteId !== currentUser.id) {
+        const streamId = String(payload.streamId || "");
+        if (payload.enabled && streamId) {
+          screenStreamIds.current.add(streamId);
+          setRemotePeers((current) => current.map((peer) => peer.id === remoteId && peer.stream.id === streamId
+            ? { ...peer, stream: new MediaStream(), screenStream: peer.stream } : peer));
+        } else {
+          if (streamId) screenStreamIds.current.delete(streamId);
+          setRemotePeers((current) => current.map((peer) => peer.id === remoteId ? { ...peer, screenStream: undefined } : peer));
+        }
+      }
+    });
     channel.on("broadcast", { event: "leave" }, ({ payload }) => {
       const remoteId = String(payload.userId || "");
-      peers.current.get(remoteId)?.close();
+      const closingPeer = peers.current.get(remoteId);
+      if (closingPeer) screenSenders.current.delete(closingPeer);
+      closingPeer?.close();
       peers.current.delete(remoteId);
       setRemotePeers((current) => current.filter((peer) => peer.id !== remoteId));
     });
@@ -373,7 +405,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") reject(new Error("Could not connect to the call. Please try again."));
       });
     });
-    await channel.send({ type: "broadcast", event: "join", payload: { userId: currentUser.id } });
+    await channel.send({ type: "broadcast", event: "join", payload: { userId: currentUser.id, screenStreamId: screenStream.current?.id || null } });
     await channel.send({ type: "broadcast", event: "camera-state", payload: { userId: currentUser.id, enabled: invite.mode === "video" && videoAvailable } });
   }, [cleanupCall, createPeer, supabase]);
 
@@ -567,7 +599,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
               void pc.createOffer().then(async (offer) => {
                 await pc.setLocalDescription(offer);
                 const remoteId = [...peers.current.entries()].find(([, peer]) => peer === pc)?.[0];
-                if (remoteId) await roomChannel.current?.send({ type: "broadcast", event: "offer", payload: { to: remoteId, from: userRef.current?.id, description: pc.localDescription } });
+                if (remoteId) await roomChannel.current?.send({ type: "broadcast", event: "offer", payload: { to: remoteId, from: userRef.current?.id, description: pc.localDescription, screenStreamId: screenStream.current?.id || null } });
               }).catch(() => undefined);
             }
           }
@@ -601,7 +633,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
             void pc.createOffer().then(async (offer) => {
               await pc.setLocalDescription(offer);
               const remoteId = [...peers.current.entries()].find(([, peer]) => peer === pc)?.[0];
-              if (remoteId) await roomChannel.current?.send({ type: "broadcast", event: "offer", payload: { to: remoteId, from: userRef.current?.id, description: pc.localDescription } });
+              if (remoteId) await roomChannel.current?.send({ type: "broadcast", event: "offer", payload: { to: remoteId, from: userRef.current?.id, description: pc.localDescription, screenStreamId: screenStream.current?.id || null } });
             }).catch(() => undefined);
           }
         }
@@ -615,26 +647,63 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     }
   };
 
+  const renegotiatePeer = async (pc: RTCPeerConnection, remoteId: string) => {
+    if (pc.signalingState !== "stable") return;
+    try {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await roomChannel.current?.send({
+        type: "broadcast", event: "offer",
+        payload: { to: remoteId, from: userRef.current?.id, description: pc.localDescription, screenStreamId: screenStream.current?.id || null },
+      });
+    } catch { setCallError("The media connection is updating. Please try sharing again."); }
+  };
+
   const stopScreenShare = async () => {
     const activeShare = screenStream.current;
+    if (!activeShare) { setSharing(false); return; }
     screenStream.current = null;
-    activeShare?.getTracks().forEach((track) => { track.onended = null; track.stop(); });
-    peers.current.forEach((pc) => {
-      pc.getSenders().filter((sender) => sender.track?.kind === "video" && sender.track !== localStream.current?.getVideoTracks()[0])
-        .forEach((sender) => { try { pc.removeTrack(sender); } catch { /* Peer may already be closing. */ } });
+    activeShare.getVideoTracks().forEach((track) => { track.onended = null; track.stop(); });
+    peers.current.forEach((pc, remoteId) => {
+      const sender = screenSenders.current.get(pc);
+      if (sender) {
+        // Keep the negotiated video sender alive; camera remains independent.
+        void sender.replaceTrack(null);
+      }
+      // No removeTrack(): it can trigger an unnecessary renegotiation and
+      // accidentally disturb the camera sender in browsers with one video m-line.
+      void remoteId;
     });
     setSharing(false);
+    void roomChannel.current?.send({ type: "broadcast", event: "screen-share-state", payload: { userId: userRef.current?.id, enabled: false, streamId: activeShare.id } });
   };
 
   const toggleScreenShare = async () => {
     if (sharing) { await stopScreenShare(); return; }
     try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: 15, max: 30 } }, audio: false,
+      });
       const track = stream.getVideoTracks()[0];
+      if (!track) throw new Error("No screen video track was provided.");
       screenStream.current = stream;
-      peers.current.forEach((pc) => pc.addTrack(track, stream));
+      peers.current.forEach((pc, remoteId) => {
+        const sender = screenSenders.current.get(pc);
+        if (sender) {
+          void sender.replaceTrack(track).catch(() => {
+            screenSenders.current.set(pc, pc.addTrack(track, stream));
+            void renegotiatePeer(pc, remoteId);
+          });
+        } else {
+          screenSenders.current.set(pc, pc.addTrack(track, stream));
+          void renegotiatePeer(pc, remoteId);
+        }
+      });
       track.onended = () => { void stopScreenShare(); };
       setSharing(true);
+      screenStreamIds.current.add(stream.id);
+      void roomChannel.current?.send({ type: "broadcast", event: "screen-share-state", payload: { userId: userRef.current?.id, enabled: true, streamId: stream.id } });
+      setCallError("");
     } catch { setCallError("Screen sharing was cancelled or is unavailable."); }
   };
 
