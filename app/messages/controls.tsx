@@ -4,13 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { useConfirm } from "@/app/components/ConfirmProvider";
 
 type Person = { id: string; username: string; full_name: string | null };
-export type ChatState = Record<string, { cleared_at: string | null; hidden: boolean }>;
+export type ChatState = Record<string, { cleared_at: string | null; hidden: boolean; muted?: boolean }>;
 
 export function useChatState(supabase: SupabaseClient, userId?: string, activeId?: string, version = 0) {
   const [state, setState] = useState<ChatState>({});
   useEffect(() => {
     if (!userId) return;
-    supabase.from("conversation_reads").select("conversation_id, cleared_at, hidden").eq("user_id", userId).then(({ data }) => {
+    supabase.from("conversation_reads").select("conversation_id, cleared_at, hidden, muted").eq("user_id", userId).then(({ data }) => {
       setState(Object.fromEntries((data || []).map((r) => [r.conversation_id, r])));
     });
   }, [supabase, userId, activeId, version]);
@@ -26,6 +26,7 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
   const [members, setMembers] = useState<{ user_id: string; role?: string }[]>([]);
   const [onlyAdmins, setOnlyAdmins] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [name, setName] = useState(chat.name || "");
   const [error, setError] = useState("");
   const other = members.find((m) => m.user_id !== userId)?.user_id;
@@ -33,11 +34,13 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
   const label = (id: string) => { const p = people.find((x) => x.id === id); return p?.full_name || p?.username || "Member"; };
 
   const load = useCallback(async () => {
-    const [m, c, b] = await Promise.all([
+    const [m, c, b, readState] = await Promise.all([
       supabase.from("conversation_members").select("*").eq("conversation_id", chat.id),
       supabase.from("conversations").select("*").eq("id", chat.id).maybeSingle(),
       supabase.from("blocks").select("blocked_id").eq("blocker_id", userId),
+      supabase.from("conversation_reads").select("muted").eq("user_id", userId).eq("conversation_id", chat.id).maybeSingle(),
     ]);
+    setMuted(Boolean(readState.data?.muted));
     const rows = (m.data || []) as { user_id: string; role?: string }[];
     setMembers(rows);
     setOnlyAdmins(Boolean(c.data?.only_admins));
@@ -62,7 +65,7 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
 
   return (
     <details className="pin-menu" onToggle={(e) => { if (e.currentTarget.open) void load(); }}>
-      <summary>{group ? "Group info" : "Options"}</summary>
+      <summary>Options</summary>
       <div>
         {error && <p role="alert">{error}</p>}
         {group && <>
@@ -90,6 +93,10 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
             ? supabase.from("blocks").delete().eq("blocker_id", userId).eq("blocked_id", other)
             : supabase.from("blocks").insert({ blocker_id: userId, blocked_id: other }))}>{blocked ? "Unblock" : "Block"} {label(other)}</button>
         )}
+        <button type="button" onClick={() => run(supabase.from("conversation_reads").upsert({ user_id: userId, conversation_id: chat.id, muted: !muted }, { onConflict: "user_id,conversation_id" }).select().single().then(({ error }) => {
+          if (!error) setMuted((value) => !value);
+          return { error };
+        }))}>{muted ? "Unmute notifications" : "Mute notifications"}</button>
         <button type="button" onClick={() => forMe(false)}>Clear chat</button>
         {chat.type !== "project" && <button type="button" className="danger" onClick={() => forMe(true)}>Delete chat</button>}
         {group && <button type="button" className="danger" onClick={() => void confirm("You will stop receiving messages from this group unless someone adds you again.", { title: "Leave group", confirmLabel: "Leave group", destructive: true }).then((ok) => { if (ok) void act("leave", undefined, undefined, true); })}>Leave group</button>}

@@ -3294,3 +3294,255 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
   .pin-chat .pin-menu { right: 10px; top: 10px; }
   .pin-chat .pin-menu summary { min-width: 72px; padding: 0 8px; font-size: 11px; }
 }
+
+
+/* Reliable, visible pinned-message rail above the chat history. */
+.pin-chat .dc-pinned-top {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in srgb, var(--dash-accent, #5865f2) 24%, var(--dash-border));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--dash-accent, #5865f2) 7%, var(--dash-panel));
+}
+.pin-chat .dc-pinned-top-heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  color: var(--dash-text);
+  font-size: 11px;
+  font-weight: 750;
+}
+.pin-chat .dc-pinned-top-heading svg { color: var(--dash-accent, #5865f2); }
+.pin-chat .dc-pinned-top-heading > span {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--dash-accent, #5865f2) 14%, transparent);
+  font-size: 10px;
+}
+.pin-chat .dc-pinned-top-list {
+  display: flex;
+  min-width: 0;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.pin-chat .dc-pinned-top-list > button {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(360px, 75%);
+  overflow: hidden;
+  padding: 6px 10px;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+  background: var(--dash-panel);
+  color: var(--dash-text);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pin-chat .dc-pinned-top-list > button:hover {
+  border-color: var(--dash-accent, #5865f2);
+  background: color-mix(in srgb, var(--dash-accent, #5865f2) 8%, var(--dash-panel));
+}
+
+
+/* Header controls: compact, aligned, and never overlapping the conversation title. */
+.pin-chat .dc-header-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+  min-width: max-content;
+}
+.pin-chat .dc-header-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pin-chat .dc-header-actions .dc-info {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--dash-border);
+  border-radius: 10px;
+  background: var(--dash-bg);
+  color: var(--dash-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.pin-chat .dc-header-actions .dc-info[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--dash-accent, #5865f2) 45%, var(--dash-border));
+  background: color-mix(in srgb, var(--dash-accent, #5865f2) 10%, var(--dash-panel));
+}
+.pin-chat .dc-view-project {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 21px;
+  padding: 0 2px;
+  color: var(--dash-muted);
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+}
+.pin-chat .dc-view-project:hover { color: var(--dash-accent, #5865f2); }
+
+/* Options is a real, compact dropdown in the header rather than an absolutely
+   positioned control that collides with Details or the title. */
+.pin-chat .dc-header-action-row > .pin-menu {
+  position: relative;
+  inset: auto;
+  z-index: 45;
+  flex: 0 0 auto;
+  margin: 0;
+}
+.pin-chat .pin-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--dash-border);
+  border-radius: 10px;
+  background: var(--dash-bg);
+  color: var(--dash-text);
+  font-size: 12px;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.pin-chat .pin-menu > summary::-webkit-details-marker { display: none; }
+.pin-chat .pin-menu > summary::after { content: "⌄"; margin-left: 7px; color: var(--dash-muted); }
+.pin-chat .pin-menu[open] > summary { border-color: var(--dash-accent, #5865f2); }
+.pin-chat .pin-menu > div {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: min(250px, calc(100vw - 28px));
+  max-height: min(65vh, 460px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--dash-border);
+  border-radius: 14px;
+  background: var(--dash-panel);
+  color: var(--dash-text);
+  box-shadow: 0 18px 48px rgb(0 0 0 / .2);
+}
+.pin-chat .pin-menu > div > button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dash-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+.pin-chat .pin-menu > div > button:hover { background: color-mix(in srgb, var(--dash-accent, #5865f2) 9%, var(--dash-panel)); }
+.pin-chat .pin-menu > div > button.danger { color: #dc6666; }
+.pin-chat .pin-menu > div > p[role="alert"] {
+  margin: 2px 3px 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgb(220 80 80 / .1);
+  color: #d66b6b;
+  font-size: 11px;
+}
+
+/* Conversation details rail works for DMs, groups, and project discussions. */
+.pin-chat .dc-side.info {
+  display: flex !important;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--dash-border);
+  background: var(--dash-panel);
+}
+.pin-chat .dc-side.info .dc-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--dash-border);
+}
+.pin-chat .dc-side.info .dc-side-head > div { display: grid; gap: 3px; }
+.pin-chat .dc-details-kind { color: var(--dash-muted); font-size: 10px; }
+.pin-chat .dc-details-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+}
+.pin-chat .dc-details-content > section {
+  display: grid;
+  gap: 8px;
+  padding: 13px;
+  border: 1px solid var(--dash-border);
+  border-radius: 13px;
+  background: var(--dash-bg);
+}
+.pin-chat .dc-details-content > section > span {
+  color: var(--dash-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+.pin-chat .dc-details-content h3 { font-size: 14px; font-weight: 750; overflow-wrap: anywhere; }
+.pin-chat .dc-details-content p { color: var(--dash-muted); font-size: 12px; line-height: 1.55; }
+.pin-chat .dc-details-person { display:flex; align-items:center; gap:9px; min-width:0; font-size:12px; font-weight:650; }
+.pin-chat .dc-details-person > span:last-child { display:grid; min-width:0; }
+.pin-chat .dc-details-person small { color:var(--dash-muted); font-size:10px; font-weight:500; }
+.pin-chat .dc-details-avatar { display:grid; width:30px; height:30px; flex:none; place-items:center; overflow:hidden; border-radius:50%; background:var(--dash-border); }
+.pin-chat .dc-details-avatar img { width:100%; height:100%; object-fit:cover; }
+.pin-chat .dc-details-project-link { display:flex; align-items:center; justify-content:center; gap:6px; min-height:34px; border:1px solid var(--dash-border); border-radius:9px; color:var(--dash-text); font-size:11px; font-weight:700; }
+@media (max-width: 1023px) {
+  .pin-chat .dc-side.info {
+    position: fixed;
+    z-index: 10060;
+    inset: 8px;
+    width: auto;
+    max-width: none;
+    border: 1px solid var(--dash-border);
+    border-radius: 16px;
+    box-shadow: 0 20px 80px rgb(0 0 0 / .45);
+  }
+  .pin-chat .dc-header-actions { gap: 3px; }
+  .pin-chat .dc-header-actions .dc-info { min-height: 32px; height: 32px; padding-inline: 10px; }
+  .pin-chat .pin-menu > summary { min-width: 68px; min-height: 32px; padding-inline: 9px; }
+}
+@media (max-width: 560px) {
+  .pin-chat .dc-header-actions { max-width: 112px; min-width: 0; }
+  .pin-chat .dc-header-action-row { gap: 5px; }
+  .pin-chat .dc-header-actions .dc-info { padding-inline: 8px; font-size: 11px; }
+  .pin-chat .pin-menu > summary { min-width: 62px; padding-inline: 7px; font-size: 11px; }
+  .pin-chat .dc-view-project { font-size: 9px; }
+}

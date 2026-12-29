@@ -258,7 +258,7 @@ export default function MessagesPage() {
       messageLoadVersion.current.set(conversationId, requestVersion);
       const { data, error: messageError } = await supabase
         .from("messages")
-        .select("id, conversation_id, sender_id, content, created_at, reply_to, edited_at, reactions:message_reactions(user_id, emoji), pins:message_pins(message_id, pinned_by), attachments")
+        .select("id, conversation_id, sender_id, content, created_at, reply_to, edited_at, reactions:message_reactions(user_id, emoji), attachments")
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: true });
 
@@ -268,6 +268,24 @@ export default function MessagesPage() {
       }
 
       const fetched = (data || []) as ChatMessage[];
+      // Fetch pins independently instead of relying on PostgREST's nested relation
+      // embedding. This keeps the pinned state reliable across existing schemas.
+      const { data: pinRows, error: pinReadError } = await supabase
+        .from("message_pins")
+        .select("message_id, pinned_by")
+        .eq("conversation_id", conversationId);
+      if (pinReadError) {
+        setError(`Could not load pinned messages: ${pinReadError.message}`);
+      }
+      const pinsByMessage = new Map<string, { message_id: string; pinned_by: string }[]>();
+      (pinRows || []).forEach((pin) => {
+        const rows = pinsByMessage.get(pin.message_id) || [];
+        rows.push({ message_id: pin.message_id, pinned_by: pin.pinned_by });
+        pinsByMessage.set(pin.message_id, rows);
+      });
+      fetched.forEach((message) => {
+        message.pins = pinsByMessage.get(message.id) || [];
+      });
       await Promise.all(fetched.map(async (message) => {
         message.attachments = await Promise.all((message.attachments || []).map(async (attachment) => {
           const { data: signed } = await supabase.storage.from("chat-attachments").createSignedUrl(attachment.path, 60 * 60);
@@ -996,11 +1014,21 @@ export default function MessagesPage() {
   const pinMessage = async (message: ChatMessage) => {
     if (!user || !activeConversation || pinningMessage) return;
     const conversationId = activeConversation.id;
-    const pinned = Boolean(message.pins?.length);
+    const wasPinned = Boolean(message.pins?.length);
     setPinningMessage(message.id);
     setError("");
+
+    // Reflect the action immediately; the database response below confirms it.
+    setMessages((current) => current.map((item) => {
+      if (item.id !== message.id) return item;
+      return {
+        ...item,
+        pins: wasPinned ? [] : [{ message_id: message.id, pinned_by: user.id }],
+      };
+    }));
+
     try {
-      if (pinned) {
+      if (wasPinned) {
         const { error: actionError } = await supabase
           .from("message_pins")
           .delete()
@@ -1008,24 +1036,36 @@ export default function MessagesPage() {
           .eq("conversation_id", conversationId);
         if (actionError) throw actionError;
       } else {
-        // Use INSERT rather than upsert: message_pins grants INSERT/DELETE,
-        // not UPDATE. ON CONFLICT upserts can fail under that least-privilege
-        // grant even though a normal insert is allowed.
         const { error: actionError } = await supabase
           .from("message_pins")
-          .insert({ message_id: message.id, conversation_id: conversationId, pinned_by: user.id });
-        // A concurrent pin is already the desired state.
+          .insert({
+            message_id: message.id,
+            conversation_id: conversationId,
+            pinned_by: user.id,
+          });
+        // A duplicate means the message is already pinned; all other failures
+        // (especially RLS / missing migration) must be shown to the user.
         if (actionError && actionError.code !== "23505") throw actionError;
       }
+
       await loadMessages(conversationId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update the pinned message.");
+      // Roll back optimistic UI so it never claims a pin was saved when it was not.
+      setMessages((current) => current.map((item) => {
+        if (item.id !== message.id) return item;
+        return {
+          ...item,
+          pins: wasPinned ? message.pins || [] : [],
+        };
+      }));
+      const detail = cause instanceof Error ? cause.message : "Unknown database error";
+      setError(`Could not ${wasPinned ? "unpin" : "pin"} this message: ${detail}. Check that migration 0032_message_pins_repair.sql has been run in Supabase.`);
     } finally {
       setPinningMessage(null);
     }
   };
 
-  const deleteMessage = async (message: ChatMessage) => {
+    const deleteMessage = async (message: ChatMessage) => {
     if (!user || !activeConversation || message.sender_id !== user.id) return;
     if (!(await confirm("Delete this message for everyone in this conversation?", { title: "Delete message", confirmLabel: "Delete message", destructive: true }))) return;
     const { error: actionError } = await supabase.from("messages").delete().eq("id", message.id).eq("sender_id", user.id);
@@ -1093,7 +1133,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section style={{ "--profile-width": `${profileWidth}px`, "--list-width": `${listWidth}px`, ...(shown ? { "--project-ratio": `${projectRatio}%` } : {}) } as CSSProperties} className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}${shown && projectExpanded ? "project-expanded " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
+        <section style={{ "--profile-width": `${profileWidth}px`, "--list-width": `${listWidth}px`, ...(shown ? { "--project-ratio": `${projectRatio}%` } : {}) } as CSSProperties} className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : (info || activeConversation?.type === "direct") ? "has-side " : ""}${shown && projectExpanded ? "project-expanded " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="pin-chat-side-tabs">
@@ -1291,17 +1331,6 @@ export default function MessagesPage() {
           />}
 
           <div className="pin-chat-col flex min-h-[560px] flex-col">
-            {activeConversation && user && (
-              <ChatMenu key={activeConversation.id} supabase={supabase} chat={activeConversation} userId={user.id} people={profiles} onDone={async (close) => {
-                setVersion((v) => v + 1);
-                if (close) setActiveConversation(null);
-                await loadData(user.id);
-                if (!close) {
-                  const { data } = await supabase.from("conversations").select("*").eq("id", activeConversation.id).maybeSingle();
-                  if (data) setActiveConversation(data as Conversation);
-                }
-              }} />
-            )}
             <div className="flex items-center gap-3 border-b border-[var(--dash-border)] px-5 py-4">
               {activeConversation && <button type="button" className="dc-back" aria-label="Back to chats" onClick={() => { setActiveConversation(null); setActiveProject(null); setPreview(null); setInfo(false); }}>←</button>}
               <span className="dc-hash grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-red-500/20 to-orange-500/20 text-orange-300">
@@ -1328,16 +1357,27 @@ export default function MessagesPage() {
                 </span>}
               </div>
 
-              {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo(!info); }}>Details</button>}
-              {activeProject && (
-                <a
-                  href={`/project/${activeProject.id}`}
-                  aria-label="View project"
-                  className="text-xs font-semibold text-orange-300 hover:text-orange-200"
-                >
-                  <span className="dc-wide">View project </span>↗
-                </a>
-              )}
+              <div className="dc-header-actions">
+                {activeProject && (
+                  <a href={`/project/${activeProject.id}`} aria-label="View project" className="dc-view-project">
+                    View project <ArrowUpRight size={12} />
+                  </a>
+                )}
+                <div className="dc-header-action-row">
+                  {activeConversation && <button type="button" className="dc-info" aria-pressed={info} onClick={() => { setPreview(null); setInfo((open) => !open); }}>Details</button>}
+                  {activeConversation && user && (
+                    <ChatMenu key={activeConversation.id} supabase={supabase} chat={activeConversation} userId={user.id} people={profiles} onDone={async (close) => {
+                      setVersion((v) => v + 1);
+                      if (close) setActiveConversation(null);
+                      await loadData(user.id);
+                      if (!close) {
+                        const { data } = await supabase.from("conversations").select("*").eq("id", activeConversation.id).maybeSingle();
+                        if (data) setActiveConversation(data as Conversation);
+                      }
+                    }} />
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="flex items-center gap-2 border-b border-[var(--dash-border)] px-4 py-2">
@@ -1536,10 +1576,19 @@ export default function MessagesPage() {
             </form>
             </>}
           </div>
-          {!shown && activeConversation?.type === "direct" && info && (
-            <aside className="dc-side info" aria-label="Chat details">
-              <div className="dc-side-head"><strong>Details</strong><button type="button" onClick={() => setInfo(false)} aria-label="Close details">✕</button></div>
-              <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: activeConversation.id, id }); }} />
+          {!shown && activeConversation && info && (
+            <aside className="dc-side info" aria-label="Conversation details">
+              <div className="dc-side-head"><div><strong>Conversation details</strong><span className="dc-details-kind">{activeConversation.type === "direct" ? "Private chat" : activeConversation.type === "group" ? "Group conversation" : "Project discussion"}</span></div><button type="button" onClick={() => setInfo(false)} aria-label="Close details">✕</button></div>
+              {activeConversation.type === "direct" ? (
+                <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: activeConversation.id, id }); }} />
+              ) : (
+                <div className="dc-details-content">
+                  <section><span>CONVERSATION</span><h3>{activeTitle}</h3><p>{activeConversation.type === "group" ? "A shared space for group messages and updates." : "A public discussion connected to this Phoenix project."}</p></section>
+                  <section><span>ACTIVITY</span><p>{visibleMessages.length} messages</p><p>{pinnedMessages.length} pinned messages</p></section>
+                  <section><span>MEMBERS</span>{(members[activeConversation.id] || []).map((person) => <div className="dc-details-person" key={person.id}><span className="dc-details-avatar">{person.avatar_url ? <img src={person.avatar_url} alt="" /> : initials(person.full_name || person.username)}</span><span>{person.full_name || person.username}<small>@{person.username}</small></span></div>)}</section>
+                  {activeProject && <a className="dc-details-project-link" href={`/project/${activeProject.id}`}>Open project <ArrowUpRight size={14} /></a>}
+                </div>
+              )}
             </aside>
           )}
           {!shown && !info && activeConversation?.type === "direct" && <div

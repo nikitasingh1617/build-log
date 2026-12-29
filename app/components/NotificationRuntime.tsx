@@ -115,6 +115,24 @@ export default function NotificationRuntime() {
             return;
           }
 
+          // Per-conversation mute is independent of global notification preferences.
+          // Message notifications for muted chats are marked read and never surfaced.
+          if ((notice.event_type || "").includes("message") && notice.href) {
+            let mutedChatId: string | null = null;
+            try { mutedChatId = new URL(notice.href, window.location.origin).searchParams.get("chat"); } catch { /* Ignore malformed notification links. */ }
+            if (mutedChatId) {
+              const { data: chatPreference } = await supabase.from("conversation_reads")
+                .select("muted")
+                .eq("user_id", user.id)
+                .eq("conversation_id", mutedChatId)
+                .maybeSingle();
+              if (chatPreference?.muted) {
+                await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", notice.id);
+                return;
+              }
+            }
+          }
+
           const prefs = await loadPrefs(user.id);
           if (!active) return;
           if (prefs.enabled_categories?.[categoryFor(notice.event_type || "")] === false) return;
