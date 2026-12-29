@@ -107,14 +107,14 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     void supabase.auth.getUser().then(async ({ data }) => {
       const authUser = data.user;
       if (!authUser || !alive) return;
-      const { data: profile } = await supabase.from("profiles").select("username,display_name,avatar_url").eq("id", authUser.id).maybeSingle();
+      const { data: profile } = await supabase.from("profiles").select("username,full_name,avatar_url").eq("id", authUser.id).maybeSingle();
       if (!alive) return;
-      setUser({ id: authUser.id, name: profile?.display_name || profile?.username || "Phoenix member", avatar: profile?.avatar_url || null });
+      setUser({ id: authUser.id, name: profile?.full_name || authUser.user_metadata?.full_name || authUser.user_metadata?.name || profile?.username || "Phoenix member", avatar: profile?.avatar_url || null });
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       if (!session?.user) { setUser(null); return; }
-      const { data: profile } = await supabase.from("profiles").select("username,display_name,avatar_url").eq("id", session.user.id).maybeSingle();
-      if (alive) setUser({ id: session.user.id, name: profile?.display_name || profile?.username || "Phoenix member", avatar: profile?.avatar_url || null });
+      const { data: profile } = await supabase.from("profiles").select("username,full_name,avatar_url").eq("id", session.user.id).maybeSingle();
+      if (alive) setUser({ id: session.user.id, name: profile?.full_name || session.user.user_metadata?.full_name || session.user.user_metadata?.name || profile?.username || "Phoenix member", avatar: profile?.avatar_url || null });
     });
     return () => { alive = false; subscription.unsubscribe(); };
   }, [supabase]);
