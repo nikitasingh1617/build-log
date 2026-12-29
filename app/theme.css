@@ -3546,3 +3546,104 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
   .pin-chat .pin-menu > summary { min-width: 62px; padding-inline: 7px; font-size: 11px; }
   .pin-chat .dc-view-project { font-size: 9px; }
 }
+
+
+/* Bring Details and Options back beside the conversation title instead of
+   stretching them across the entire chat header. */
+.pin-chat .pin-chat-col > div:has(> .dc-hash) > .min-w-0 {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: min(42%, 360px);
+  min-width: 90px;
+}
+.pin-chat .dc-header-actions {
+  margin-left: 10px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.pin-chat .dc-header-action-row { justify-content: flex-start; }
+.pin-chat .dc-view-project {
+  align-self: flex-start;
+  margin-left: 2px;
+}
+@media (max-width: 760px) {
+  .pin-chat .dc-header-actions { margin-left: 4px; }
+  .pin-chat .pin-chat-col > div:has(> .dc-hash) > .min-w-0 {
+    flex: 0 1 auto;
+    max-width: 36%;
+  }
+}
+
+/* Pinned messages stay out of the way until the user opens the small control. */
+.pin-chat .dc-pinned-compact {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  align-self: flex-start;
+  max-width: calc(100% - 32px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.pin-chat .dc-pinned-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 29px;
+  padding: 4px 9px;
+  border: 1px solid var(--dash-border);
+  border-radius: 9px;
+  background: var(--dash-panel);
+  color: var(--dash-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pin-chat .dc-pinned-toggle:hover,
+.pin-chat .dc-pinned-compact.is-expanded .dc-pinned-toggle {
+  border-color: color-mix(in srgb, var(--dash-accent, #5865f2) 42%, var(--dash-border));
+  color: var(--dash-text);
+}
+.pin-chat .dc-pinned-toggle > svg { color: var(--dash-accent, #5865f2); }
+.pin-chat .dc-pinned-count {
+  display: inline-grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  padding: 0 5px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--dash-accent, #5865f2) 12%, var(--dash-panel));
+  color: var(--dash-text);
+  font-size: 10px;
+}
+.pin-chat .dc-pinned-chevron { font-size: 12px; color: var(--dash-muted); }
+.pin-chat .dc-pinned-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: min(420px, calc(100vw - 48px));
+  max-width: 100%;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px solid var(--dash-border);
+  border-radius: 11px;
+  background: var(--dash-panel);
+  box-shadow: 0 10px 28px rgb(0 0 0 / .12);
+}
+.pin-chat .dc-pinned-list > button {
+  min-width: 0;
+  overflow: hidden;
+  padding: 7px 9px;
+  border: 1px solid var(--dash-border);
+  border-radius: 7px;
+  background: var(--dash-bg);
+  color: var(--dash-text);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pin-chat .dc-pinned-list > button:hover {
+  border-color: var(--dash-accent, #5865f2);
+}

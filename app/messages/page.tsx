@@ -70,7 +70,7 @@ type ChatMessage = {
   reply_to?: string | null;
   edited_at?: string | null;
   reactions?: { user_id: string; emoji: string }[];
-  pins?: { message_id: string; pinned_by: string }[];
+  pins?: { message_id: string; pinned_by: string; created_at?: string }[];
   attachments?: ChatAttachment[];
 };
 
@@ -109,6 +109,7 @@ export default function MessagesPage() {
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [messageSearch, setMessageSearch] = useState("");
+  const [pinnedExpanded, setPinnedExpanded] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<string | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -249,7 +250,14 @@ export default function MessagesPage() {
   const searchedMessages = messageSearch.trim()
     ? visibleMessages.filter((m) => m.content.toLowerCase().includes(messageSearch.trim().toLowerCase()))
     : visibleMessages;
-  const pinnedMessages = visibleMessages.filter((m) => m.pins?.length);
+  const pinnedMessages = visibleMessages
+    .filter((m) => m.pins?.length)
+    .sort((a, b) => {
+      const ap = (a.pins?.[0] as { created_at?: string } | undefined)?.created_at || a.created_at;
+      const bp = (b.pins?.[0] as { created_at?: string } | undefined)?.created_at || b.created_at;
+      return new Date(bp).getTime() - new Date(ap).getTime();
+    })
+    .slice(0, 3);
   const unread = useUnread(supabase, user?.id, activeConversation?.id, messages.length);
 
   const loadMessages = useCallback(
@@ -272,12 +280,12 @@ export default function MessagesPage() {
       // embedding. This keeps the pinned state reliable across existing schemas.
       const { data: pinRows, error: pinReadError } = await supabase
         .from("message_pins")
-        .select("message_id, pinned_by")
+        .select("message_id, pinned_by, created_at")
         .eq("conversation_id", conversationId);
       if (pinReadError) {
         setError(`Could not load pinned messages: ${pinReadError.message}`);
       }
-      const pinsByMessage = new Map<string, { message_id: string; pinned_by: string }[]>();
+      const pinsByMessage = new Map<string, { message_id: string; pinned_by: string; created_at?: string }[]>();
       (pinRows || []).forEach((pin) => {
         const rows = pinsByMessage.get(pin.message_id) || [];
         rows.push({ message_id: pin.message_id, pinned_by: pin.pinned_by });
@@ -1015,6 +1023,11 @@ export default function MessagesPage() {
     if (!user || !activeConversation || pinningMessage) return;
     const conversationId = activeConversation.id;
     const wasPinned = Boolean(message.pins?.length);
+    const currentPinnedCount = visibleMessages.filter((item) => item.pins?.length).length;
+    if (!wasPinned && currentPinnedCount >= 3) {
+      setError("This conversation already has 3 pinned messages. Unpin one before adding another.");
+      return;
+    }
     setPinningMessage(message.id);
     setError("");
 
@@ -1109,6 +1122,10 @@ export default function MessagesPage() {
       : "Choose a conversation");
 
   const shown = preview && preview.chat === activeConversation?.id ? preview.id : null;
+
+  useEffect(() => {
+    setPinnedExpanded(false);
+  }, [activeConversation?.id]);
 
   useEffect(() => {
     if (shown) {
@@ -1385,9 +1402,14 @@ export default function MessagesPage() {
               <input value={messageSearch} onChange={(e) => setMessageSearch(e.target.value)} placeholder="Search messages in this conversation…" className="min-w-0 flex-1 bg-transparent py-1 text-xs outline-none placeholder:text-slate-500" aria-label="Search messages in conversation" />
               {messageSearch && <button type="button" onClick={() => setMessageSearch("")} className="text-xs text-slate-400">Clear</button>}
             </div>
-            {pinnedMessages.length > 0 && <section className="dc-pinned-top mx-4 mt-2" aria-label="Pinned messages">
-              <div className="dc-pinned-top-heading"><PinIcon size={13} /> <strong>Pinned at the top</strong><span>{pinnedMessages.length}</span></div>
-              <div className="dc-pinned-top-list">{pinnedMessages.map((message) => <button key={message.id} type="button" onClick={() => document.getElementById(`message-${message.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} title={message.content || "Attachment"}>{message.content?.trim() || "📎 Attachment"}</button>)}</div>
+            {pinnedMessages.length > 0 && <section className={`dc-pinned-compact mx-4 mt-2 ${pinnedExpanded ? "is-expanded" : ""}`} aria-label="Pinned messages">
+              <button type="button" className="dc-pinned-toggle" aria-expanded={pinnedExpanded} onClick={() => setPinnedExpanded((open) => !open)}>
+                <PinIcon size={13} />
+                <span>Pinned</span>
+                <span className="dc-pinned-count">{pinnedMessages.length}/3</span>
+                <span className="dc-pinned-chevron">{pinnedExpanded ? "⌃" : "⌄"}</span>
+              </button>
+              {pinnedExpanded && <div className="dc-pinned-list">{pinnedMessages.map((message) => <button key={message.id} type="button" onClick={() => document.getElementById(`message-${message.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" })} title={message.content || "Attachment"}>{message.content?.trim() || "📎 Attachment"}</button>)}</div>}
             </section>}
             <div className="pin-chat-log flex-1 space-y-4 overflow-y-auto p-5">
               {!activeConversation ? (
