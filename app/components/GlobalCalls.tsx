@@ -35,6 +35,41 @@ const ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun1.l.google.com:19302" },
 ];
 
+// Short, recognizable two-tone cadence. Audio is unlocked by a user gesture
+// and stopped whenever the call is answered, declined, cancelled, or timed out.
+let callAudioContext: AudioContext | null = null;
+function unlockCallAudio() {
+  if (typeof window === "undefined") return;
+  try {
+    callAudioContext ??= new AudioContext();
+    if (callAudioContext.state === "suspended") void callAudioContext.resume();
+  } catch { /* The visual ringing state remains available if audio is blocked. */ }
+}
+function playCallTone(incomingTone: boolean) {
+  try {
+    unlockCallAudio();
+    const context = callAudioContext;
+    if (!context || context.state !== "running") return;
+    const now = context.currentTime;
+    const frequencies = incomingTone ? [880, 660] : [440, 480];
+    frequencies.forEach((frequency, index) => {
+      const start = now + index * 0.24;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.11, start + 0.025);
+      gain.gain.setValueAtTime(0.11, start + 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start(start);
+      oscillator.stop(start + 0.23);
+    });
+  } catch { /* Audio is best-effort; call UI still indicates ringing. */ }
+}
+
 export function useGlobalCalls() {
   return useContext(GlobalCallsContext);
 }
@@ -52,6 +87,9 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
   const [remotePeers, setRemotePeers] = useState<RemotePeer[]>([]);
   const [seconds, setSeconds] = useState(0);
   const [callError, setCallError] = useState("");
+  const [dialing, setDialing] = useState(false);
+  const ringTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const ringStartedAt = useRef<number | null>(null);
   const userChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomChannel = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const localStream = useRef<MediaStream | null>(null);
@@ -99,7 +137,32 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     if (error) throw new Error(error.message);
   }, [supabase]);
 
+  const stopRinging = useCallback(() => {
+    if (ringTimer.current) clearInterval(ringTimer.current);
+    ringTimer.current = null;
+    ringStartedAt.current = null;
+    setDialing(false);
+  }, []);
+
+  const startRinging = useCallback((incomingTone: boolean) => {
+    stopRinging();
+    ringStartedAt.current = Date.now();
+    playCallTone(incomingTone);
+    ringTimer.current = setInterval(() => playCallTone(incomingTone), incomingTone ? 1900 : 2600);
+  }, [stopRinging]);
+
+  useEffect(() => {
+    const unlock = () => unlockCallAudio();
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
   const cleanupCall = useCallback(async () => {
+    stopRinging();
     for (const peer of peers.current.values()) peer.close();
     peers.current.clear();
     pendingCandidates.current.clear();
@@ -121,7 +184,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     setIncoming(null);
     setMinimized(false);
     setCallError("");
-  }, [supabase]);
+  }, [stopRinging, supabase]);
 
   useEffect(() => { if (!user && callRef.current) void cleanupCall(); }, [cleanupCall, user]);
 
@@ -258,10 +321,17 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         const incomingInvite = payload as unknown as CallInvite;
         if (incomingInvite.room !== invite.call_id || incomingInvite.caller?.id !== invite.sender_id ||
             !incomingInvite.participants?.includes(user.id) || !["voice", "video"].includes(incomingInvite.mode)) return;
-        if (!callRef.current && !incomingRef.current) setIncoming(incomingInvite);
-        else void sendUserEvent(incomingInvite.caller.id, "call-busy", { room: incomingInvite.room }).catch(() => undefined);
+        if (!callRef.current && !incomingRef.current) {
+          setIncoming(incomingInvite);
+          startRinging(true);
+        } else void sendUserEvent(incomingInvite.caller.id, "call-busy", { room: incomingInvite.room }).catch(() => undefined);
+      } else if (invite.event_type === "call-accepted") {
+        if (callRef.current?.room === invite.call_id) stopRinging();
       } else if (invite.event_type === "call-cancel") {
-        if (incomingRef.current?.room === invite.call_id) setIncoming(null);
+        if (incomingRef.current?.room === invite.call_id) {
+          stopRinging();
+          setIncoming(null);
+        }
       } else if (invite.event_type === "call-decline") {
         if (callRef.current?.room === invite.call_id) setCallError("A participant declined the call.");
       } else if (invite.event_type === "call-busy") {
@@ -270,7 +340,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     });
     channel.subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [sendUserEvent, supabase, user?.id]);
+  }, [sendUserEvent, startRinging, stopRinging, supabase, user?.id]);
 
   const startCall = useCallback(async (conversationId: string, conversationName: string, participants: CallPerson[], mode: CallMode) => {
     if (!user || callRef.current) return;
@@ -296,20 +366,36 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       setCall({ ...invite });
       await joinRoom(invite);
       await Promise.all(invite.participants.map((targetId) => sendUserEvent(targetId, "call-invite", invite as unknown as Record<string, unknown>)));
+      setDialing(true);
+      startRinging(false);
+      // Stop ringing after 45 seconds if nobody answers and end the stale call.
+      window.setTimeout(() => {
+        if (callRef.current?.room === invite.room && ringStartedAt.current !== null &&
+            Date.now() - ringStartedAt.current >= 44000) {
+          setCallError("No answer. The call has ended.");
+          void endCall();
+        }
+      }, 45000);
     } catch (error) {
       await cleanupCall();
       throw error;
     }
-  }, [cleanupCall, joinRoom, sendUserEvent, user]);
+  }, [cleanupCall, joinRoom, sendUserEvent, startRinging, user]);
 
   const acceptCall = async () => {
     if (!incoming) return;
-    try { await joinRoom(incoming); }
+    const acceptedInvite = incoming;
+    stopRinging();
+    try {
+      await sendUserEvent(acceptedInvite.caller.id, "call-accepted", { room: acceptedInvite.room, userId: user?.id });
+      await joinRoom(acceptedInvite);
+    }
     catch (error) { setCallError(error instanceof Error ? error.message : "Could not join call."); }
   };
 
   const declineCall = async () => {
     if (!incoming) return;
+    stopRinging();
     await sendUserEvent(incoming.caller.id, "call-decline", { room: incoming.room, userId: user?.id });
     setIncoming(null);
   };
@@ -383,7 +469,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     {incoming && !call && <div className="phoenix-call-incoming" role="dialog" aria-modal="true" aria-label="Incoming call">
       <div className="phoenix-call-incoming-card">
         <div className="phoenix-call-avatar">{incoming.caller.avatar ? <img src={incoming.caller.avatar} alt="" /> : incoming.caller.name.slice(0, 1).toUpperCase()}</div>
-        <span className="phoenix-call-eyebrow">INCOMING {incoming.mode.toUpperCase()} CALL</span>
+        <span className="phoenix-call-eyebrow">INCOMING {incoming.mode.toUpperCase()} CALL · RINGING</span>
         <h2>{incoming.caller.name}</h2><p>{incoming.conversationName}</p>
         <div className="phoenix-call-incoming-actions">
           <button type="button" className="phoenix-call-decline" onClick={() => void declineCall()} aria-label="Decline call"><PhoneOff size={19}/></button>
@@ -393,7 +479,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       </div>
     </div>}
     {call && <section className={`phoenix-call-window${minimized ? " is-minimized" : ""}`} aria-label="Phoenix call">
-      <header className="phoenix-call-window-head"><div><span className="phoenix-call-live-dot"/><strong>{call.conversationName}</strong><small>{call.mode === "video" ? "Video call" : "Voice call"} · {formatTime(seconds)}</small></div>
+      <header className="phoenix-call-window-head"><div><span className="phoenix-call-live-dot"/><strong>{call.conversationName}</strong><small>{dialing ? "Ringing…" : (call.mode === "video" ? "Video call" : "Voice call")} · {formatTime(seconds)}</small></div>
         <div className="phoenix-call-window-actions"><button type="button" onClick={() => setMinimized((value) => !value)} aria-label={minimized ? "Expand call" : "Minimize call"}>{minimized ? <Maximize2 size={16}/> : <Minimize2 size={16}/>}</button><button type="button" onClick={() => void endCall()} aria-label="Close call"><X size={16}/></button></div>
       </header>
       {!minimized && <>

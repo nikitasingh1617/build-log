@@ -1188,3 +1188,25 @@ html[data-theme="light"] .phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
 @media(max-width:640px){.dc-call-actions{gap:4px;margin-right:0}.dc-call-actions button{width:31px;height:31px}.phoenix-call-window{right:10px;bottom:calc(12px + env(safe-area-inset-bottom));width:calc(100vw - 20px);max-height:calc(100dvh - 24px - env(safe-area-inset-bottom))}.phoenix-call-stage{min-height:190px}.phoenix-call-stage.is-video{min-height:220px}.phoenix-call-local-video,.phoenix-call-remote video{min-height:150px;max-height:260px}}
 .phoenix-call-audio-avatar{display:grid;place-items:center;width:100%;min-height:180px;border-radius:13px;background:radial-gradient(circle at 50% 35%,rgba(99,102,241,.55),rgba(33,36,70,.95) 70%);color:#fff;font-size:48px;font-weight:800}
 .phoenix-call-audio-avatar img{width:76px;height:76px;border:3px solid rgba(255,255,255,.45);border-radius:50%;object-fit:cover}
+
+/* Phoenix call ringing states */
+.phoenix-call-incoming-card .phoenix-call-avatar,
+.phoenix-call-window .phoenix-call-live-dot {
+  animation: phoenix-call-ring-pulse 1.25s ease-in-out infinite;
+}
+.phoenix-call-incoming-card .phoenix-call-accept {
+  animation: phoenix-call-answer-pulse 1.6s ease-out infinite;
+}
+@keyframes phoenix-call-ring-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .24); }
+  50% { box-shadow: 0 0 0 12px rgba(34, 197, 94, 0); }
+}
+@keyframes phoenix-call-answer-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .3); }
+  70%, 100% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .phoenix-call-incoming-card .phoenix-call-avatar,
+  .phoenix-call-incoming-card .phoenix-call-accept,
+  .phoenix-call-window .phoenix-call-live-dot { animation: none; }
+}
