@@ -53,7 +53,7 @@ function playCallTone(incomingTone: boolean) {
     if (!context || context.state !== "running") return;
     // Soft telephone-style dual tone. Two short bursts, followed by a longer pause.
     const now = context.currentTime;
-    const bursts = incomingTone ? [0, 0.62] : [0];
+    const bursts = incomingTone ? [0, 0.58, 1.16] : [0];
     bursts.forEach((offset) => {
       [440, 480].forEach((frequency) => {
         const oscillator = context.createOscillator();
@@ -61,8 +61,8 @@ function playCallTone(incomingTone: boolean) {
         oscillator.type = "sine";
         oscillator.frequency.value = frequency;
         gain.gain.setValueAtTime(0.0001, now + offset);
-        gain.gain.exponentialRampToValueAtTime(incomingTone ? 0.018 : 0.014, now + offset + 0.04);
-        gain.gain.setValueAtTime(incomingTone ? 0.018 : 0.014, now + offset + 0.34);
+        gain.gain.exponentialRampToValueAtTime(incomingTone ? 0.12 : 0.025, now + offset + 0.04);
+        gain.gain.setValueAtTime(incomingTone ? 0.12 : 0.025, now + offset + 0.34);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.40);
         oscillator.connect(gain); gain.connect(context.destination);
         oscillator.start(now + offset); oscillator.stop(now + offset + 0.42);
@@ -118,8 +118,6 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
   const [cameraStates, setCameraStates] = useState<Record<string, boolean>>({});
   const [seconds, setSeconds] = useState(0);
   const [callError, setCallError] = useState("");
-  const [callToast, setCallToast] = useState("");
-  const callToastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [dialing, setDialing] = useState(false);
   const ringTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const ringStartedAt = useRef<number | null>(null);
@@ -194,30 +192,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     };
   }, []);
 
-  const showCallEndedNotice = useCallback((message: string) => {
-    setCallToast(message);
-    if (callToastTimer.current) clearTimeout(callToastTimer.current);
-    callToastTimer.current = setTimeout(() => setCallToast(""), 5200);
-    try {
-      unlockCallAudio();
-      const context = callAudioContext;
-      if (context?.state === "running") {
-        const now = context.currentTime;
-        [784, 988].forEach((frequency, index) => {
-          const at = now + index * 0.13;
-          const oscillator = context.createOscillator();
-          const gain = context.createGain();
-          oscillator.type = "sine";
-          oscillator.frequency.value = frequency;
-          gain.gain.setValueAtTime(0.0001, at);
-          gain.gain.exponentialRampToValueAtTime(0.035, at + 0.025);
-          gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.24);
-          oscillator.connect(gain); gain.connect(context.destination);
-          oscillator.start(at); oscillator.stop(at + 0.25);
-        });
-      }
-    } catch { /* In-app notice remains visible if audio is unavailable. */ }
-  }, []);
+
 
   const cleanupCall = useCallback(async () => {
     stopRinging();
@@ -371,7 +346,6 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     });
     channel.on("broadcast", { event: "end" }, ({ payload }) => {
       const endedBy = String(payload?.userId || "");
-      showCallEndedNotice(endedBy === currentUser.id ? "Call ended" : "The other person ended the call");
       void cleanupCall();
     });
     await new Promise<void>((resolve, reject) => {
@@ -382,7 +356,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     });
     await channel.send({ type: "broadcast", event: "join", payload: { userId: currentUser.id } });
     await channel.send({ type: "broadcast", event: "camera-state", payload: { userId: currentUser.id, enabled: invite.mode === "video" } });
-  }, [cleanupCall, createPeer, showCallEndedNotice, supabase]);
+  }, [cleanupCall, createPeer, supabase]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -505,18 +479,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     catch (error) { setCallError(error instanceof Error ? error.message : "Could not join call."); }
   };
 
-  const muteIncomingCaller = async () => {
-    if (!incoming || !user) return;
-    const { error } = await supabase.from("phoenix_muted_callers").upsert(
-      { user_id: user.id, muted_user_id: incoming.caller.id },
-      { onConflict: "user_id,muted_user_id", ignoreDuplicates: true }
-    );
-    if (error) { setCallError("Couldn't mute this caller. Please try again."); return; }
-    stopRinging();
-    await sendUserEvent(incoming.caller.id, "call-decline", { room: incoming.room, userId: user.id }).catch(() => undefined);
-    setIncoming(null);
-    showCallEndedNotice(`${incoming.caller.name} muted for calls`);
-  };
+
 
   const declineCall = async () => {
     if (!incoming) return;
@@ -543,7 +506,6 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         p_duration_seconds: seconds,
       });
     }
-    showCallEndedNotice(outcome === "completed" ? `Call ended · ${formatTime(seconds)}` : "Call ended");
     await cleanupCall();
   };
 
@@ -617,21 +579,20 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
 
   return <GlobalCallsContext.Provider value={value}>
     {children}
-    {callToast && <div className="phoenix-call-ended-toast" role="status"><span className="phoenix-call-ended-icon"><Phone size={16}/></span><span>{callToast}</span><button type="button" onClick={() => setCallToast("")} aria-label="Dismiss notification"><X size={15}/></button></div>}
     {incoming && !call && <div className="phoenix-call-incoming" role="dialog" aria-modal="false" aria-label="Incoming call">
       <div className="phoenix-call-incoming-card">
         <div className="phoenix-call-avatar">{incoming.caller.avatar ? <img src={incoming.caller.avatar} alt="" /> : incoming.caller.name.slice(0, 1).toUpperCase()}</div>
-        <span className="phoenix-call-eyebrow">INCOMING {incoming.mode.toUpperCase()} CALL · RINGING</span>
+        <span className="phoenix-call-eyebrow"><i/> INCOMING {incoming.mode.toUpperCase()} CALL</span>
         <h2>{incoming.caller.name}</h2><p>{incoming.conversationName}</p>
         <div className="phoenix-call-incoming-actions">
-          <button type="button" className="phoenix-call-decline" onClick={() => void declineCall()} aria-label="Decline call"><PhoneOff size={19}/></button>\n          <button type="button" className="phoenix-call-mute-caller" onClick={() => void muteIncomingCaller()} aria-label="Mute calls from this person">Mute caller</button>
+          <button type="button" className="phoenix-call-decline" onClick={() => void declineCall()} aria-label="Decline call"><PhoneOff size={19}/></button>
           <button type="button" className="phoenix-call-accept" onClick={() => void acceptCall()} aria-label="Accept call"><Phone size={19}/></button>
         </div>
         {callError && <p className="phoenix-call-error">{callError}</p>}
       </div>
     </div>}
-    {call && <section className={`phoenix-call-window${minimized ? " is-minimized" : ""}${expanded && !minimized ? " is-expanded" : ""}`} aria-label="Phoenix call">
-      <header className="phoenix-call-window-head"><div><span className="phoenix-call-live-dot"/><strong>{call.conversationName}</strong><small>{dialing ? "Ringing…" : (call.mode === "video" ? "Video call" : "Voice call")} · {formatTime(seconds)}</small></div>
+    {call && <section className={`phoenix-call-window${minimized ? " is-minimized" : ""}${expanded && !minimized ? " is-expanded" : ""}`} aria-label="Phoenix call" role="dialog">
+      <header className="phoenix-call-window-head"><div><span className="phoenix-call-live-dot"/><strong>{call.participantDetails[0]?.name || call.caller.name}</strong><small>{dialing ? "Calling…" : (call.mode === "video" ? "Video call" : "Voice call")} · {formatTime(seconds)}</small></div>
         <div className="phoenix-call-window-actions"><button type="button" onClick={() => { setMinimized((value) => !value); setExpanded(false); }} aria-label={minimized ? "Restore call" : "Minimize call"}>{minimized ? <Maximize2 size={16}/> : <Minimize2 size={16}/>}</button><button type="button" onClick={() => { setExpanded((value) => !value); setMinimized(false); }} aria-label={expanded ? "Compact call" : "Expand call"}>{expanded ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}</button><button type="button" onClick={() => void endCall()} aria-label="Close call"><X size={16}/></button></div>
       </header>
       {!minimized && <>
