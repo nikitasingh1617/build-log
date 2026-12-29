@@ -32,7 +32,8 @@ export async function POST(request: Request) {
     db.from("push_subscriptions").select("endpoint,p256dh,auth,timezone").eq("user_id", notice.recipient_id),
   ]);
   // A saved subscription means this person allowed alerts; saved preferences can still switch them off.
-  const isCallAlert = notice.event_type === "call_incoming" || notice.event_type.startsWith("call_");\n  if (prefs && (!prefs.desktop_enabled || (isCallAlert && prefs.call_desktop_enabled === false) || prefs.enabled_categories?.[categoryFor(notice.event_type)] === false)) {
+  const isCallAlert = notice.event_type === "call_incoming" || notice.event_type.startsWith("call_");
+  if (prefs && (!prefs.desktop_enabled || (isCallAlert && prefs.call_desktop_enabled === false) || prefs.enabled_categories?.[categoryFor(notice.event_type)] === false)) {
     return NextResponse.json({ sent: 0 });
   }
 
