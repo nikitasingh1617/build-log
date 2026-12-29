@@ -15,6 +15,7 @@ const categories: { key: string; title: string; description: string; Icon: Lucid
   { key: "collaboration", title: "Collaboration requests", description: "Requests, acceptances and collaboration decisions.", Icon: Users },
   { key: "contributions", title: "Contributions & pull requests", description: "New submissions and review or merge decisions.", Icon: GitPullRequest },
   { key: "messages", title: "Messages", description: "New direct, group and project messages.", Icon: MessageCircle },
+  { key: "calls", title: "Incoming calls", description: "Call alerts and missed-call notifications.", Icon: BellRing },
   { key: "announcements", title: "Platform announcements", description: "Important Phoenix-wide notices.", Icon: Megaphone },
 ];
 
@@ -47,6 +48,7 @@ export default function NotificationPreferences() {
   const [saving, setSaving] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [dirty, setDirty] = useState(false);
+  const [mutedCallers, setMutedCallers] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
     if (typeof window !== "undefined") setPermission("Notification" in window ? Notification.permission : "unsupported");
@@ -69,6 +71,16 @@ export default function NotificationPreferences() {
         quiet_start: row.quiet_start?.slice(0, 5) || "",
         quiet_end: row.quiet_end?.slice(0, 5) || "",
       });
+      const { data: mutedRows } = await supabase.from("phoenix_muted_callers")
+        .select("muted_user_id").eq("user_id", data.user.id);
+      const mutedIds = (mutedRows || []).map((row) => row.muted_user_id);
+      if (mutedIds.length) {
+        const { data: profiles } = await supabase.from("profiles").select("id,full_name,username").in("id", mutedIds);
+        setMutedCallers(mutedIds.map((id) => {
+          const profile = profiles?.find((item) => item.id === id);
+          return { id, name: profile?.full_name || profile?.username || "Phoenix member" };
+        }));
+      }
       setStatus("Your preferences are up to date.");
     });
     return () => { alive = false; };
@@ -126,6 +138,13 @@ export default function NotificationPreferences() {
     } catch {
       setStatus("This browser blocked the test notification.");
     }
+  }
+
+  async function unmuteCaller(id: string) {
+    if (!userId) return;
+    const { error } = await createClient().from("phoenix_muted_callers").delete()
+      .eq("user_id", userId).eq("muted_user_id", id);
+    if (!error) setMutedCallers((current) => current.filter((person) => person.id !== id));
   }
 
   const quietInvalid = Boolean(prefs.quiet_start) !== Boolean(prefs.quiet_end);
@@ -202,5 +221,14 @@ export default function NotificationPreferences() {
         <Save size={16}/>{saving ? "Saving…" : "Save preferences"}
       </button>
     </footer>
+    <div className="pin-notice-section">
+      <div className="pin-notice-section-title"><div><h3>Muted callers</h3><p>People here won&apos;t ring your Phoenix account. You can unmute them any time.</p></div></div>
+      {mutedCallers.length ? <div className="pin-notice-category-grid">
+        {mutedCallers.map((person) => <div className="pin-notice-row" key={person.id}>
+          <div className="pin-notice-row-copy"><strong>{person.name}</strong><small>Calls muted</small></div>
+          <button type="button" className="pin-notice-unmute" onClick={() => void unmuteCaller(person.id)}>Unmute</button>
+        </div>)}
+      </div> : <p className="pin-notice-empty">No muted callers.</p>}
+    </div>
   </section>;
 }

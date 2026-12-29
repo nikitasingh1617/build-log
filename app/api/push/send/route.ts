@@ -43,6 +43,9 @@ export async function POST(request: Request) {
     body: notice.body,
     href: notice.href,
     silent: prefs ? !prefs.sound_enabled : false,
+    actions: notice.event_type === "incoming_call"
+      ? [{ action: "open-call", title: "Open to answer" }, { action: "dismiss", title: "Dismiss" }]
+      : [],
   });
 
   const results = await Promise.all((subs || []).map(async (sub) => {

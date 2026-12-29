@@ -189,13 +189,15 @@ self.addEventListener("push", event => {
       icon: "/phoenix-mark.webp",
       tag: `phoenix-${data.id || "update"}`,
       silent: Boolean(data.silent),
-      data: { href: data.href || "/notifications" }
+      data: { href: data.href || "/notifications" },
+      actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : []
     });
   })());
 });
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
+  if (event.action === "dismiss") return;
   let target = new URL(event.notification.data?.href || "/notifications", self.location.origin);
   if (target.origin !== self.location.origin) target = new URL("/notifications", self.location.origin);
   event.waitUntil((async () => {

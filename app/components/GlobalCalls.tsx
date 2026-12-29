@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -9,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Camera, CameraOff, Mic, MicOff, Minimize2, MonitorUp, Phone, PhoneOff, Maximize2, Video, X, Volume2, VolumeX } from "lucide-react";
+import { Camera, CameraOff, Mic, MicOff, Minimize2, MonitorUp, Phone, PhoneOff, Maximize2, Video, X, Volume2, VolumeX, RefreshCw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 type CallMode = "voice" | "video";
@@ -23,7 +24,7 @@ type CallInvite = {
   participants: string[];
   participantDetails: CallPerson[];
 };
-type RemotePeer = { id: string; stream: MediaStream };
+type RemotePeer = { id: string; stream: MediaStream; screenStream?: MediaStream };
 type GlobalCallsValue = {
   startCall: (conversationId: string, conversationName: string, participants: CallPerson[], mode: CallMode) => Promise<void>;
   busy: boolean;
@@ -50,25 +51,24 @@ function playCallTone(incomingTone: boolean) {
     unlockCallAudio();
     const context = callAudioContext;
     if (!context || context.state !== "running") return;
-    const start = context.currentTime;
-    // Soft, familiar two-note ring cadence; deliberately quiet and non-alarming.
-    const notes = incomingTone ? [659.25, 783.99, 659.25] : [523.25, 659.25];
-    notes.forEach((frequency, index) => {
-      const at = start + index * 0.22;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = "sine";
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.0001, at);
-      gain.gain.exponentialRampToValueAtTime(incomingTone ? 0.035 : 0.025, at + 0.035);
-      gain.gain.setValueAtTime(incomingTone ? 0.035 : 0.025, at + 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.20);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(at);
-      oscillator.stop(at + 0.21);
+    // Soft telephone-style dual tone. Two short bursts, followed by a longer pause.
+    const now = context.currentTime;
+    const bursts = incomingTone ? [0, 0.62] : [0];
+    bursts.forEach((offset) => {
+      [440, 480].forEach((frequency) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(incomingTone ? 0.018 : 0.014, now + offset + 0.04);
+        gain.gain.setValueAtTime(incomingTone ? 0.018 : 0.014, now + offset + 0.34);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.40);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.start(now + offset); oscillator.stop(now + offset + 0.42);
+      });
     });
-  } catch { /* Audio is best-effort; visual call state remains available. */ }
+  } catch { /* Audio is best-effort; notification and visual ring remain available. */ }
 }
 function CallAvatar({ person, large = false }: { person?: CallPerson | null; large?: boolean }) {
   return <div className={large ? "phoenix-call-avatar phoenix-call-avatar-large" : "phoenix-call-avatar"}>
@@ -108,9 +108,11 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
   const [call, setCall] = useState<CallInvite | null>(null);
   const [joined, setJoined] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [muted, setMuted] = useState(false);
   const [speakerMuted, setSpeakerMuted] = useState(false);
   const [cameraOff, setCameraOff] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<"user" | "environment">("user");
   const [sharing, setSharing] = useState(false);
   const [remotePeers, setRemotePeers] = useState<RemotePeer[]>([]);
   const [cameraStates, setCameraStates] = useState<Record<string, boolean>>({});
@@ -179,7 +181,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     stopRinging();
     ringStartedAt.current = Date.now();
     playCallTone(incomingTone);
-    ringTimer.current = setInterval(() => playCallTone(incomingTone), incomingTone ? 4200 : 3600);
+    ringTimer.current = setInterval(() => playCallTone(incomingTone), incomingTone ? 3600 : 4200);
   }, [stopRinging]);
 
   useEffect(() => {
@@ -236,11 +238,13 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     setMuted(false);
     setSpeakerMuted(false);
     setCameraOff(false);
+    setCameraFacing("user");
     setSharing(false);
     setSeconds(0);
     setCall(null);
     setIncoming(null);
     setMinimized(false);
+    setExpanded(false);
     setCallError("");
   }, [stopRinging, supabase]);
 
@@ -261,7 +265,14 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     };
     pc.ontrack = (event) => {
       const stream = event.streams[0] || new MediaStream([event.track]);
-      setRemotePeers((current) => [...current.filter((peer) => peer.id !== remoteId), { id: remoteId, stream }]);
+      setRemotePeers((current) => {
+        const existing = current.find((peer) => peer.id === remoteId);
+        if (!existing) return [...current, { id: remoteId, stream }];
+        if (event.track.kind === "video" && existing.stream.getVideoTracks().length > 0 && stream.id !== existing.stream.id) {
+          return [...current.filter((peer) => peer.id !== remoteId), { ...existing, screenStream: stream }];
+        }
+        return [...current.filter((peer) => peer.id !== remoteId), { ...existing, stream }];
+      });
     };
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "failed" || pc.connectionState === "closed" || pc.connectionState === "disconnected") {
@@ -381,7 +392,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       schema: "public",
       table: "phoenix_call_invites",
       filter: `recipient_user_id=eq.${user.id}`,
-    }, ({ new: row }) => {
+    }, async ({ new: row }) => {
       const invite = row as { call_id: string; sender_id: string; event_type: string; payload: Record<string, unknown> };
       const payload = invite.payload || {};
       if (invite.event_type === "call-invite") {
@@ -389,6 +400,14 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         if (incomingInvite.room !== invite.call_id || incomingInvite.caller?.id !== invite.sender_id ||
             !incomingInvite.participants?.includes(user.id) || !["voice", "video"].includes(incomingInvite.mode)) return;
         if (!callRef.current && !incomingRef.current) {
+          const [{ data: mutedCaller }, { data: callPrefs }] = await Promise.all([
+            supabase.from("phoenix_muted_callers").select("muted_user_id").eq("user_id", user.id).eq("muted_user_id", invite.sender_id).maybeSingle(),
+            supabase.from("notification_preferences").select("enabled_categories").eq("user_id", user.id).maybeSingle(),
+          ]);
+          if (mutedCaller || callPrefs?.enabled_categories?.calls === false) {
+            await sendUserEvent(incomingInvite.caller.id, "call-decline", { room: incomingInvite.room, userId: user.id }).catch(() => undefined);
+            return;
+          }
           setIncoming(incomingInvite);
           startRinging(true);
         } else void sendUserEvent(incomingInvite.caller.id, "call-busy", { room: incomingInvite.room }).catch(() => undefined);
@@ -408,6 +427,32 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     channel.subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [sendUserEvent, startRinging, stopRinging, supabase, user?.id]);
+
+  useEffect(() => {
+    if (!user?.id || typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const callId = params.get("incomingCall");
+    if (!callId) return;
+    let cancelled = false;
+    void (async () => {
+      const { data: row } = await supabase.from("phoenix_call_invites")
+        .select("call_id,sender_id,payload,event_type")
+        .eq("call_id", callId).eq("recipient_user_id", user.id)
+        .eq("event_type", "call-invite").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (cancelled || !row || row.sender_id !== (row.payload as any)?.caller?.id) return;
+      const recovered = row.payload as unknown as CallInvite;
+      if (recovered.room !== callId || !recovered.participants?.includes(user.id)) return;
+      const { data: muted } = await supabase.from("phoenix_muted_callers").select("muted_user_id")
+        .eq("user_id", user.id).eq("muted_user_id", row.sender_id).maybeSingle();
+      if (cancelled || muted) return;
+      setIncoming(recovered);
+      startRinging(true);
+      params.delete("incomingCall");
+      const query = params.toString();
+      window.history.replaceState({}, "", window.location.pathname + (query ? `?${query}` : "") + window.location.hash);
+    })();
+    return () => { cancelled = true; };
+  }, [startRinging, supabase, user?.id]);
 
   const startCall = useCallback(async (conversationId: string, conversationName: string, participants: CallPerson[], mode: CallMode) => {
     if (!user || callRef.current) return;
@@ -460,6 +505,19 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     catch (error) { setCallError(error instanceof Error ? error.message : "Could not join call."); }
   };
 
+  const muteIncomingCaller = async () => {
+    if (!incoming || !user) return;
+    const { error } = await supabase.from("phoenix_muted_callers").upsert(
+      { user_id: user.id, muted_user_id: incoming.caller.id },
+      { onConflict: "user_id,muted_user_id", ignoreDuplicates: true }
+    );
+    if (error) { setCallError("Couldn't mute this caller. Please try again."); return; }
+    stopRinging();
+    await sendUserEvent(incoming.caller.id, "call-decline", { room: incoming.room, userId: user.id }).catch(() => undefined);
+    setIncoming(null);
+    showCallEndedNotice(`${incoming.caller.name} muted for calls`);
+  };
+
   const declineCall = async () => {
     if (!incoming) return;
     const declined = incoming;
@@ -506,15 +564,38 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
     setCameraOff(next);
     void roomChannel.current?.send({ type: "broadcast", event: "camera-state", payload: { userId: userRef.current?.id, enabled: !next } });
   };
+  const flipCamera = async () => {
+    if (!localStream.current || call?.mode !== "video") return;
+    try {
+      const nextFacing = cameraFacing === "user" ? "environment" : "user";
+      const nextStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { exact: nextFacing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+        audio: false,
+      });
+      const nextTrack = nextStream.getVideoTracks()[0];
+      const previous = localStream.current.getVideoTracks()[0];
+      localStream.current.removeTrack(previous);
+      localStream.current.addTrack(nextTrack);
+      peers.current.forEach((pc) => {
+        const sender = pc.getSenders().find((item) => item.track?.kind === "video" && item.track !== screenStream.current?.getVideoTracks()[0]);
+        if (sender) void sender.replaceTrack(nextTrack);
+        else pc.addTrack(nextTrack, localStream.current!);
+      });
+      previous?.stop();
+      setCameraFacing(nextFacing);
+      setCameraOff(false);
+    } catch {
+      setCallError("That camera is unavailable on this device.");
+    }
+  };
+
   const stopScreenShare = async () => {
     const activeShare = screenStream.current;
     screenStream.current = null;
-    const cameraTrack = localStream.current?.getVideoTracks()[0] || null;
     activeShare?.getTracks().forEach((track) => { track.onended = null; track.stop(); });
     peers.current.forEach((pc) => {
-      const sender = pc.getSenders().find((item) => item.track?.kind === "video");
-      if (sender) void sender.replaceTrack(cameraTrack);
-      else if (cameraTrack && localStream.current) pc.addTrack(cameraTrack, localStream.current);
+      pc.getSenders().filter((sender) => sender.track?.kind === "video" && sender.track !== localStream.current?.getVideoTracks()[0])
+        .forEach((sender) => { try { pc.removeTrack(sender); } catch { /* Peer may already be closing. */ } });
     });
     setSharing(false);
   };
@@ -525,11 +606,7 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
       const track = stream.getVideoTracks()[0];
       screenStream.current = stream;
-      peers.current.forEach((pc) => {
-        const sender = pc.getSenders().find((item) => item.track?.kind === "video");
-        if (sender) void sender.replaceTrack(track);
-        else pc.addTrack(track, stream);
-      });
+      peers.current.forEach((pc) => pc.addTrack(track, stream));
       track.onended = () => { void stopScreenShare(); };
       setSharing(true);
     } catch { setCallError("Screen sharing was cancelled or is unavailable."); }
@@ -547,28 +624,30 @@ export function GlobalCallsProvider({ children }: { children: React.ReactNode })
         <span className="phoenix-call-eyebrow">INCOMING {incoming.mode.toUpperCase()} CALL · RINGING</span>
         <h2>{incoming.caller.name}</h2><p>{incoming.conversationName}</p>
         <div className="phoenix-call-incoming-actions">
-          <button type="button" className="phoenix-call-decline" onClick={() => void declineCall()} aria-label="Decline call"><PhoneOff size={19}/></button>
+          <button type="button" className="phoenix-call-decline" onClick={() => void declineCall()} aria-label="Decline call"><PhoneOff size={19}/></button>\n          <button type="button" className="phoenix-call-mute-caller" onClick={() => void muteIncomingCaller()} aria-label="Mute calls from this person">Mute caller</button>
           <button type="button" className="phoenix-call-accept" onClick={() => void acceptCall()} aria-label="Accept call"><Phone size={19}/></button>
         </div>
         {callError && <p className="phoenix-call-error">{callError}</p>}
       </div>
     </div>}
-    {call && <section className={`phoenix-call-window${minimized ? " is-minimized" : ""}${call.mode === "video" && !minimized ? " is-expanded" : ""}`} aria-label="Phoenix call">
+    {call && <section className={`phoenix-call-window${minimized ? " is-minimized" : ""}${expanded && !minimized ? " is-expanded" : ""}`} aria-label="Phoenix call">
       <header className="phoenix-call-window-head"><div><span className="phoenix-call-live-dot"/><strong>{call.conversationName}</strong><small>{dialing ? "Ringing…" : (call.mode === "video" ? "Video call" : "Voice call")} · {formatTime(seconds)}</small></div>
-        <div className="phoenix-call-window-actions"><button type="button" onClick={() => setMinimized((value) => !value)} aria-label={minimized ? "Expand call" : "Minimize call"}>{minimized ? <Maximize2 size={16}/> : <Minimize2 size={16}/>}</button><button type="button" onClick={() => void endCall()} aria-label="Close call"><X size={16}/></button></div>
+        <div className="phoenix-call-window-actions"><button type="button" onClick={() => { setMinimized((value) => !value); setExpanded(false); }} aria-label={minimized ? "Restore call" : "Minimize call"}>{minimized ? <Maximize2 size={16}/> : <Minimize2 size={16}/>}</button><button type="button" onClick={() => { setExpanded((value) => !value); setMinimized(false); }} aria-label={expanded ? "Compact call" : "Expand call"}>{expanded ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}</button><button type="button" onClick={() => void endCall()} aria-label="Close call"><X size={16}/></button></div>
       </header>
       {!minimized && <>
         <div className={`phoenix-call-stage${call.mode === "video" ? " is-video" : " is-audio"}`}>
-          {call.mode === "video" && localStream.current && <CallMediaTile stream={screenStream.current || localStream.current} person={user} local videoEnabled={!cameraOff || sharing} />}
+          {call.mode === "video" && localStream.current && <CallMediaTile stream={localStream.current} person={user} local videoEnabled={!cameraOff} />}
+          {call.mode === "video" && screenStream.current && <CallMediaTile stream={screenStream.current} person={{ id: user?.id || "", name: "Your screen" }} local videoEnabled />}
+
           {remotePeers.length ? remotePeers.map((peer) => {
             const person = peer.id === call.caller.id ? call.caller : call.participantDetails.find((item) => item.id === peer.id);
-            return <CallMediaTile key={peer.id} stream={peer.stream} person={person} videoEnabled={call.mode === "video" && cameraStates[peer.id] !== false} speakerMuted={speakerMuted} />;
+            return <Fragment key={peer.id}><CallMediaTile stream={peer.stream} person={person} videoEnabled={call.mode === "video" && cameraStates[peer.id] !== false} speakerMuted={speakerMuted} />{peer.screenStream && <CallMediaTile stream={peer.screenStream} person={{ id: peer.id, name: `${person?.name || "Participant"} · Screen` }} videoEnabled />}</Fragment>;
           }) : <div className="phoenix-call-waiting"><CallAvatar person={call.caller} large/><strong>{call.caller.name}</strong><span>Connecting securely…</span></div>}
         </div>
         {callError && <p className="phoenix-call-error">{callError}</p>}
         <div className="phoenix-call-controls">
           <button type="button" className={muted ? "is-off" : ""} onClick={toggleMute} aria-label={muted ? "Unmute microphone" : "Mute microphone"}>{muted ? <MicOff size={18}/> : <Mic size={18}/>}</button>
-          {call.mode === "video" && <button type="button" className={cameraOff ? "is-off" : ""} onClick={toggleCamera} aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}>{cameraOff ? <CameraOff size={18}/> : <Camera size={18}/>}</button>}
+          {call.mode === "video" && <button type="button" className={cameraOff ? "is-off" : ""} onClick={toggleCamera} aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}>{cameraOff ? <CameraOff size={18}/> : <Camera size={18}/>}</button>}\n          {call.mode === "video" && <button type="button" onClick={() => void flipCamera()} aria-label="Flip camera"><RefreshCw size={18}/></button>}
           <button type="button" className={speakerMuted ? "is-off" : ""} onClick={() => setSpeakerMuted((value) => !value)} aria-label={speakerMuted ? "Unmute speaker" : "Mute speaker"}>{speakerMuted ? <VolumeX size={18}/> : <Volume2 size={18}/>}</button>
           {call.mode === "video" && <button type="button" className={sharing ? "is-active" : ""} onClick={() => void toggleScreenShare()} aria-label={sharing ? "Stop sharing screen" : "Share screen"}><MonitorUp size={18}/></button>}
           <button type="button" className="phoenix-call-hangup" onClick={() => void endCall()} aria-label="End call"><PhoneOff size={19}/></button>
