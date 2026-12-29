@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, Volume2 } from "lucide-react";
+import { Pause, Play } from "lucide-react";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -41,6 +41,7 @@ export function VoiceMessagePlayer({ src }: { src: string }) {
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<1 | 1.5 | 2>(1);
   const bars = [9,14,19,12,23,17,11,26,16,21,10,15,24,13,18,27,12,20,15,25,11,17,22,13,19,10,24,16,21,12,18,26,14,20];
 
   useEffect(() => {
@@ -80,6 +81,7 @@ export function VoiceMessagePlayer({ src }: { src: string }) {
     return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, "0")}`;
   };
   const progress = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
+  useEffect(() => { if (audioRef.current) audioRef.current.playbackRate = playbackRate; }, [playbackRate]);
   const totalLabel = duration > 0 ? format(duration) : failed ? "Unavailable" : "--:--";
   const toggle = async () => {
     const audio = audioRef.current;
@@ -107,7 +109,9 @@ export function VoiceMessagePlayer({ src }: { src: string }) {
         </button>
         <div className="phoenix-voice-meta"><span>{format(current)}</span><span>{totalLabel}</span></div>
       </div>
-      <Volume2 size={16} className="phoenix-voice-volume" aria-hidden="true" />
+      <div className="phoenix-voice-side-controls">
+        <button type="button" className="phoenix-voice-speed" aria-label={`Playback speed ${playbackRate} times. Change speed`} title="Change playback speed" onClick={() => setPlaybackRate((rate) => rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1)}>{playbackRate}x</button>
+      </div>
     </div>
   );
 }

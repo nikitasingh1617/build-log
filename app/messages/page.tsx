@@ -100,6 +100,7 @@ export default function MessagesPage() {
   // Project preview starts at one quarter of the workspace; the divider can resize it.
   const [projectRatio, setProjectRatio] = useState(25);
   const [projectExpanded, setProjectExpanded] = useState(false);
+  const [profileWidth, setProfileWidth] = useState(236);
   const [tab, setTab] = useState<"direct" | "project">("direct");
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -1089,7 +1090,7 @@ export default function MessagesPage() {
           </div>
         )}
 
-        <section style={shown ? { "--project-ratio": `${projectRatio}%` } as CSSProperties : undefined} className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}${shown && projectExpanded ? "project-expanded " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
+        <section style={{ "--profile-width": `${profileWidth}px`, ...(shown ? { "--project-ratio": `${projectRatio}%` } : {}) } as CSSProperties} className={`${activeConversation ? "has-chat " : ""}${activeConversation?.type === "group" ? "has-group " : ""}${shown ? "has-project " : activeConversation?.type === "direct" ? "has-side " : ""}${shown && projectExpanded ? "project-expanded " : ""}pin-chat-grid grid min-h-[680px] overflow-hidden rounded-3xl border border-[var(--dash-border)] bg-[var(--dash-panel)] shadow-2xl shadow-black/20 lg:grid-cols-[340px_minmax(0,1fr)]`}>
           <aside onBlur={(e) => { if (!e.relatedTarget?.closest(".pin-suggest, input")) setSuggest(false); }} className="pin-chat-side border-b border-[var(--dash-border)] lg:border-b-0 lg:border-r">
             <div className="border-b border-[var(--dash-border)] p-4">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/20 p-1">
@@ -1500,6 +1501,32 @@ export default function MessagesPage() {
               <ChatDetails key={activeConversation.id} messages={visibleMessages.filter((m) => m.conversation_id === activeConversation.id)} people={profiles} projects={projects} onOpen={(id) => { setInfo(false); setPreview({ chat: activeConversation.id, id }); }} />
             </aside>
           )}
+          {!shown && !info && activeConversation?.type === "direct" && <div
+            className="dc-profile-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize builder profile panel"
+            aria-valuemin={190}
+            aria-valuemax={360}
+            aria-valuenow={profileWidth}
+            tabIndex={0}
+            title="Drag to resize the builder profile panel"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+              const grid = event.currentTarget.closest(".pin-chat-grid");
+              const bounds = grid?.getBoundingClientRect();
+              if (!bounds) return;
+              setProfileWidth(Math.max(190, Math.min(360, Math.round(bounds.right - event.clientX))));
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft") { event.preventDefault(); setProfileWidth((width) => Math.min(360, width + 8)); }
+              if (event.key === "ArrowRight") { event.preventDefault(); setProfileWidth((width) => Math.max(190, width - 8)); }
+            }}
+          />}
           {!shown && !info && activeConversation?.type === "direct" && (() => {
             const other = (members[activeConversation.id] || []).find((p) => p.id !== user?.id);
             return other ? <aside className="dc-side profile">

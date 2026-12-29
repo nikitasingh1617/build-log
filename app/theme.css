@@ -2648,80 +2648,149 @@ body { overflow-x: hidden; }
   .pin-chat .dc-chat-image-button { max-width: min(100%, 280px); }
 }
 
-/* PHOENIX FIX: Keep builder profile CTA visible on initial load */
-.pin-chat .dc-side.profile {
-  display: flex !important;
-  flex-direction: column !important;
-  min-height: 0;
-  overflow-y: auto;
+
+/* Phoenix interaction polish: compact confirmation, audio and profile controls. */
+.phoenix-dialog-backdrop {
+  padding: 14px;
+  background: rgba(5, 7, 12, .28);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.phoenix-dialog {
+  width: min(350px, calc(100vw - 28px));
+  padding: 16px;
+  border-radius: 14px;
+  box-shadow: 0 16px 44px rgba(0,0,0,.22);
+}
+.phoenix-dialog-mark { width: 30px; height: 30px; border-radius: 9px; }
+.phoenix-dialog-copy h2 { margin: 10px 0 4px; font-size: 15px; }
+.phoenix-dialog-copy p { font-size: 12px; line-height: 1.5; }
+.phoenix-dialog-actions { gap: 7px; margin-top: 16px; }
+.phoenix-dialog-actions button {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
-.pin-chat .dc-side.profile .dc-banner {
-  flex: 0 0 100px !important;
+/* Compact, readable voice messages with explicit duration and speed control. */
+.phoenix-voice-player {
+  width: min(100%, 350px);
+  min-height: 52px;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 12px;
 }
-
-.pin-chat .dc-side.profile .dc-face.big {
-  width: 78px !important;
-  height: 78px !important;
-  margin-top: -42px !important;
-  margin-bottom: 9px !important;
+.phoenix-voice-play {
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
 }
-
-.pin-chat .dc-side.profile .dc-profile-identity {
-  padding: 0 16px 13px !important;
-}
-
-.pin-chat .dc-side.profile .dc-profile-identity h3 {
-  font-size: 20px !important;
-}
-
-.pin-chat .dc-side.profile .dc-profile-meta {
-  display: flex !important;
-  flex-direction: column !important;
-  flex: 1 0 auto !important;
-  min-height: 0;
-  gap: 12px !important;
-  padding: 14px 16px 18px !important;
-}
-
-.pin-chat .dc-side.profile .dc-profile-meta section {
+.phoenix-voice-play svg { width: 14px; height: 14px; }
+.phoenix-voice-track { gap: 1px; }
+.phoenix-voice-wave { height: 22px; min-height: 22px; gap: 2px; }
+.phoenix-voice-wave i { width: 2px; min-width: 2px; max-height: 20px; }
+.phoenix-voice-meta { font-size: 9px; }
+.phoenix-voice-side-controls {
+  display: flex;
   flex: 0 0 auto;
-  padding: 12px 14px !important;
-  gap: 6px !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 38px;
 }
-
-.pin-chat .dc-side.profile .dc-profile-full {
-  display: flex !important;
-  position: relative !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  flex: 0 0 auto !important;
-  width: 100% !important;
-  min-height: 48px !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 9px !important;
-  margin: 4px 0 0 !important;
-  padding: 12px 14px !important;
-  border: 1px solid rgb(88 101 242 / 45%) !important;
-  border-radius: 13px !important;
-  background: linear-gradient(115deg, #5865f2, #4655d4) !important;
-  color: #ffffff !important;
-  font-size: 13px !important;
-  font-weight: 800 !important;
-  text-align: center !important;
-  text-decoration: none !important;
-  box-shadow: 0 8px 22px rgb(88 101 242 / 22%) !important;
+.phoenix-voice-duration {
+  color: var(--dash-muted);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.phoenix-voice-speed {
+  min-width: 34px;
+  height: 21px;
+  padding: 0 5px;
+  border: 1px solid rgb(116 130 255 / .3);
+  border-radius: 6px;
+  background: rgb(88 101 242 / .12);
+  color: #8995ff;
+  font-size: 9px;
+  font-weight: 850;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
 }
-
-.pin-chat .dc-side.profile .dc-profile-full span,
-.pin-chat .dc-side.profile .dc-profile-full svg {
-  color: #ffffff !important;
+.phoenix-voice-speed:hover { background: rgb(88 101 242 / .22); }
+html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
+@media (max-width: 640px) {
+  .phoenix-voice-player { width: min(100%, 330px); min-height: 48px; padding: 6px 8px; gap: 7px; }
+  .phoenix-voice-play { width: 30px; height: 30px; flex-basis: 30px; }
 }
 
-.pin-chat .dc-side.profile .dc-profile-full:hover {
-  background: linear-gradient(115deg, #7180ff, #5865f2) !important;
-  transform: translateY(-1px);
+/* Keep control labels on one line across the messaging surface. */
+.pin-chat button,
+.pin-chat .dc-profile-full,
+.pin-chat .pin-pane-actions a,
+.pin-chat .pin-pane-actions button {
+  white-space: nowrap;
 }
+.pin-chat .dc-profile-full {
+  min-height: 34px;
+  height: 34px;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: 9px;
+  font-size: 10px;
+  line-height: 1;
+}
+.pin-chat .dc-profile-full > span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pin-chat .dc-profile-full svg { width: 13px; height: 13px; flex: 0 0 auto; }
 
+/* Direct-chat builder profile width can be adjusted from its left edge. */
+@media (min-width: 1024px) {
+  .pin-chat .pin-chat-grid.has-side {
+    grid-template-columns: minmax(205px, 224px) minmax(0, 1fr) minmax(190px, var(--profile-width, 236px)) !important;
+  }
+  .pin-chat .dc-profile-resizer {
+    position: absolute;
+    z-index: 30;
+    top: 0;
+    right: calc(var(--profile-width, 236px) - 5px);
+    bottom: 0;
+    width: 10px;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+  .pin-chat .dc-profile-resizer::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 4px;
+    height: 46px;
+    transform: translateY(-50%);
+    border: 1px solid var(--dash-border-strong, var(--dash-border));
+    border-radius: 8px;
+    background: var(--dash-panel-2, #777);
+    box-shadow: 0 1px 5px rgba(0,0,0,.16);
+    transition: background .15s, height .15s;
+  }
+  .pin-chat .dc-profile-resizer:hover::before,
+  .pin-chat .dc-profile-resizer:focus-visible::before {
+    height: 64px;
+    background: var(--pin-gold, #d5a45d);
+  }
+}
+@media (max-width: 1023px) {
+  .pin-chat .dc-profile-resizer { display: none; }
+}
