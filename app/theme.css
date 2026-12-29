@@ -3072,3 +3072,159 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
   border-color: var(--pin-gold);
   color: var(--pin-gold-soft);
 }
+
+
+/* Draggable conversation-list width handle. This is a grab rail, not a button. */
+@media (min-width: 1024px) {
+  .pin-chat .dc-list-resizer {
+    position: absolute;
+    z-index: 35;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--list-width, 280px) - 5px);
+    width: 10px;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+    display: block;
+  }
+  .pin-chat .dc-list-resizer::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 4px;
+    height: 46px;
+    transform: translateY(-50%);
+    border: 1px solid var(--dash-border-strong, var(--dash-border));
+    border-radius: 8px;
+    background: var(--dash-panel-2, #777);
+    box-shadow: 0 1px 5px rgba(0,0,0,.16);
+    transition: background .15s, height .15s, width .15s;
+  }
+  .pin-chat .dc-list-resizer:hover::before,
+  .pin-chat .dc-list-resizer:focus-visible::before {
+    height: 64px;
+    width: 5px;
+    background: var(--pin-gold, #d5a45d);
+  }
+}
+@media (max-width: 1023px) {
+  .pin-chat .dc-list-resizer { display: none; }
+}
+
+
+/* Builder profile cards adapt cleanly to every manually resized panel width. */
+.pin-chat .dc-side.profile {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+.pin-chat .dc-side.profile > * { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.pin-chat .dc-side.profile .dc-profile-identity {
+  min-width: 0;
+  padding-left: clamp(12px, 1.1vw, 20px);
+  padding-right: clamp(12px, 1.1vw, 20px);
+}
+.pin-chat .dc-profile-identity h3,
+.pin-chat .dc-profile-identity p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pin-chat .dc-side.profile .dc-profile-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  width: 100%;
+  min-width: 0;
+  padding: 12px clamp(9px, 1vw, 15px) 16px;
+  gap: 10px;
+}
+.pin-chat .dc-side.profile .dc-profile-meta section {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(10px, .9vw, 15px);
+  box-sizing: border-box;
+}
+.pin-chat .dc-side.profile .dc-profile-meta section > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.pin-chat .dc-side.profile .dc-profile-social > a {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 14px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  gap: 7px;
+  padding: 8px 9px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dash-panel-2, var(--dash-bg)) 86%, transparent);
+}
+.pin-chat .dc-side.profile .dc-profile-social > a > span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.pin-chat .dc-side.profile .dc-profile-social > a svg {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+.pin-chat .dc-side.profile .dc-profile-full {
+  display: flex !important;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 38px;
+  height: 38px;
+  margin: 0;
+  padding: 0 9px;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid #4655d4 !important;
+  border-radius: 10px;
+  background: #5865f2 !important;
+  color: #fff !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  box-shadow: 0 5px 14px rgb(88 101 242 / .22);
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 1;
+  text-decoration: none;
+}
+.pin-chat .dc-side.profile .dc-profile-full > span {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff !important;
+}
+.pin-chat .dc-side.profile .dc-profile-full svg {
+  flex: 0 0 13px;
+  width: 13px;
+  height: 13px;
+  color: #fff !important;
+}
+.pin-chat .dc-side.profile .dc-profile-full:hover {
+  background: #4655d4 !important;
+  border-color: #4655d4 !important;
+  color: #fff !important;
+  opacity: 1 !important;
+}
+@media (min-width: 1024px) {
+  .pin-chat .pin-chat-grid.has-side:not(.has-project) > .dc-side.profile {
+    min-width: 0;
+    overflow-y: auto;
+  }
+}

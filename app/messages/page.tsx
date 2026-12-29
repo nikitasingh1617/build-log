@@ -1263,6 +1263,33 @@ export default function MessagesPage() {
             </div>
           </aside>
 
+          {!shown && <div
+            className="dc-list-resizer"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize conversation list"
+            aria-valuemin={200}
+            aria-valuemax={420}
+            aria-valuenow={listWidth}
+            tabIndex={0}
+            title="Drag to resize the conversation list"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={(event) => {
+              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+              const grid = event.currentTarget.closest(".pin-chat-grid");
+              const bounds = grid?.getBoundingClientRect();
+              if (!bounds) return;
+              setListWidth(Math.max(200, Math.min(420, Math.round(event.clientX - bounds.left))));
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft") { event.preventDefault(); setListWidth((width) => Math.max(200, width - 8)); }
+              if (event.key === "ArrowRight") { event.preventDefault(); setListWidth((width) => Math.min(420, width + 8)); }
+            }}
+          />}
+
           <div className="pin-chat-col flex min-h-[560px] flex-col">
             {activeConversation && user && (
               <ChatMenu key={activeConversation.id} supabase={supabase} chat={activeConversation} userId={user.id} people={profiles} onDone={async (close) => {
