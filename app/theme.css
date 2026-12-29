@@ -3228,3 +3228,69 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
     overflow-y: auto;
   }
 }
+
+
+/* Header actions: reserve a real lane for Options and let the title/actions reflow. */
+.pin-chat .pin-chat-col > div:has(> .dc-hash) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 8px;
+  min-width: 0;
+  padding: 12px 132px 12px 16px !important;
+}
+.pin-chat .pin-chat-col > div:has(> .dc-hash) > .dc-hash {
+  flex: 0 0 40px;
+}
+.pin-chat .pin-chat-col > div:has(> .dc-hash) > .min-w-0 {
+  flex: 1 1 110px;
+  min-width: 90px;
+  max-width: 100%;
+}
+.pin-chat .pin-chat-col > div:has(> .dc-hash) > .dc-info {
+  flex: 0 0 auto;
+  min-width: 66px;
+  min-height: 36px;
+  margin-left: 0;
+  padding: 0 10px;
+}
+.pin-chat .pin-chat-col > div:has(> .dc-hash) > a[aria-label="View project"] {
+  flex: 0 0 auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 10px;
+}
+.pin-chat .pin-menu {
+  right: 14px;
+  top: 12px;
+}
+.pin-chat .pin-menu summary {
+  min-width: 82px;
+  min-height: 36px;
+  padding: 0 11px;
+}
+@media (max-width: 760px) {
+  .pin-chat .pin-chat-col > div:has(> .dc-hash) {
+    column-gap: 7px;
+    padding: 10px 112px 10px 12px !important;
+  }
+  .pin-chat .pin-chat-col > div:has(> .dc-hash) > .min-w-0 {
+    flex-basis: 95px;
+    min-width: 72px;
+  }
+  .pin-chat .pin-chat-col > div:has(> .dc-hash) > .dc-info {
+    min-width: 58px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  .pin-chat .pin-chat-col a[aria-label="View project"] {
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  .pin-chat .pin-chat-col a[aria-label="View project"] .dc-wide {
+    display: none;
+  }
+  .pin-chat .pin-menu { right: 10px; top: 10px; }
+  .pin-chat .pin-menu summary { min-width: 72px; padding: 0 8px; font-size: 11px; }
+}
