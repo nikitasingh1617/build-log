@@ -1487,3 +1487,22 @@ html[data-theme="light"] .phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
   .phoenix-call-incoming-actions{gap:7px!important}
   .phoenix-call-incoming-actions button{width:40px!important;height:40px!important}
 }
+
+/* Screen sharing: one dominant presentation surface, participant thumbnails in a rail. */
+.phoenix-call-stage.is-sharing{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:12px!important;padding:14px!important;min-height:0!important;overflow:hidden!important}
+.phoenix-call-screen-stage{position:relative;display:flex;flex:1 1 auto;align-items:center;justify-content:center;min-height:0;width:100%;overflow:hidden;border-radius:14px;background:#050609}
+.phoenix-call-screen-stage .phoenix-call-media-tile{flex:1 1 auto!important;width:100%!important;max-width:100%!important;height:100%!important;min-height:0!important;border-radius:14px!important;background:#050609!important}
+.phoenix-call-screen-stage .phoenix-call-media-tile video{width:100%!important;height:100%!important;object-fit:contain!important;transform:none!important}
+.phoenix-call-participant-rail{display:flex;flex:0 0 auto;gap:9px;width:100%;height:clamp(76px,15vh,118px);overflow-x:auto;overflow-y:hidden;align-items:stretch;padding:1px 0 4px;scrollbar-width:thin}
+.phoenix-call-participant-rail .phoenix-call-media-tile{position:relative!important;flex:0 0 clamp(104px,17vw,164px)!important;width:clamp(104px,17vw,164px)!important;max-width:none!important;height:100%!important;min-height:0!important;border-radius:11px!important}
+.phoenix-call-participant-rail .phoenix-call-media-tile video{width:100%!important;height:100%!important;min-height:0!important;object-fit:cover!important}
+.phoenix-call-participant-rail .phoenix-call-media-avatar{max-width:100%}
+.phoenix-call-participant-rail .phoenix-call-media-name{left:7px!important;bottom:7px!important;padding:4px 7px!important;font-size:10px!important}
+.phoenix-call-window:not(.is-expanded) .phoenix-call-stage.is-sharing{height:clamp(260px,48vh,430px)!important;max-height:430px!important}
+.phoenix-call-window.is-expanded .phoenix-call-stage.is-sharing{height:calc(100dvh - 150px)!important;max-height:none!important}
+.phoenix-call-window.is-expanded .phoenix-call-screen-stage{min-height:0!important}
+@media(max-width:640px){.phoenix-call-stage.is-sharing{padding:8px!important;gap:8px!important}.phoenix-call-participant-rail{height:82px}.phoenix-call-participant-rail .phoenix-call-media-tile{flex-basis:112px!important;width:112px!important}.phoenix-call-window.is-expanded .phoenix-call-stage.is-sharing{height:calc(100dvh - 132px)!important}}
+.phoenix-call-share-status{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:100%;height:100%;min-height:180px;padding:24px;text-align:center;color:#e8eaf2;background:radial-gradient(ellipse at 50% 35%,#252b3c,#0a0c11 72%)}
+.phoenix-call-share-status svg{color:#9299ff}
+.phoenix-call-share-status strong{font-size:16px;font-weight:650}
+.phoenix-call-share-status span{max-width:340px;color:#9da4b4;font-size:12px}
