@@ -209,9 +209,17 @@ export default function Explore() {
   return (
     <main className="buildlog-home xp">
       <div className="xp-inner">
-        <header className="xp-head">
-          <div><h1>Explore</h1><p>See what the community is building, meet the people behind it, and join in.</p></div>
-          {submitLink}
+        <header className="xp-hero">
+          <div>
+            <span className="xp-eyebrow"><i /> Discover what the community is building</span>
+            <h1>Find your next <em>favorite build.</em></h1>
+            <p>Explore student projects, see what is gaining momentum, and meet the people behind them.</p>
+            <div className="xp-actions">{submitLink}<Link href="/leaderboard" className="xp-btn"><Trophy size={14} /> Leaderboard</Link></div>
+          </div>
+          <dl className="xp-stats">
+            {([["Projects", data?.projects.length], ["Builders", data?.people.length], ["Open tasks", data && !data.failed.has("tasks") ? data.tasks.length : undefined]] as const).map(([label, value]) =>
+              <div key={label}><dt>{label}</dt><dd>{value ?? "–"}</dd></div>)}
+          </dl>
         </header>
 
         <div className="xp-bar">

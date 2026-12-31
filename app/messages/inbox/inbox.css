@@ -327,3 +327,6 @@ html[data-theme="light"] .ibx-msg.is-mine>.ibx-msg-main>header strong{color:#8a6
   .ibx-send span{display:none}
 }
 @media(prefers-reduced-motion:reduce){.ibx,.ibx *{animation:none!important;transition:none!important}}
+
+/* Theme colours the root does not define. */
+html[data-theme="light"] :is(.ibx,.ibx-overlay,.ibx-lightbox){--dash-panel-2:#f0ece3;--dash-panel-3:#e9e3d7;--dash-border-strong:rgba(62,48,30,.24);--pin-red:#982b25;--pin-gold:#997536;--pin-gold-soft:#785b2b}

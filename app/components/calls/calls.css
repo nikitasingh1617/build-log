@@ -111,3 +111,9 @@
 .pin-notice-muted{margin-top:12px;display:grid;gap:6px}
 .pin-notice-muted h4{margin:0;font-size:12px;font-weight:700}
 .pin-notice-muted>div{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+
+/* These windows sit outside the dashboard wrapper, so the theme colours they need are set here.
+   Without this, the light theme fell back to dark fills behind dark icons. */
+:is(.pcall-window,.pcall-pill,.pcall-incoming,.pcall-ended,.pcall-note){--dash-panel-2:#191815;--dash-panel-3:#242219;--dash-border-strong:rgba(220,205,174,.22);--pin-red:#a92e27;--pin-gold:#c9a45b;--pin-gold-soft:#e0c88f}
+html[data-theme="light"] :is(.pcall-window,.pcall-pill,.pcall-incoming,.pcall-ended,.pcall-note){--dash-panel-2:#f0ece3;--dash-panel-3:#e9e3d7;--dash-border-strong:rgba(62,48,30,.24);--pin-red:#982b25;--pin-gold:#997536;--pin-gold-soft:#785b2b}
+html[data-theme="light"] :is(.pcall-window,.pcall-pill) button.is-off{color:#a92e27}
