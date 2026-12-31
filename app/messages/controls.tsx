@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useCallback, useEffect, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { useConfirm } from "@/app/components/ConfirmProvider";
@@ -27,6 +27,7 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
   const [onlyAdmins, setOnlyAdmins] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [muted, setMuted] = useState(false);
+  const [callMuted, setCallMuted] = useState(false);
   const [name, setName] = useState(chat.name || "");
   const [error, setError] = useState("");
   const other = members.find((m) => m.user_id !== userId)?.user_id;
@@ -40,8 +41,13 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
       supabase.from("blocks").select("blocked_id").eq("blocker_id", userId),
       supabase.from("conversation_reads").select("muted").eq("user_id", userId).eq("conversation_id", chat.id).maybeSingle(),
     ]);
-    setMuted(Boolean(readState.data?.muted));
     const rows = (m.data || []) as { user_id: string; role?: string }[];
+    const otherId = rows.find((member) => member.user_id !== userId)?.user_id;
+    const callMuteState = otherId
+      ? await supabase.from("phoenix_muted_callers").select("muted_user_id").eq("user_id", userId).eq("muted_user_id", otherId).maybeSingle()
+      : { data: null, error: null };
+    setMuted(Boolean(readState.data?.muted));
+    setCallMuted(Boolean(callMuteState.data));
     setMembers(rows);
     setOnlyAdmins(Boolean(c.data?.only_admins));
     setBlocked((b.data || []).some((x) => rows.some((r) => r.user_id === x.blocked_id)));
@@ -73,7 +79,7 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
             <span><input aria-label="Group name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} /><button type="button" onClick={() => act("rename", undefined, name)}>Rename</button></span>
             <label><input type="checkbox" checked={onlyAdmins} onChange={() => act("only_admins", undefined, String(!onlyAdmins))} /> Only admins can send messages</label>
             <select aria-label="Add member" value="" onChange={(e) => act("add", e.target.value)}>
-              <option value="">Add a member…</option>
+              <option value="">Add a memberâ€¦</option>
               {people.filter((p) => !members.some((m) => m.user_id === p.id)).map((p) => <option key={p.id} value={p.id}>{p.full_name || p.username}</option>)}
             </select>
           </>}
@@ -92,6 +98,14 @@ export function ChatMenu({ supabase, chat, userId, people, onDone }: {
           <button type="button" onClick={() => run(blocked
             ? supabase.from("blocks").delete().eq("blocker_id", userId).eq("blocked_id", other)
             : supabase.from("blocks").insert({ blocker_id: userId, blocked_id: other }))}>{blocked ? "Unblock" : "Block"} {label(other)}</button>
+        )}
+        {chat.type === "direct" && other && (
+          <button type="button" onClick={async () => {
+            const result = callMuted
+              ? await supabase.from("phoenix_muted_callers").delete().eq("user_id", userId).eq("muted_user_id", other)
+              : await supabase.from("phoenix_muted_callers").insert({ user_id: userId, muted_user_id: other });
+            if (!result.error) setCallMuted((value) => !value);
+          }}>{callMuted ? `Unmute calls from ${label(other)}` : `Mute calls from ${label(other)}`}</button>
         )}
         <button type="button" onClick={() => run(supabase.from("conversation_reads").upsert({ user_id: userId, conversation_id: chat.id, muted: !muted }, { onConflict: "user_id,conversation_id" }).select().single().then(({ error }) => {
           if (!error) setMuted((value) => !value);

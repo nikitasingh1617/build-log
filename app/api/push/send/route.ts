@@ -38,8 +38,12 @@ export async function POST(request: Request) {
   }
 
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", publicKey, privateKey);
+  const callRoom = notice.event_type === "call_incoming"
+    ? notice.href?.match(/[?&]incomingCall=([0-9a-f-]{36})/i)?.[1]
+    : null;
   const payload = JSON.stringify({
     id: notice.id,
+    tag: callRoom ? `phoenix-call-${callRoom}` : `phoenix-${notice.id}`,
     title: notice.title,
     body: notice.body,
     href: notice.href,

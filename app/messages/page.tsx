@@ -145,6 +145,7 @@ export default function MessagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState("idle");
+  const [blockedPeer, setBlockedPeer] = useState(false);
 
   useEffect(() => {
     if (!recording || recordingPaused) return;
@@ -417,6 +418,22 @@ export default function MessagesPage() {
       alive = false;
     };
   }, [supabase, router, loadData]);
+
+  // Keep the direct-message composer in sync with the authoritative block row.
+  // A blocked chat remains readable, but sends and collaboration shares are disabled.
+  useEffect(() => {
+    let active = true;
+    const other = activeConversation?.type === "direct"
+      ? (members[activeConversation.id] || []).find((person) => person.id !== user?.id)
+      : null;
+    if (!user?.id || !other?.id) { setBlockedPeer(false); return; }
+    void supabase.from("blocks").select("blocked_id")
+      .eq("blocker_id", user.id).eq("blocked_id", other.id).maybeSingle()
+      .then(({ data, error: blockError }) => {
+        if (active) setBlockedPeer(!blockError && Boolean(data));
+      });
+    return () => { active = false; };
+  }, [activeConversation?.id, activeConversation?.type, members, user?.id, version, supabase]);
 
   // Subscribe to messages in the currently open conversation.
   // The initial fetch runs after the subscription is created so new messages
@@ -914,7 +931,7 @@ export default function MessagesPage() {
       !user ||
       !activeConversation ||
       (!draft.trim() && !queuedAttachments.length && !voiceDraft) ||
-      sending
+      blockedPeer || sending
     ) {
       return;
     }
@@ -1491,7 +1508,14 @@ export default function MessagesPage() {
             </div>
 
             {activeConversation && <>
-            <ShareProject projects={projects} disabled={!activeConversation || !user} onShare={async (content) => {
+            {blockedPeer && activeConversation?.type === "direct" && <div className="dc-blocked-notice" role="status"><span>Messaging is paused because you blocked this person.</span><button type="button" onClick={async () => {
+              const other = (members[activeConversation.id] || []).find((person) => person.id !== user?.id);
+              if (!other || !user) return;
+              const { error: unblockError } = await supabase.from("blocks").delete().eq("blocker_id", user.id).eq("blocked_id", other.id);
+              if (unblockError) setError(unblockError.message);
+              else { setBlockedPeer(false); setVersion((current) => current + 1); }
+            }}>Unblock to message</button></div>}
+            <ShareProject projects={projects} disabled={!activeConversation || !user || blockedPeer} onShare={async (content) => {
               if (!user || !activeConversation) return;
               const { error: shareError } = await supabase.from("messages").insert({ conversation_id: activeConversation.id, sender_id: user.id, content });
               if (shareError) setError(shareError.message);
@@ -1508,8 +1532,8 @@ export default function MessagesPage() {
               <div className="dc-composer">
                 <div className="dc-composer-tools">
                   <div className="flex items-center gap-1">
-                    <label title="Attach a file" aria-label="Attach a file" className="dc-tool-button grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,video/*,.pdf,.txt,audio/*" disabled={uploading || recording || !!voiceDraft || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
-                    <button type="button" title={recording ? "Finish recording" : "Record voice message"} aria-label={recording ? "Finish recording" : "Record voice message"} aria-pressed={recording} disabled={uploading || !!voiceDraft} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`dc-tool-button grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300 ring-1 ring-red-400/40" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
+                    <label title="Attach a file" aria-label="Attach a file" className="dc-tool-button grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-white/5">＋<input type="file" className="sr-only" accept="image/*,video/*,.pdf,.txt,audio/*" disabled={blockedPeer || uploading || recording || !!voiceDraft || queuedAttachments.length >= 5} onChange={(e) => { const file = e.target.files?.[0]; if (file) void uploadAttachment(file); e.currentTarget.value = ""; }} /></label>
+                    <button type="button" title={recording ? "Finish recording" : "Record voice message"} aria-label={recording ? "Finish recording" : "Record voice message"} aria-pressed={recording} disabled={blockedPeer || uploading || !!voiceDraft} onClick={() => recording ? stopVoiceNote() : void startVoiceNote()} className={`dc-tool-button grid h-9 w-9 place-items-center rounded-lg text-sm ${recording ? "bg-red-500/15 text-red-300 ring-1 ring-red-400/40" : "text-slate-400 hover:bg-white/5"}`}>{recording ? "■" : "🎙"}</button>
                     <span className="ml-1 text-[11px] text-slate-500">{uploading ? "Uploading…" : recording ? `${recordingPaused ? "Paused" : "Recording"} · ${formatRecordingTime(recordingSeconds)}` : voiceDraft ? "Voice message ready to send" : queuedAttachments.length ? `${queuedAttachments.length} attachment(s) ready` : "Attach or record"}</span>
                   </div>
                   <div className="flex items-center gap-1" aria-label="Message formatting">
@@ -1557,7 +1581,7 @@ export default function MessagesPage() {
                       e.currentTarget.form?.requestSubmit();
                     }
                   }}
-                  disabled={!activeConversation}
+                  disabled={!activeConversation || blockedPeer}
                   rows={1}
                   maxLength={5000}
                   placeholder={
@@ -1571,7 +1595,7 @@ export default function MessagesPage() {
                 <button
                   type="submit"
                   disabled={
-                    !activeConversation || (!draft.trim() && !queuedAttachments.length && !voiceDraft) || sending || uploading
+                    !activeConversation || blockedPeer || (!draft.trim() && !queuedAttachments.length && !voiceDraft) || sending || uploading
                   }
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#5865f2] text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
                   aria-label="Send message"

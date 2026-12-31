@@ -187,7 +187,7 @@ self.addEventListener("push", event => {
     await self.registration.showNotification(data.title || "Phoenix update", {
       body: data.body || "You have a new Phoenix notification.",
       icon: "/phoenix-mark.webp",
-      tag: `phoenix-${data.id || "update"}`,
+      tag: data.tag || `phoenix-${data.id || "update"}`,
       silent: Boolean(data.silent),
       data: { href: data.href || "/notifications" },
       actions: Array.isArray(data.actions) ? data.actions.slice(0, 2) : []

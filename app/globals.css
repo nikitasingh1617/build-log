@@ -1583,3 +1583,54 @@ html[data-theme="light"] .phoenix-arcade-v2 .phoenix-arcade-v2-hero-copy > p {
   .phoenix-call-stage.is-sharing .phoenix-call-participant-rail{flex-basis:88px!important;height:88px!important;min-height:88px!important;max-height:88px!important}
   .phoenix-call-stage.is-sharing .phoenix-call-participant-rail>.phoenix-call-media-tile{flex-basis:124px!important;width:124px!important;min-width:124px!important;max-width:124px!important;height:88px!important;min-height:88px!important;max-height:88px!important}
 }
+
+/* Phoenix communication workspace refinements */
+.pin-chat .pin-chat-wrap{max-width:1600px;padding-inline:clamp(10px,1.8vw,28px)}
+.pin-chat .pin-chat-grid{border-color:color-mix(in srgb,var(--dash-border) 78%,#d97706 22%);background:var(--dash-panel);box-shadow:0 22px 70px rgba(0,0,0,.16)}
+.pin-chat .pin-chat-side{background:color-mix(in srgb,var(--dash-panel) 94%,#d97706 6%)}
+.pin-chat .pin-chat-col{background:var(--dash-panel)}
+.pin-chat .pin-chat-log{scrollbar-gutter:stable}
+.pin-chat .pin-chat-log [data-testid="message"]{animation:phoenix-message-in .18s ease-out both}
+@keyframes phoenix-message-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.pin-chat button:focus-visible,.pin-chat a:focus-visible,.phoenix-call-window button:focus-visible,.phoenix-call-incoming button:focus-visible{outline:2px solid #f59e0b;outline-offset:3px}
+.phoenix-call-window{width:min(520px,calc(100vw - 28px));border-color:rgba(245,158,11,.26);backdrop-filter:blur(18px)}
+.phoenix-call-window-head{background:color-mix(in srgb,var(--dash-panel) 90%,#f59e0b 10%)}
+.phoenix-call-stage.is-video{display:flex;min-height:300px;max-height:560px;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:10px}
+.phoenix-call-stage.is-video .phoenix-call-local-video,.phoenix-call-stage.is-video .phoenix-call-remote{flex:1 1 44%;min-width:150px;min-height:190px}
+.phoenix-call-stage.is-video .phoenix-call-remote video{min-height:190px;max-height:440px}
+.phoenix-call-screen-stage{position:absolute;z-index:2;inset:10px;width:calc(100% - 20px)!important;height:calc(100% - 20px)!important;min-height:0!important;max-height:none!important;object-fit:contain!important;border:1px solid rgba(255,255,255,.18);background:#070910;box-shadow:0 12px 36px rgba(0,0,0,.42)}
+.phoenix-call-local-video{position:relative}
+.phoenix-call-remote{overflow:hidden;border-radius:13px}
+.phoenix-call-remote .phoenix-call-screen-stage{z-index:3}
+@media(max-width:640px){.phoenix-call-window{width:calc(100vw - 20px)}.phoenix-call-stage.is-video{min-height:240px}.phoenix-call-stage.is-video .phoenix-call-local-video,.phoenix-call-stage.is-video .phoenix-call-remote{min-height:150px}}
+.phoenix-call-devices{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 12px 13px}
+.phoenix-call-devices label{display:grid;gap:4px;color:var(--dash-muted);font-size:10px;font-weight:700}
+.phoenix-call-devices select{max-width:145px;border:1px solid var(--dash-border);border-radius:8px;background:var(--dash-card,var(--dash-panel));color:var(--dash-text);padding:6px 8px;font-size:11px;min-width:0}
+.phoenix-call-screen-stage{position:relative!important;z-index:2;flex:1 1 100%;width:100%!important;height:auto!important;min-height:260px!important;max-height:460px!important;object-fit:contain!important;border:1px solid rgba(255,255,255,.18);background:#070910;box-shadow:0 12px 36px rgba(0,0,0,.42)}
+.phoenix-call-remote{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+.phoenix-call-remote>video:not(.phoenix-call-screen-stage){flex:1 1 100%;width:100%}
+.phoenix-call-remote .phoenix-call-screen-stage{flex-basis:100%}
+.phoenix-call-local-avatar{flex:1 1 44%;min-width:150px;min-height:190px;display:grid;align-content:center;justify-items:center;gap:8px;font-size:42px}
+.phoenix-call-local-avatar small,.phoenix-call-audio-avatar small{display:block;color:#d1d5db;font-size:10px;font-weight:600}
+.phoenix-call-window-head{cursor:grab;touch-action:none;user-select:none}
+.phoenix-call-window-head:active{cursor:grabbing}
+.phoenix-call-window-head button{touch-action:manipulation}
+.phoenix-call-window.is-expanded{inset:3vh 3vw;width:auto;max-width:none;max-height:94vh;border-radius:22px}
+.phoenix-call-window.is-expanded .phoenix-call-stage{flex:1;min-height:0;max-height:none}
+.phoenix-call-window.is-expanded .phoenix-call-stage.is-video .phoenix-call-screen-stage{max-height:calc(90vh - 180px)!important}
+.dc-blocked-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 16px 0;padding:10px 12px;border:1px solid rgba(220,53,69,.25);border-radius:12px;background:rgba(220,53,69,.07);color:var(--dash-muted);font-size:11px}
+.dc-blocked-notice button{flex:none;border:1px solid rgba(245,158,11,.3);border-radius:8px;padding:6px 9px;color:#f59e0b;font-size:11px;font-weight:700}
+
+/* Phoenix calling surfaces: premium glass treatment, accessible motion and a clear stage hierarchy. */
+.phoenix-call-incoming { background:rgba(7,10,18,.68); backdrop-filter:blur(14px) saturate(1.2); }
+.phoenix-call-incoming-card { position:relative; overflow:hidden; border-color:rgba(249,115,22,.24); background:linear-gradient(160deg,color-mix(in srgb,var(--dash-panel) 92%,#f97316 8%),var(--dash-panel)); box-shadow:0 30px 100px rgba(0,0,0,.48),0 0 0 1px rgba(255,255,255,.025) inset; }
+.phoenix-call-incoming-card:before { content:""; position:absolute; inset:0 0 auto; height:3px; background:linear-gradient(90deg,transparent,#f97316,#fb923c,transparent); }
+.phoenix-call-eyebrow { color:#fb923c; }
+.phoenix-call-window { border-color:rgba(249,115,22,.28); box-shadow:0 28px 90px rgba(0,0,0,.42),0 0 0 1px rgba(255,255,255,.025) inset; backdrop-filter:blur(22px) saturate(1.15); }
+.phoenix-call-window-head { background:color-mix(in srgb,var(--dash-panel) 88%,#f97316 12%); }
+.phoenix-call-window-actions button:hover,.phoenix-call-controls button:hover { border-color:rgba(249,115,22,.42); background:rgba(249,115,22,.12); transform:translateY(-1px); }
+.phoenix-call-stage { background:radial-gradient(ellipse at 50% 0%,#30304e 0%,#171927 55%,#0b0e17 100%); }
+.phoenix-call-controls { padding:15px; background:color-mix(in srgb,var(--dash-panel) 92%,#000 8%); }
+.phoenix-call-controls button { transition:transform .16s ease,background .16s ease,border-color .16s ease; }
+.phoenix-call-controls .phoenix-call-hangup { background:linear-gradient(135deg,#f05252,#c81e3a)!important; box-shadow:0 7px 20px rgba(220,53,69,.22); }
+@media(prefers-reduced-motion:reduce){.phoenix-call-controls button,.phoenix-call-window-actions button{transition:none}}

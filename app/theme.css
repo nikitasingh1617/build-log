@@ -3711,3 +3711,59 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
   .pin-chat .dc-header-actions .dc-info,
   .pin-chat .dc-header-action-row > .pin-menu > summary { padding-inline: 6px !important; }
 }
+
+/* Phoenix Inbox — unified workspace finish (preserves the existing Supabase-backed interactions). */
+.pin-chat {
+  --phoenix-ember: #f97316;
+  --phoenix-ember-soft: color-mix(in srgb, #f97316 13%, transparent);
+  --phoenix-surface: color-mix(in srgb, var(--dash-panel) 94%, #fff 6%);
+  --phoenix-line: color-mix(in srgb, var(--dash-border) 78%, transparent);
+  background: var(--dash-bg);
+}
+.pin-chat .pin-chat-wrap { max-width: 1840px; padding: clamp(10px,1.25vw,20px); }
+.pin-chat .pin-chat-grid {
+  height: calc(100dvh - var(--chat-top, 0px) - clamp(20px,2.5vw,40px));
+  min-height: 520px; overflow: hidden; border: 1px solid var(--phoenix-line);
+  border-radius: 20px; background: var(--phoenix-surface);
+  box-shadow: 0 18px 60px rgb(0 0 0 / .16), 0 1px 0 rgb(255 255 255 / .035) inset;
+}
+.pin-chat .pin-chat-grid.has-side { grid-template-columns: minmax(248px,286px) minmax(360px,1fr) minmax(230px,270px); }
+.pin-chat .pin-chat-side { background: color-mix(in srgb,var(--dash-panel) 96%,#0b0c12 4%); border-right:1px solid var(--phoenix-line); }
+.pin-chat .pin-chat-side > div:first-child { padding:20px 18px 16px; }
+.pin-chat .pin-chat-side .pin-list { margin:8px 10px; }
+.pin-chat .pin-chat-side .pin-list > button { min-height:42px; border-radius:10px; transition:background .16s ease, transform .16s ease; }
+.pin-chat .pin-chat-side .pin-list > button:hover { transform:translateX(2px); }
+.pin-chat .pin-chat-side .pin-list > button.selected { background:var(--phoenix-ember-soft); box-shadow:inset 2px 0 #f97316; }
+.pin-chat .pin-chat-col { background:var(--dash-panel); }
+.pin-chat .pin-chat-col > div:has(> .dc-hash) { min-height:74px; padding:14px 20px; background:color-mix(in srgb,var(--dash-panel) 92%,#fff 8%); border-bottom:1px solid var(--phoenix-line); }
+.pin-chat .dc-hash { border:1px solid rgb(249 115 22 / .17); box-shadow:0 4px 14px rgb(249 115 22 / .08); }
+.pin-chat .dc-header-actions { gap:8px; }
+.pin-chat .dc-call-actions button { width:36px;height:36px;border-radius:11px;border-color:var(--phoenix-line); }
+.pin-chat .dc-call-actions button:first-child:hover { color:#22c55e; border-color:rgb(34 197 94 / .4); background:rgb(34 197 94 / .1); }
+.pin-chat .dc-call-actions button:nth-child(2):hover { color:#fb923c; border-color:rgb(249 115 22 / .4); background:var(--phoenix-ember-soft); }
+.pin-chat .dc-info { border-radius:10px; background:color-mix(in srgb,var(--dash-panel) 80%,#fff 20%); }
+.pin-chat .dc-info[aria-pressed="true"] { border-color:rgb(249 115 22 / .38); background:var(--phoenix-ember-soft); color:#fb923c; }
+.pin-chat .pin-chat-log { scroll-behavior:smooth; padding:16px 0 24px; }
+.pin-chat .pin-chat-log > .dc-msg { grid-template-columns:64px minmax(0,1fr); padding:5px 18px 5px 0; margin-top:10px; border-radius:0 10px 10px 0; transition:background .14s ease; }
+.pin-chat .pin-chat-log > .dc-msg:hover { background:color-mix(in srgb,var(--dash-text) 4%,transparent); }
+.pin-chat .dc-face { width:38px;height:38px;border:1px solid rgb(255 255 255 / .08); box-shadow:0 2px 8px rgb(0 0 0 / .12); }
+.pin-chat .dc-text time { opacity:.78; }
+.pin-chat .dc-composer { padding:10px; border-radius:14px; background:color-mix(in srgb,var(--dash-panel) 82%,#fff 18%); border-color:var(--phoenix-line); box-shadow:0 6px 24px rgb(0 0 0 / .07); }
+.pin-chat .dc-composer:focus-within { border-color:rgb(249 115 22 / .48); box-shadow:0 0 0 3px rgb(249 115 22 / .08),0 6px 24px rgb(0 0 0 / .07); }
+.pin-chat .dc-composer textarea { line-height:1.5; }
+.pin-chat .dc-composer button[type="submit"] { border-radius:11px; background:linear-gradient(135deg,#fb923c,#ea580c); color:#fff; box-shadow:0 5px 14px rgb(234 88 12 / .2); }
+.pin-chat .dc-side { background:color-mix(in srgb,var(--dash-panel) 93%,#fff 7%); border-left:1px solid var(--phoenix-line); }
+.pin-chat .dc-side-head { padding:20px 16px 10px; }
+.pin-chat .dc-side-head strong { font-size:13px; letter-spacing:.01em; }
+.pin-chat .dc-side .pin-details section,.pin-chat .dc-details-content section { border:1px solid var(--phoenix-line); border-radius:13px; background:color-mix(in srgb,var(--dash-panel) 84%,#fff 16%); }
+.pin-chat .dc-side .pin-details section { padding:14px; }
+.pin-chat .dc-details-person { padding:8px 0; }
+.pin-chat .dc-details-avatar { border:1px solid var(--phoenix-line); }
+.pin-chat .dc-pinned-compact { border:1px solid rgb(249 115 22 / .18); border-radius:12px; background:var(--phoenix-ember-soft); }
+.pin-chat .dc-pinned-toggle { min-height:38px; }
+.pin-chat .dc-message-action-popover { border:1px solid var(--phoenix-line); border-radius:12px; box-shadow:0 14px 42px rgb(0 0 0 / .2); backdrop-filter:blur(16px); }
+.pin-chat :is(button,a,input,textarea,select):focus-visible { outline:2px solid #fb923c; outline-offset:3px; }
+@media (min-width:1500px) { .pin-chat .pin-chat-grid.has-side { grid-template-columns:minmax(270px,310px) minmax(480px,1fr) minmax(250px,290px); } }
+@media (max-width:1279px) and (min-width:1024px) { .pin-chat .pin-chat-grid.has-side { grid-template-columns:minmax(230px,260px) minmax(0,1fr); } }
+@media (max-width:1023px) { .pin-chat .pin-chat-wrap { padding:0; } .pin-chat .pin-chat-grid { height:calc(100dvh - var(--chat-top,0px)); min-height:0; border-radius:0; border-left:0;border-right:0; } }
+@media (max-width:640px) { .pin-chat .pin-chat-grid { border-radius:0; } .pin-chat .pin-chat-col > div:has(> .dc-hash) { min-height:62px; padding:10px 12px; } .pin-chat .pin-chat-log > .dc-msg { grid-template-columns:52px minmax(0,1fr); padding-right:10px; } .pin-chat .dc-face { width:34px;height:34px;margin-left:10px; } }

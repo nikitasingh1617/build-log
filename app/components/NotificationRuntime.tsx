@@ -107,6 +107,9 @@ export default function NotificationRuntime() {
           filter: `recipient_id=eq.${user.id}`,
         }, async (payload) => {
           const notice = payload.new as Notice;
+          // Incoming calls are handled by the live ringing surface and the
+          // desktop push channel; never duplicate them as ordinary toast alerts.
+          if (notice.event_type === "call_incoming" || notice.event_type.startsWith("call_")) return;
 
           // Already reading this chat: mark it seen instead of alerting.
           const openChat = document.documentElement.dataset.activeChat;
