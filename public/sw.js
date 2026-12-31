@@ -202,6 +202,15 @@ self.addEventListener("notificationclick", event => {
   if (target.origin !== self.location.origin) target = new URL("/notifications", self.location.origin);
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    // Answering a call must not reload a tab (it may already be in a call).
+    const callId = target.searchParams.get("incomingCall");
+    if (callId && windows.length) {
+      try {
+        await windows[0].focus();
+        windows[0].postMessage({ type: "phoenix-open-call", callId });
+        return;
+      } catch (_) {}
+    }
     for (const client of windows) {
       try {
         await client.focus();

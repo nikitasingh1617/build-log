@@ -11,7 +11,7 @@ export function useAlerts(userId?: string) {
     const db = createClient();
     const load = async () => {
       const [{ data }, { data: pref }] = await Promise.all([
-        db.from("notifications").select("event_type").eq("recipient_id", userId).neq("event_type", "message_received").is("read_at", null).is("dismissed_at", null).limit(100),
+        db.from("notifications").select("event_type").eq("recipient_id", userId).neq("event_type", "message_received").neq("event_type", "call_incoming").is("read_at", null).is("dismissed_at", null).limit(100),
         db.from("notification_preferences").select("enabled_categories,in_app_enabled").eq("user_id", userId).maybeSingle(),
       ]);
       const on = (pref?.enabled_categories || {}) as Record<string, boolean>;

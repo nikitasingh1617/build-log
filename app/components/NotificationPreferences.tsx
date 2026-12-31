@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import {
   Bell, BellRing, Check, Clock3, FolderKanban, GitPullRequest,
   MessageCircle, Megaphone, Monitor, Moon, Save, Sparkles, Volume2,
-  Users, type LucideIcon,
+  Users, PhoneCall, type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { syncPush } from "@/lib/push-client";
@@ -25,13 +25,14 @@ type Prefs = {
   sound_enabled: boolean;
   call_desktop_enabled: boolean;
   call_in_app_enabled: boolean;
+  call_sound_enabled: boolean;
   quiet_start: string;
   quiet_end: string;
 };
 const defaults: Prefs = {
   enabled_categories: Object.fromEntries(categories.map(({ key }) => [key, true])),
   in_app_enabled: true, desktop_enabled: false, sound_enabled: true,
-  call_desktop_enabled: true, call_in_app_enabled: true,
+  call_desktop_enabled: true, call_in_app_enabled: true, call_sound_enabled: true,
   quiet_start: "", quiet_end: "",
 };
 
@@ -50,6 +51,7 @@ export default function NotificationPreferences() {
   const [saving, setSaving] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("default");
   const [dirty, setDirty] = useState(false);
+  const [muted, setMuted] = useState<{ id: string; name: string }[]>([]);
 
   useEffect(() => {
     if (typeof window !== "undefined") setPermission("Notification" in window ? Notification.permission : "unsupported");
@@ -60,7 +62,7 @@ export default function NotificationPreferences() {
       if (authError || !data.user) { setStatus("Sign in to manage notification preferences."); return; }
       setUserId(data.user.id);
       const { data: row, error } = await supabase.from("notification_preferences")
-        .select("enabled_categories,in_app_enabled,desktop_enabled,sound_enabled,call_desktop_enabled,call_in_app_enabled,quiet_start,quiet_end")
+        .select("*")
         .eq("user_id", data.user.id).maybeSingle();
       if (!alive) return;
       if (error) { setStatus(`Couldn't load preferences: ${error.message}`); return; }
@@ -71,10 +73,19 @@ export default function NotificationPreferences() {
         sound_enabled: row.sound_enabled ?? true,
         call_desktop_enabled: row.call_desktop_enabled ?? true,
         call_in_app_enabled: row.call_in_app_enabled ?? true,
+        call_sound_enabled: row.call_sound_enabled ?? true,
         quiet_start: row.quiet_start?.slice(0, 5) || "",
         quiet_end: row.quiet_end?.slice(0, 5) || "",
       });
       setStatus("Your preferences are up to date.");
+      const { data: rows } = await supabase.from("phoenix_muted_callers").select("muted_user_id").eq("user_id", data.user.id);
+      const ids = (rows || []).map((r: { muted_user_id: string }) => r.muted_user_id);
+      if (!ids.length) return;
+      const { data: profiles } = await supabase.from("profiles").select("id,username,full_name").in("id", ids);
+      if (alive) setMuted(ids.map((id: string) => {
+        const p = (profiles || []).find((x: { id: string }) => x.id === id) as { full_name?: string; username?: string } | undefined;
+        return { id, name: p?.full_name || p?.username || "Phoenix member" };
+      }));
     });
     return () => { alive = false; };
   }, []);
@@ -96,13 +107,22 @@ export default function NotificationPreferences() {
       sound_enabled: next.sound_enabled,
       call_desktop_enabled: next.call_desktop_enabled,
       call_in_app_enabled: next.call_in_app_enabled,
+      call_sound_enabled: next.call_sound_enabled,
       quiet_start: next.quiet_start || null,
       quiet_end: next.quiet_end || null,
       updated_at: new Date().toISOString(),
     }, { onConflict: "user_id" });
     setSaving(false);
     setDirty(Boolean(error));
+    if (!error) window.dispatchEvent(new Event("phoenix-prefs-changed"));
     setStatus(error ? `Save failed: ${error.message}` : "Preferences saved successfully.");
+  }
+
+  async function unmute(id: string) {
+    const { error } = await createClient().from("phoenix_muted_callers").delete().eq("user_id", userId!).eq("muted_user_id", id);
+    if (error) { setStatus(`Couldn't unmute: ${error.message}`); return; }
+    setMuted((list) => list.filter((m) => m.id !== id));
+    window.dispatchEvent(new Event("phoenix-prefs-changed"));
   }
 
   async function enableDesktop() {
@@ -201,8 +221,17 @@ export default function NotificationPreferences() {
           <div className="pin-notice-row-copy"><strong>In-app incoming-call alerts</strong><small>Show the ringing banner and incoming-call prompt inside Phoenix. Turning this off does not disable ordinary in-app notifications.</small></div>
           <Switch checked={prefs.call_in_app_enabled} onChange={(checked) => update({ call_in_app_enabled: checked })} label="In-app incoming-call alerts"/>
         </div>
+        <div className="pin-notice-row">
+          <div className="pin-notice-row-icon"><PhoneCall size={18}/></div>
+          <div className="pin-notice-row-copy"><strong>Ringtone and call sounds</strong><small>Ring for incoming calls and play the tone while yours connects. The Notification sound switch must also be on.</small></div>
+          <Switch checked={prefs.call_sound_enabled} onChange={(checked) => update({ call_sound_enabled: checked })} label="Ringtone and call sounds"/>
+        </div>
       </div>
       <p className="pin-notice-status">The general Desktop notifications and In-app notifications switches above remain master controls. These call switches only control incoming calls.</p>
+      {muted.length > 0 && <div className="pin-notice-muted">
+        <h4>Callers who never ring you</h4>
+        {muted.map((m) => <div key={m.id}><span>{m.name}</span><button type="button" className="pin-notice-secondary" onClick={() => void unmute(m.id)}>Unmute</button></div>)}
+      </div>}
     </div>
 
     <div className="pin-notice-section pin-notice-quiet">

@@ -32,28 +32,26 @@ export async function POST(request: Request) {
     db.from("push_subscriptions").select("endpoint,p256dh,auth,timezone").eq("user_id", notice.recipient_id),
   ]);
   // A saved subscription means this person allowed alerts; saved preferences can still switch them off.
-  const isCallAlert = notice.event_type === "call_incoming" || notice.event_type.startsWith("call_");
+  const isCallAlert = notice.event_type === "call_incoming";
   if (prefs && (!prefs.desktop_enabled || (isCallAlert && prefs.call_desktop_enabled === false) || prefs.enabled_categories?.[categoryFor(notice.event_type)] === false)) {
     return NextResponse.json({ sent: 0 });
   }
 
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", publicKey, privateKey);
-  const callRoom = notice.event_type === "call_incoming"
-    ? notice.href?.match(/[?&]incomingCall=([0-9a-f-]{36})/i)?.[1]
-    : null;
   const payload = JSON.stringify({
     id: notice.id,
-    tag: callRoom ? `phoenix-call-${callRoom}` : `phoenix-${notice.id}`,
     title: notice.title,
     body: notice.body,
     href: notice.href,
+    // Same tag as the in-browser ring, so one call never shows two system alerts.
+    tag: isCallAlert ? `phoenix-call-${String(notice.href || "").split("incomingCall=")[1] || notice.id}` : `phoenix-${notice.id}`,
     silent: prefs ? !prefs.sound_enabled : false,
   });
 
   const results = await Promise.all((subs || []).map(async (sub) => {
     if (prefs && isQuietNow(prefs.quiet_start, prefs.quiet_end, sub.timezone)) return 0;
     try {
-      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: 86400, urgency: "high" });
+      await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, payload, { TTL: isCallAlert ? 45 : 86400, urgency: "high" });
       return 1;
     } catch (error) {
       const status = (error as { statusCode?: number }).statusCode;

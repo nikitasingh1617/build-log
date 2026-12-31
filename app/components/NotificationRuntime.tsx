@@ -101,15 +101,10 @@ export default function NotificationRuntime() {
       // Register this device for closed-app delivery if alerts were already allowed.
       void loadPrefs(user.id).then((prefs) => { if (prefs.desktop_enabled) void syncPush(); });
 
-      channel = supabase.channel(`phoenix-desktop-alerts-${user.id}`)
-        .on("postgres_changes", {
-          event: "INSERT", schema: "public", table: "notifications",
-          filter: `recipient_id=eq.${user.id}`,
-        }, async (payload) => {
-          const notice = payload.new as Notice;
-          // Incoming calls are handled by the live ringing surface and the
-          // desktop push channel; never duplicate them as ordinary toast alerts.
-          if (notice.event_type === "call_incoming" || notice.event_type.startsWith("call_")) return;
+      const shown = new Set<string>();
+      const alertFor = async (notice: Notice) => {
+          // A ringing call has exactly one alert, raised by the calling system.
+          if (notice.event_type === "call_incoming") return;
 
           // Already reading this chat: mark it seen instead of alerting.
           const openChat = document.documentElement.dataset.activeChat;
@@ -155,6 +150,17 @@ export default function NotificationRuntime() {
             } catch { /* storage unavailable */ }
             if (first) void chime();
           }
+      };
+      const filter = `recipient_id=eq.${user.id}`;
+      channel = supabase.channel(`phoenix-desktop-alerts-${user.id}`)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter },
+          (payload) => void alertFor(payload.new as Notice))
+        // An unanswered call turns its "is calling" record into "Missed call".
+        .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications", filter }, (payload) => {
+          const notice = payload.new as Notice & { read_at: string | null };
+          if (notice.event_type !== "call_missed" || notice.read_at || shown.has(notice.id)) return;
+          shown.add(notice.id);
+          void alertFor(notice);
         }).subscribe();
     };
     void start();
