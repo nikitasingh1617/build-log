@@ -10,13 +10,22 @@ import { nameOf } from "./util";
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Read while rendering, before the dialog takes focus: this is the button that opened it.
+  const [anchor] = useState(() => {
+    if (typeof window === "undefined" || window.innerWidth < 760) return null;
+    const button = document.activeElement?.closest?.(".ibx button");
+    if (!button) return null;
+    const box = button.getBoundingClientRect(), width = wide ? 560 : 420;
+    const top = Math.min(box.bottom + 8, window.innerHeight - 440);
+    return { position: "fixed" as const, top: Math.max(12, top), left: Math.max(12, Math.min(box.left - 40, window.innerWidth - width - 12)), width, maxHeight: `calc(100vh - ${Math.max(12, top) + 12}px)` };
+  });
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     if (!ref.current?.contains(document.activeElement)) ref.current?.querySelector<HTMLElement>("input, button")?.focus();
     return () => previous?.focus?.();
   }, []);
   return <div className="ibx-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div ref={ref} className={`ibx-modal${wide ? " is-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}
+    <div ref={ref} style={anchor || undefined} className={`ibx-modal${wide ? " is-wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}
       onKeyDown={(e) => {
         if (e.key === "Escape") { e.stopPropagation(); onClose(); }
         if (e.key !== "Tab") return;

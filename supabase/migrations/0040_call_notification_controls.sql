@@ -16,7 +16,7 @@ begin
     return new;
   end if;
 
-  select coalesce(p.display_name, p.username, 'A Phoenix member')
+  select coalesce(nullif(p.full_name, ''), p.username, 'A Phoenix member')
     into caller_name
   from public.profiles p
   where p.id = new.sender_id;

@@ -143,7 +143,8 @@ export function useThread(db: SupabaseClient, userId: string | null, me: string,
   }, [chatId, userId, db, reload, loadReads]);
 
   const announce = useCallback((event: "changed" | "typing" | "read", payload: Record<string, unknown> = {}) => {
-    void channel.current?.send({ type: "broadcast", event, payload });
+    // Typing and receipt signals are only worth sending while the channel is up.
+    if (channel.current?.state === "joined") void channel.current.send({ type: "broadcast", event, payload });
   }, []);
 
   // ───────── read state: only while the person can actually see the chat ─────────

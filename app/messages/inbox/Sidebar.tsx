@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BellOff, PencilLine, Phone, Search, UsersRound } from "lucide-react";
+import { BellOff, MessageSquarePlus, Phone, Search, UsersRound } from "lucide-react";
 import { Badge } from "../extras";
 import type { ActiveCall } from "@/app/components/GlobalCalls";
 import Avatar from "./Avatar";
@@ -47,7 +47,7 @@ export default function Sidebar({ inbox, userId, activeId, online, calls, onOpen
     <header className="ibx-side-head">
       <h1>Inbox</h1>
       <button type="button" className="ibx-icon" onClick={onNewGroup} aria-label="New group" title="New group"><UsersRound size={17} /></button>
-      <button type="button" className="ibx-icon" onClick={onNewChat} aria-label="New message" title="New message"><PencilLine size={17} /></button>
+      <button type="button" className="ibx-icon" onClick={onNewChat} aria-label="New message" title="New message"><MessageSquarePlus size={17} /></button>
     </header>
     <label className="ibx-search">
       <Search size={14} />

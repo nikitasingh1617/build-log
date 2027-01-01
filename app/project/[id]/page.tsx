@@ -1,4 +1,5 @@
 "use client";
+import { projectCover } from "@/lib/project-cover";
 import ProjectCommunity from "@/app/components/community/ProjectCommunity";
 import { useConfirm } from "@/app/components/ConfirmProvider";
 import { safeUrl } from "@/lib/url";
@@ -60,15 +61,7 @@ type Maker = {
 };
 
 
-function projectFallbackImage(project: Project) {
-  const text = `${project.title} ${(project.tags || []).join(" ")} ${project.github_language || ""}`.toLowerCase();
-  if (/ai|ml|machine|model|neural|chatbot|llm/.test(text)) return "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1800&q=90";
-  if (/data|analytics|dashboard|chart|finance/.test(text)) return "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1800&q=90";
-  if (/game|gaming|unity|unreal/.test(text)) return "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1800&q=90";
-  if (/hardware|robot|iot|embedded/.test(text)) return "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1800&q=90";
-  if (/shop|store|commerce|payment/.test(text)) return "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1800&q=90";
-  return "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1800&q=90";
-}
+
 
 function getRepoCoordinates(url: string | null) {
   if (!url) return null;
@@ -284,7 +277,7 @@ export default function ProjectDetailsPage() {
                   {project.thumbnail_url ? (
                     <img src={project.thumbnail_url} alt={`${project.title} preview`} className="absolute inset-0 h-full w-full object-cover" />
                   ) : (
-                    <img src={projectFallbackImage(project)} alt={`${project.title} project preview`} className="absolute inset-0 h-full w-full object-cover" />
+                    <img src={projectCover(project)} alt={`${project.title} project preview`} className="absolute inset-0 h-full w-full object-cover" />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#0b0b0a]/80 via-transparent to-black/10" />
                   <div className="absolute bottom-5 left-5 right-5 sm:bottom-8 sm:left-8">

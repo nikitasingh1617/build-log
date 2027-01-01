@@ -1,5 +1,6 @@
 "use client";
 
+import { projectCover } from "@/lib/project-cover";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, CheckCircle2, CircleDot, Code2, Eye, Hammer, Megaphone, UserPlus } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -40,7 +41,7 @@ function ProjectCard({ ctx, project }: { ctx: CardContext; project: Project }) {
   }
 
   return <article className="ibx-card">
-    {project.thumbnail_url && <button type="button" className="ibx-card-image" onClick={() => ctx.onPreview(project.id)} aria-label={`Preview ${project.title}`}><img src={project.thumbnail_url} alt="" loading="lazy" /></button>}
+    {<button type="button" className="ibx-card-image" onClick={() => ctx.onPreview(project.id)} aria-label={`Preview ${project.title}`}><img src={projectCover(project)} alt="" loading="lazy" /></button>}
     <div className="ibx-card-body">
       <span className="ibx-card-kicker"><Code2 size={12} /> Phoenix project{project.sharing_mode === "open_source" ? " · Open source" : ""}</span>
       <h4>{project.title}</h4>

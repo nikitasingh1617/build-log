@@ -1,3 +1,4 @@
+import { generatedCover, projectCover } from "@/lib/project-cover";
 import { safeUrl } from "@/lib/url";
 import {
   ArrowUp, ArrowUpRight, Check, ExternalLink, Github, Users,
@@ -44,19 +45,6 @@ function getArtwork(project: Project) {
 }
 
 
-function getProjectImage(project: Project) {
-  const text = `${project.title} ${(project.tags || []).join(" ")} ${project.github_language || ""}`.toLowerCase();
-  if (/ai|ml|machine|model|neural|chatbot|llm/.test(text)) return "https://images.unsplash.com/photo-1677442136019-21780ecad995?auto=format&fit=crop&w=1200&q=85";
-  if (/shop|store|commerce|payment|market/.test(text)) return "https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1200&q=85";
-  if (/data|analytics|dashboard|chart|finance/.test(text)) return "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=85";
-  if (/mobile|android|ios|app/.test(text)) return "https://images.unsplash.com/photo-1512499617640-c74ae3a79d37?auto=format&fit=crop&w=1200&q=85";
-  if (/game|gaming|unity|unreal/.test(text)) return "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&w=1200&q=85";
-  if (/design|art|image|creative|ui|ux/.test(text)) return "https://images.unsplash.com/photo-1558655146-9f40138edfeb?auto=format&fit=crop&w=1200&q=85";
-  if (/database|sql|backend|api|server/.test(text)) return "https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1200&q=85";
-  if (/iot|hardware|robot|embedded/.test(text)) return "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1200&q=85";
-  return "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=85";
-}
-
 interface ProjectCardProps {
   project: Project;
   index: number;
@@ -80,10 +68,10 @@ export default function ProjectCard({ project, index, voted, voting, onUpvote }:
     <article className={`bl-project-card tone-${artwork.tone}`}>
       <a href={`/project/${project.id}`} className="bl-project-thumb" aria-label={`View ${project.title}`}>
         <img
-          src={project.thumbnail_url || getProjectImage(project)}
+          src={projectCover(project)}
           alt={`${project.title} project preview`}
           loading="lazy"
-          onError={(event) => { event.currentTarget.src = getProjectImage(project); }}
+          onError={(event) => { event.currentTarget.src = generatedCover(project.id); }}
         />
         <span className="bl-thumb-open"><ArrowUpRight size={15} /></span>
       </a>

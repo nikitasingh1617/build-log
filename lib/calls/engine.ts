@@ -140,6 +140,16 @@ export class CallEngine {
     } catch { this.iceServers = []; }
     if (this.closed) return;
 
+    await this.joinRoom();
+    if (this.closed) return;
+
+    this.timers.push(setInterval(() => { this.watch(); void this.reviveRoom(); }, 2000));
+    this.timers.push(setInterval(() => void this.heartbeat(), 12_000));
+    this.timers.push(setInterval(() => void this.measureLevels(), 350));
+  }
+
+  /** The room carries the signalling. Without it nobody can hear anybody. */
+  private async joinRoom() {
     await this.db.realtime.setAuth();
     const channel = this.db.channel(`phoenix-call-room-${this.info.id}`, {
       config: { private: true, presence: { key: this.session }, broadcast: { self: false } },
@@ -159,14 +169,29 @@ export class CallEngine {
       })
       .subscribe((status) => {
         if (this.closed) return;
-        if (status === "SUBSCRIBED") { this.channelDown = false; void this.publish(); }
-        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") this.channelDown = true;
+        if (this.channel !== channel) return;
+        if (status === "SUBSCRIBED") { this.channelDown = false; this.downSince = 0; void this.publish(); }
+        else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") { this.channelDown = true; this.downSince ||= Date.now(); }
         this.changed();
       });
+  }
 
-    this.timers.push(setInterval(() => this.watch(), 2000));
-    this.timers.push(setInterval(() => void this.heartbeat(), 12_000));
-    this.timers.push(setInterval(() => void this.measureLevels(), 350));
+  private downSince = 0;
+  private joiningSince = 0;
+  /** A room that never connects, or stays down, is thrown away and joined again. */
+  private async reviveRoom() {
+    if (this.closed || !this.channel || this.channel.state === "joined") { this.joiningSince = 0; return; }
+    this.joiningSince ||= Date.now();
+    if (Date.now() - this.joiningSince < 9000) return;
+    this.joiningSince = Date.now();
+    this.channelDown = true;
+    this.say("Can't reach the call server. Retrying… check your internet, VPN or Wi-Fi.");
+    const old = this.channel;
+    this.channel = null;
+    await this.db.removeChannel(old);
+    if (this.closed) return;
+    this.db.realtime.connect();
+    await this.joinRoom();
   }
 
   private publish() {

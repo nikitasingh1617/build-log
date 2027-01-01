@@ -22,7 +22,7 @@ export default function IncomingCall({ ringing, inCall, silent, muted, onAccept,
   return <div className={`pcall-incoming${inCall ? " is-compact" : ""}`}>
     <section role="alertdialog" aria-labelledby="pcall-incoming-name" aria-describedby="pcall-incoming-kind"
       onKeyDown={(e) => { if (e.key === "Escape") onDecline(); }}>
-      <div className="pcall-rings"><Face name={ringing.callerName} avatar={ringing.callerAvatar} size={inCall ? 46 : 92} /></div>
+      <div className="pcall-rings"><Face name={ringing.callerName} avatar={ringing.callerAvatar} size={46} /></div>
       <div className="pcall-incoming-text">
         <span className="pcall-eyebrow" id="pcall-incoming-kind">Incoming {kind} call</span>
         <h2 id="pcall-incoming-name">{ringing.callerName}</h2>

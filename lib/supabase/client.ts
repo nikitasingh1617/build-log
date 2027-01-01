@@ -13,6 +13,10 @@ export function createClient() {
       realtime: {
         params: { eventsPerSecond: 20 },
         heartbeatIntervalMs: 15000,
+        // Heartbeats run in a worker so a background tab does not drop the connection,
+        // and slow networks get longer than the default 10 s to open it.
+        worker: true,
+        timeout: 25000,
         reconnectAfterMs: (attempt: number) => Math.min(1000 * 2 ** Math.min(attempt, 5), 30000),
       },
     }

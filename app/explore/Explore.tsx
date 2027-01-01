@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight, ArrowUp, BarChart3, BrainCircuit, CheckCircle2, Circle, Cpu, ExternalLink, Gamepad2, Github,
+  ArrowRight, ArrowUp, BarChart3, Flame, LayoutGrid, List, Shuffle, Sparkles, BrainCircuit, CheckCircle2, Circle, Cpu, ExternalLink, Gamepad2, Github,
   Globe2, HandHelping, MessageCircle, Palette, Plus, Search, Smartphone, Trophy, X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { safeUrl } from "@/lib/url";
+import { generatedCover, projectCover } from "@/lib/project-cover";
 import { loadExplore, type Data, type Person, type Project } from "./data";
 import "./explore.css";
 
@@ -44,11 +45,10 @@ function Face({ person, size = 28 }: { person?: Person; size?: number }) {
   </span>;
 }
 
-/** The project's own thumbnail, or a lettered cover. Never a stock photo posing as the project. */
+/** The project's thumbnail, or its own generated artwork: the same picture on every page. */
 function Cover({ project }: { project: Project }) {
   const [broken, setBroken] = useState(false);
-  if (project.thumbnail_url && !broken) return <img className="xp-cover-img" src={project.thumbnail_url} alt="" loading="lazy" onError={() => setBroken(true)} />;
-  return <span className="xp-cover-blank" style={{ "--h": hue(project.id) } as React.CSSProperties} aria-hidden>{project.title.charAt(0).toUpperCase()}</span>;
+  return <img className="xp-cover-img" src={broken ? generatedCover(project.id) : projectCover(project)} alt="" loading="lazy" onError={() => setBroken(true)} />;
 }
 
 export default function Explore() {
@@ -69,6 +69,7 @@ export default function Explore() {
   const [shown, setShown] = useState(PAGE);
   const [beginner, setBeginner] = useState(false);
   const [busy, setBusy] = useState("");
+  const [layout, setLayout] = useState<"grid" | "list">("grid");
 
   const load = useCallback(() => {
     setError("");
@@ -176,7 +177,8 @@ export default function Explore() {
   };
 
   const builder = (p: Person) => <article className="xp-person" key={p.id} data-person={p.username}>
-    <Link href={profileHref(p)} className="xp-person-head"><Face person={p} size={44} /><span><strong>{nameOf(p)}</strong><small>@{p.username}</small></span></Link>
+    <Link href={profileHref(p)} className="xp-banner" aria-hidden tabIndex={-1} style={{ backgroundImage: `url("${generatedCover(`person-${p.id}`)}")` }} />
+    <Link href={profileHref(p)} className="xp-person-head"><Face person={p} size={58} /><span><strong>{nameOf(p)}</strong><small>@{p.username}</small></span></Link>
     <p className="xp-clamp">{p.bio || "Building on Phoenix."}</p>
     <p className="xp-meta">{index.built.get(p.id) || 0} {index.built.get(p.id) === 1 ? "project" : "projects"} · {index.followers.get(p.id) || 0} {index.followers.get(p.id) === 1 ? "follower" : "followers"} · {p.rep_points || 0} XP</p>
     {p.id === data?.userId ? <Link href={profileHref(p)} className="xp-btn">View your profile</Link> : <div className="xp-actions">
@@ -210,16 +212,33 @@ export default function Explore() {
     <main className="buildlog-home xp">
       <div className="xp-inner">
         <header className="xp-hero">
-          <div>
-            <span className="xp-eyebrow"><i /> Discover what the community is building</span>
+          <div className="xp-hero-copy">
+            <span className="xp-eyebrow"><Sparkles size={12} /> Phoenix community</span>
             <h1>Find your next <em>favorite build.</em></h1>
-            <p>Explore student projects, see what is gaining momentum, and meet the people behind them.</p>
-            <div className="xp-actions">{submitLink}<Link href="/leaderboard" className="xp-btn"><Trophy size={14} /> Leaderboard</Link></div>
+            <p>Projects, people and open tasks from builders like you. Look around, upvote what is good, and jump in.</p>
+            <div className="xp-actions">
+              {submitLink}
+              <button type="button" className="xp-btn" disabled={!data?.projects.length} onClick={() => { const list = data!.projects; window.location.assign(`/project/${list[Math.floor(Math.random() * list.length)].id}`); }}><Shuffle size={14} /> Surprise me</button>
+              <Link href="/leaderboard" className="xp-btn"><Trophy size={14} /> Leaderboard</Link>
+            </div>
+            <dl className="xp-stats">
+              {([["Projects", "projects", data?.projects.length], ["Builders", "builders", data?.people.length], ["Open tasks", "help", data && !data.failed.has("tasks") ? data.tasks.length : undefined]] as const).map(([label, key, value]) =>
+                <div key={label}><dd><button type="button" onClick={() => go({ view: key }, true)}>{value ?? "–"}</button></dd><dt>{label}</dt></div>)}
+            </dl>
           </div>
-          <dl className="xp-stats">
-            {([["Projects", data?.projects.length], ["Builders", data?.people.length], ["Open tasks", data && !data.failed.has("tasks") ? data.tasks.length : undefined]] as const).map(([label, value]) =>
-              <div key={label}><dt>{label}</dt><dd>{value ?? "–"}</dd></div>)}
-          </dl>
+          {featured && <article className="xp-feature">
+            <Link href={`/project/${featured.id}`} className="xp-cover" aria-label={featured.title}><Cover project={featured} />
+              <span className="xp-badge"><Flame size={12} /> Top project right now</span></Link>
+            <div>
+              <h2><Link href={`/project/${featured.id}`}>{featured.title}</Link></h2>
+              <p className="xp-clamp">{featured.tagline || featured.description || "No description yet."}</p>
+              <div className="xp-actions">
+                <Link href={profileHref(index.people.get(featured.author_id))} className="xp-by"><Face person={index.people.get(featured.author_id)} size={26} /><span>{nameOf(index.people.get(featured.author_id))}</span></Link>
+                {voteButton(featured)}
+                <Link href={`/project/${featured.id}`} className="xp-btn is-primary">Open <ArrowRight size={13} /></Link>
+              </div>
+            </div>
+          </article>}
         </header>
 
         <div className="xp-bar">
@@ -247,32 +266,19 @@ export default function Explore() {
           </>}
 
           {view === "discover" && !term && (!data.projects.length ? empty("Nothing has been shared yet", "Publish the first project and it will show up here.", submitLink) : <>
-            <section className="xp-spot">
-              <article className="xp-feature">
-                <Link href={`/project/${featured.id}`} className="xp-cover" aria-label={featured.title}><Cover project={featured} /></Link>
-                <div>
-                  <small>Top project right now</small>
-                  <h2><Link href={`/project/${featured.id}`}>{featured.title}</Link></h2>
-                  <p className="xp-clamp">{featured.tagline || featured.description || "No description yet."}</p>
-                  <div className="xp-actions">
-                    <Link href={`/project/${featured.id}`} className="xp-btn is-primary">Open project <ArrowRight size={13} /></Link>
-                    {voteButton(featured)}
-                    <Link href={profileHref(index.people.get(featured.author_id))} className="xp-by"><Face person={index.people.get(featured.author_id)} size={22} /><span>{nameOf(index.people.get(featured.author_id))}</span></Link>
-                  </div>
-                </div>
-              </article>
-              {rest.length > 0 && <aside className="xp-panel">
-                {heading("Also trending", more("All", () => browse()))}
-                {rest.slice(0, 4).map((p, i) => <Link href={`/project/${p.id}`} key={p.id} className="xp-rank">
-                  <b>{i + 2}</b><span><strong>{p.title}</strong><small>{nameOf(index.people.get(p.author_id))}</small></span><em><ArrowUp size={12} />{index.votes.get(p.id) || 0}</em>
-                </Link>)}
-              </aside>}
-            </section>
-
-            <div className="xp-chips" aria-label="Browse by interest">
+            <div className="xp-cats" aria-label="Browse by interest">
               {categories.map((c) => ({ ...c, total: data.projects.filter((p) => c.match.test(textOf(p))).length })).filter((c) => c.total).map((c) =>
-                <button type="button" key={c.id} onClick={() => browse({ category: c.id })}><c.icon size={15} />{c.label}<span>{c.total}</span></button>)}
+                <button type="button" key={c.id} onClick={() => browse({ category: c.id })}><i><c.icon size={18} /></i><strong>{c.label}</strong><small>{c.total} {c.total === 1 ? "project" : "projects"}</small></button>)}
             </div>
+
+            {rest.length > 0 && <>
+              {heading("Trending now", more("See all", () => browse()))}
+              <div className="xp-trend">
+                {rest.slice(0, 4).map((p, i) => <Link href={`/project/${p.id}`} key={p.id} className="xp-rank">
+                  <b>{i + 2}</b><img src={projectCover(p)} alt="" /><span><strong>{p.title}</strong><small>{nameOf(index.people.get(p.author_id))}</small></span><em><ArrowUp size={12} />{index.votes.get(p.id) || 0}</em>
+                </Link>)}
+              </div>
+            </>}
 
             <div className="xp-columns">
               <div>
@@ -316,9 +322,13 @@ export default function Explore() {
               <select aria-label="Tag" value={tag} onChange={(e) => go({ tag: e.target.value })}><option value="">All tags</option>{tags.map((t) => <option key={t}>{t}</option>)}</select>
               <select aria-label="Sharing" value={sharing} onChange={(e) => go({ sharing: e.target.value })}><option value="">Any sharing</option><option value="showcase">Showcase</option><option value="open_source">Open source</option></select>
               <label><input type="checkbox" checked={collab} onChange={(e) => go({ collab: e.target.checked ? "1" : "" })} /> Open to collaborators</label>
+              <span className="xp-toggle" role="group" aria-label="Layout">
+                <button type="button" aria-pressed={layout === "grid"} aria-label="Grid view" onClick={() => setLayout("grid")}><LayoutGrid size={15} /></button>
+                <button type="button" aria-pressed={layout === "list"} aria-label="List view" onClick={() => setLayout("list")}><List size={15} /></button>
+              </span>
               {filtered && <button type="button" className="xp-link" onClick={() => go({ q: "", category: "", tag: "", language: "", sharing: "", collab: "" })}>Clear filters</button>}
             </div>
-            {matches.projects.length ? <div className="xp-grid">{matches.projects.slice(0, shown).map(card)}</div>
+            {matches.projects.length ? <div className={layout === "list" ? "xp-grid is-list" : "xp-grid"}>{matches.projects.slice(0, shown).map(card)}</div>
               : empty("No projects found", filtered ? "Try fewer filters or a different search." : "Publish the first one.", filtered ? <button type="button" className="xp-btn" onClick={() => browse({ q: "" })}>Clear filters</button> : submitLink)}
             {matches.projects.length > shown && <button type="button" className="xp-btn xp-more" onClick={() => setShown((n) => n + PAGE)}>Show more</button>}
           </>}

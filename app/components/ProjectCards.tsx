@@ -1,18 +1,14 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { generatedCover, projectCover } from "@/lib/project-cover";
 import { createClient } from "@/lib/supabase/client";
 
 type Card = { id: string; title: string; tagline?: string | null; description?: string | null; thumbnail_url?: string | null; github_repo_url?: string | null };
 
 function Cover({ project }: { project: Card }) {
   const [failed, setFailed] = useState(false);
-  // Without an uploaded cover, use GitHub's own preview card for the repository.
-  const repo = project.github_repo_url?.match(/github\.com\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/)?.[1];
-  const src = project.thumbnail_url || (repo ? `https://opengraph.githubassets.com/1/${repo}` : "");
-  return src && !failed
-    ? <img src={src} alt={`${project.title} cover`} loading="lazy" onError={() => setFailed(true)} />
-    : <span aria-hidden="true">{project.title.slice(0, 1).toUpperCase()}</span>;
+  return <img src={failed ? generatedCover(project.id) : projectCover(project)} alt={`${project.title} cover`} loading="lazy" onError={() => setFailed(true)} />;
 }
 
 export default function ProjectCards({ projects, owner, onDeleted }: { projects: Card[]; owner: boolean; onDeleted: (id: string) => void }) {

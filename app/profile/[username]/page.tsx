@@ -1,6 +1,8 @@
 
 "use client";
 
+import { generatedCover } from "@/lib/project-cover";
+import "./profile.css";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useParams } from "next/navigation";
@@ -359,7 +361,7 @@ export default function ProfilePage() {
     : "bg-[#f5f6fa] text-slate-900";
 
   const panel = dark
-    ? "border-white/[0.08] bg-[#111827]"
+    ? "border-white/[0.08] bg-[#131210]"
     : "border-slate-200 bg-white";
 
   const border = dark ? "border-white/[0.08]" : "border-slate-200";
@@ -470,22 +472,23 @@ export default function ProfilePage() {
 
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
         {/* Profile hero */}
-        <section className={`mb-7 overflow-hidden rounded-3xl border ${panel} p-6 sm:p-9`}>
+        <section className={`pf-hero mb-7 overflow-hidden rounded-3xl border ${panel} px-6 pb-6 sm:px-9 sm:pb-9`}>
+          <div className="pf-banner -mx-6 sm:-mx-9" aria-hidden style={{ backgroundImage: `url("${generatedCover(`person-${profile.id}`)}")` }} />
           <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-              <div className="relative h-24 w-24 shrink-0">
+              <div className="pf-face relative h-24 w-24 shrink-0">
                 {profile.avatar_url ? (
                   <img
                     src={profile.avatar_url}
                     alt={displayName}
-                    className="h-24 w-24 rounded-2xl border border-red-400/30 object-cover"
+                    className="pf-avatar h-24 w-24 rounded-full object-cover"
                   />
                 ) : (
-                  <div className="grid h-24 w-24 place-items-center rounded-2xl bg-gradient-to-br from-red-600 to-orange-500 text-3xl font-black text-white">
+                  <div className="pf-avatar grid h-24 w-24 place-items-center rounded-full bg-gradient-to-br from-red-600 to-orange-500 text-3xl font-black text-white">
                     {displayName.charAt(0).toUpperCase()}
                   </div>
                 )}
-                <span className="absolute -bottom-2 -right-2 grid h-8 w-8 place-items-center rounded-xl border-4 border-[#111827] bg-emerald-400 text-[#07130f]">
+                <span className="pf-check absolute -bottom-1 -right-1 grid h-7 w-7 place-items-center rounded-full border-4 bg-emerald-400 text-[#07130f]">
                   <Check size={15} />
                 </span>
               </div>
@@ -590,7 +593,7 @@ export default function ProfilePage() {
         </section>
 
         {/* Stats */}
-        <section className="mb-10 grid gap-4 sm:grid-cols-3">
+        <section className="pf-stats mb-10 grid gap-4 sm:grid-cols-3">
           {stats.map((stat) => {
             const Icon = stat.icon;
 
