@@ -1,5 +1,5 @@
-// One cover per project, the same on every page. A project's own thumbnail wins; without one,
-// artwork is drawn from the project id, so it never changes and practically never repeats.
+// One cover per project, the same on every page. A project's own thumbnail wins; without one, a photo
+// matching the project is fetched (app/api/cover). Drawn artwork is the fallback if that fails.
 
 const palettes: [string, string, string, string][] = [
   ["#2a0f0d", "#8f2a22", "#e0672f", "#f6c66b"],
@@ -75,4 +75,4 @@ export function generatedCover(seed: string): string {
 }
 
 export const projectCover = (project: { id: string; thumbnail_url?: string | null }) =>
-  project.thumbnail_url || generatedCover(project.id);
+  project.thumbnail_url || `/api/cover/${project.id}`;

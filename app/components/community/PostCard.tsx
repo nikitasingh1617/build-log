@@ -1,21 +1,24 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Flame, Link2, MessageSquare, Trash2 } from "lucide-react";
+import { Bookmark, Check, Flag, Flame, Link2, MessageSquare, Trash2 } from "lucide-react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ago, Avatar, KINDS, Name, type Person, type Post } from "./shared";
 
 type Props = {
   db: SupabaseClient; post: Post; uid: string | null; me: Person; open: boolean; following: boolean;
   onFollow: (projectId: string) => void; onFollowPerson?: (personId: string) => void; followingAuthor?: boolean; onChange: () => Promise<void>; onError: (message: string) => void;
+  saved?: boolean; onSave?: (postId: string) => void;
 };
 
-export default function PostCard({ db, post, uid, me, open, following, onFollow, onFollowPerson, followingAuthor, onChange, onError }: Props) {
+export default function PostCard({ db, post, uid, me, open, following, onFollow, onFollowPerson, followingAuthor, onChange, onError, saved, onSave }: Props) {
   const [expanded, setExpanded] = useState(open);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState("");
   const [copied, setCopied] = useState(false);
+  const [reporting, setReporting] = useState<"" | "open" | "sent">("");
+  const [reason, setReason] = useState("");
   const liked = post.reactions.some((r) => r.user_id === uid);
   const replies = [...post.replies].sort((a, b) => (a.id === post.solution_reply_id ? -1 : b.id === post.solution_reply_id ? 1 : a.created_at.localeCompare(b.created_at)));
 
@@ -27,6 +30,16 @@ export default function PostCard({ db, post, uid, me, open, following, onFollow,
     setBusy(false);
     setConfirm("");
     return !error;
+  }
+
+  async function report(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    const { error } = await db.from("post_reports").insert({ user_id: uid, post_id: post.id, reason: reason.trim() });
+    setBusy(false);
+    // A second report of the same post is already on file.
+    if (error && error.code !== "23505") return onError(error.message);
+    setReporting("sent");
   }
 
   async function removePost() {
@@ -71,8 +84,16 @@ export default function PostCard({ db, post, uid, me, open, following, onFollow,
         <button type="button" className="st-action" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}><MessageSquare size={16} /> {replies.length} {replies.length === 1 ? "reply" : "replies"}</button>
         <button type="button" className="st-action" onClick={() => void copyLink()}><Link2 size={16} /> {copied ? "Copied" : "Share"}</button>
         <span className="st-spacer" />
+        {uid && onSave && <button type="button" className="st-icon st-save" aria-pressed={Boolean(saved)} aria-label={saved ? "Remove from saved" : "Save post"} title={saved ? "Saved" : "Save"} onClick={() => onSave(post.id)}><Bookmark size={14} /></button>}
+        {uid && uid !== post.author_id && (reporting === "sent" ? <span className="st-muted">Reported</span> : <button type="button" className="st-icon" aria-label="Report post" title="Report" aria-expanded={reporting === "open"} onClick={() => setReporting(reporting ? "" : "open")}><Flag size={14} /></button>)}
         {uid === post.author_id && remove(post.id, () => void removePost(), "Delete post")}
       </footer>
+      {reporting === "open" && (
+        <form className="st-report" onSubmit={report}>
+          <input autoFocus aria-label="Why are you reporting this post?" placeholder="What is wrong with this post?" maxLength={300} required value={reason} onChange={(e) => setReason(e.target.value)} />
+          <button type="submit" className="st-primary" disabled={busy || !reason.trim()}>Send report</button>
+        </form>
+      )}
       {expanded && (
         <div className="st-thread">
           {replies.map((r) => {

@@ -15,11 +15,14 @@ export default function Composer({ db, uid, me, projects, onPosted, onError, pre
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);
+  const [focused, setFocused] = useState(false);
+  // One quiet line until it is used, then the post types and tools appear.
+  const open = focused || Boolean(body || image);
 
   // "Post progress" and "I'm stuck" on the week card fill the composer in.
-  useEffect(() => { if (!preset) return; setKind(preset.kind); setProject(preset.project); text.current?.focus(); }, [preset]);
+  useEffect(() => { if (!preset) return; setKind(preset.kind); setProject(preset.project); setFocused(true); text.current?.focus(); }, [preset]);
 
-  useEffect(() => { setProject(new URLSearchParams(window.location.search).get("project") || ""); }, []);
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get("project"); if (id) { setProject(id); setFocused(true); } }, []);
   useEffect(() => {
     if (!image) return setPreview("");
     const url = URL.createObjectURL(image);
@@ -55,22 +58,22 @@ export default function Composer({ db, uid, me, projects, onPosted, onError, pre
   }
 
   return (
-    <form className="st-card st-composer" onSubmit={publish}>
-      <div className="st-kinds" role="radiogroup" aria-label="Post type">
+    <form className={`st-card st-composer${open ? " is-open" : ""}`} onSubmit={publish} onFocus={() => setFocused(true)}>
+      {open && <div className="st-kinds" role="radiogroup" aria-label="Post type">
         {["progress", "shipped", "stuck", "feedback"].map((key) => <button key={key} type="button" role="radio" aria-checked={kind === key} className={`st-kind ${key}`} onClick={() => setKind(key)}>{KINDS[key].label}</button>)}
-      </div>
+      </div>}
       <div className="st-row">
         <Avatar who={me} />
-        <textarea ref={text} aria-label="Your post" rows={3} maxLength={1000} placeholder={KINDS[kind].hint} value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea ref={text} aria-label="Your post" rows={open ? 3 : 1} maxLength={1000} placeholder={open ? KINDS[kind].hint : "Share what you are building…"} value={body} onChange={(e) => setBody(e.target.value)} />
       </div>
       {preview && <div className="st-preview"><img src={preview} alt="Your screenshot" /><button type="button" aria-label="Remove screenshot" onClick={() => setImage(null)}><X size={15} /></button></div>}
-      <div className="st-composer-foot">
+      {open && <div className="st-composer-foot">
         <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => choose(e.target.files?.[0] || null)} />
         <button type="button" className="st-ghost" onClick={() => file.current?.click()}><ImagePlus size={16} /> Screenshot</button>
         {projects.length > 0 && <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)}><option value="">No project</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select>}
         <span className="st-count">{body.length > 800 ? `${1000 - body.length} left` : ""}</span>
         <button type="submit" className="st-primary" disabled={busy || !body.trim()}>{busy && <Loader2 size={15} className="st-spin" />} Post</button>
-      </div>
+      </div>}
     </form>
   );
 }

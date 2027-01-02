@@ -1,16 +1,19 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import Composer from "./Composer";
 import PostCard from "./PostCard";
 import { SELECT, type Person, type Post } from "./shared";
 import "./stream.css";
 
-const TABS = [["latest", "Latest"], ["following", "Following"]];
-
 export type Preset = { kind: string; project: string; nonce: number };
 
-export default function StreamFeed({ preset, onChange }: { preset: Preset | null; onChange: () => Promise<void> }) {
+export type Tab = "latest" | "following" | "saved";
+type Props = { preset: Preset | null; onChange: () => Promise<void>; tab: Tab; kind: string; onKind: (kind: string) => void; rail: React.ReactNode; onPosted: () => void };
+const FILTERS = [["", "All"], ["progress", "Progress"], ["shipped", "Shipped"], ["stuck", "Stuck"], ["feedback", "Feedback"]];
+
+export default function StreamFeed({ preset, onChange, tab, kind, onKind, rail, onPosted }: Props) {
   const [db] = useState(createClient);
   const [uid, setUid] = useState<string | null>(null);
   const [me, setMe] = useState<Person>(null);
@@ -18,7 +21,10 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
   const [follows, setFollows] = useState<string[]>([]);
   const [people, setPeople] = useState<string[]>([]);
   const [suggestedPeople, setSuggestedPeople] = useState<{ id: string; username: string; full_name: string | null; avatar_url: string | null }[]>([]);
-  const [tab, setTab] = useState("latest");
+  const [sort, setSort] = useState("new");
+  const [term, setTerm] = useState("");
+  const [search, setSearch] = useState("");
+  const [saved, setSaved] = useState<string[]>([]);
   const [only, setOnly] = useState<string | null | undefined>(undefined);
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [limit, setLimit] = useState(15);
@@ -39,6 +45,7 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
         db.from("collab_requests").select("project:projects(id, title)").eq("requester_id", user.id).eq("status", "approved"),
         db.from("project_follows").select("project_id").eq("user_id", user.id),
       ]);
+      void db.from("saved_posts").select("post_id").eq("user_id", user.id).then(({ data }) => setSaved((data || []).map((r) => r.post_id)));
       setMe(profile.data);
       setProjects([...(own.data || []), ...((joined.data || []) as unknown as { project: { id: string; title: string } | null }[]).flatMap((j) => j.project || [])]);
       setFollows((followed.data || []).map((f) => f.project_id));
@@ -55,17 +62,28 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
   const load = useCallback(async () => {
     if (only === undefined) return;
     const current = ++request.current;
-    let query = db.from("posts").select(SELECT).order("created_at", { ascending: false }).limit(limit);
+    // "Top" ranks the latest 100 by reactions and replies.
+    let query = db.from("posts").select(SELECT).order("created_at", { ascending: false }).limit(sort === "top" ? 100 : limit);
     if (only) query = query.eq("id", only);
-    else if (tab === "following") {
-      const any = [follows.length && `project_id.in.(${follows.join(",")})`, people.length && `author_id.in.(${people.join(",")})`].filter(Boolean).join(",");
-      query = any ? query.or(any) : query.in("project_id", []);
+    else {
+      if (kind) query = query.eq("kind", kind);
+      if (search) query = query.ilike("body", `%${search.replace(/[\\%_]/g, "\\$&")}%`);
+      if (tab === "following") {
+        const any = [follows.length && `project_id.in.(${follows.join(",")})`, people.length && `author_id.in.(${people.join(",")})`].filter(Boolean).join(",");
+        query = any ? query.or(any) : query.in("project_id", []);
+      }
+      if (tab === "saved") query = query.in("id", saved);
     }
     const { data, error: loadError } = await query;
     if (current !== request.current) return;
     setFailed(Boolean(loadError));
-    if (!loadError) setPosts(data as unknown as Post[]);
-  }, [db, only, tab, limit, follows, people]);
+    if (loadError) return;
+    const rows = data as unknown as Post[];
+    const weight = (p: Post) => p.reactions.length + p.replies.length;
+    setPosts(sort === "top" ? [...rows].sort((a, b) => weight(b) - weight(a)).slice(0, limit) : rows);
+  }, [db, only, tab, kind, sort, search, limit, follows, people, saved]);
+  useEffect(() => { const timer = window.setTimeout(() => setSearch(term.trim()), 300); return () => window.clearTimeout(timer); }, [term]);
+  useEffect(() => { setPosts(null); }, [tab, kind, sort, search]);
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
@@ -85,6 +103,15 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
     setSuggestedPeople((current) => on ? current : current.filter((person) => person.id !== personId));
   }
 
+  async function toggleSave(postId: string) {
+    const on = saved.includes(postId);
+    const { error: saveError } = on
+      ? await db.from("saved_posts").delete().eq("post_id", postId).eq("user_id", uid!)
+      : await db.from("saved_posts").insert({ post_id: postId, user_id: uid });
+    if (saveError) return setError(saveError.message);
+    setSaved(on ? saved.filter((id) => id !== postId) : [...saved, postId]);
+  }
+
   async function toggleFollow(projectId: string) {
     const on = follows.includes(projectId);
     const { error: followError } = on
@@ -94,24 +121,31 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
     setFollows(on ? follows.filter((id) => id !== projectId) : [...follows, projectId]);
   }
 
-  const empty: Record<string, string> = { latest: "No community posts yet. Start the stream with what you're building.", following: "Follow people or projects to see their updates here." };
+  const empty: Record<string, string> = { latest: "No community posts yet. Start the stream with what you're building.", following: "Follow people or projects to see their updates here.", saved: "Nothing saved yet. Tap the bookmark on a post to keep it." };
   return (
     <div className="st-layout">
       <div className="st-main">
         {only ? <button type="button" className="st-ghost" onClick={() => { window.history.replaceState(null, "", "/stream"); setPosts(null); setOnly(null); }}>← All posts</button> : (
           <>
-            {uid ? <Composer db={db} uid={uid} me={me} projects={projects} preset={preset} onPosted={async () => { setTab("latest"); await Promise.all([load(), onChange()]); }} onError={setError} />
+            {uid ? <Composer db={db} uid={uid} me={me} projects={projects} preset={preset} onPosted={async () => { onPosted(); await Promise.all([load(), onChange()]); }} onError={setError} />
               : <div className="st-card st-signin"><p>Sign in to share progress and help others.</p><a className="st-primary" href="/auth/login?next=/stream">Sign in</a></div>}
-            <nav className="st-tabs" aria-label="Filter posts">{TABS.map(([key, label]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => { if (tab !== key) { setPosts(null); setTab(key); } }}>{key === "latest" ? "Community" : "Following"}</button>)}</nav>
+            <div className="st-toolbar">
+              <div className="st-filters" role="group" aria-label="Filter by type">{FILTERS.map(([key, label]) => <button key={key} type="button" aria-pressed={kind === key} onClick={() => onKind(key)}>{label}</button>)}</div>
+              <div className="st-tools">
+                <label className="st-search"><Search size={14} /><input aria-label="Search posts" placeholder="Search posts" value={term} onChange={(e) => setTerm(e.target.value)} /></label>
+                <select aria-label="Sort posts" value={sort} onChange={(e) => setSort(e.target.value)}><option value="new">Newest</option><option value="top">Top</option></select>
+              </div>
+            </div>
           </>
         )}
         {failed && <div className="st-card st-empty"><p>The stream could not load.</p><button type="button" className="st-primary" onClick={() => void load()}>Try again</button></div>}
         {!failed && !posts && [1, 2, 3].map((n) => <div key={n} className="st-card st-skeleton" aria-hidden />)}
-        {!failed && posts?.length === 0 && <div className="st-card st-empty"><p>{only ? "This post was deleted." : empty[tab]}</p></div>}
-        {!failed && posts?.map((post) => <PostCard key={post.id} db={db} post={post} uid={uid} me={me} open={post.id === only} following={Boolean(post.project_id && follows.includes(post.project_id))} followingAuthor={people.includes(post.author_id)} onFollow={(id) => void toggleFollow(id)} onFollowPerson={(id) => void togglePerson(id)} onChange={async () => { await Promise.all([load(), onChange()]); }} onError={setError} />)}
+        {!failed && posts?.length === 0 && <div className="st-card st-empty"><p>{only ? "This post was deleted." : search || kind ? "No posts match these filters." : empty[tab]}</p></div>}
+        {!failed && posts?.map((post) => <PostCard key={post.id} db={db} post={post} uid={uid} me={me} open={post.id === only} following={Boolean(post.project_id && follows.includes(post.project_id))} followingAuthor={people.includes(post.author_id)} onFollow={(id) => void toggleFollow(id)} onFollowPerson={(id) => void togglePerson(id)} onChange={async () => { await Promise.all([load(), onChange()]); }} onError={setError} saved={saved.includes(post.id)} onSave={(id) => void toggleSave(id)} />)}
         {!failed && !only && posts && posts.length >= limit && <button type="button" className="st-ghost st-more" onClick={() => setLimit(limit + 15)}>Load older posts</button>}
       </div>
-      {!only && <aside className="st-rail">
+      <aside className="st-rail">
+        {rail}
         <section className="st-card st-rail-card">
           <div className="st-rail-kicker">Your network</div>
           <h3>Build your circle</h3>
@@ -123,13 +157,7 @@ export default function StreamFeed({ preset, onChange }: { preset: Preset | null
           </div>)}</div> : <p className="st-rail-note">You’re following the builders we can suggest right now.</p> : <a className="st-rail-link" href="/auth/login?next=/stream">Sign in to follow builders →</a>}
           <div className="st-rail-stats"><span><b>{people.length}</b> people</span><span><b>{follows.length}</b> projects</span></div>
         </section>
-        <section className="st-card st-rail-card">
-          <div className="st-rail-kicker">Explore</div><h3>Find your next spark.</h3>
-          <a className="st-rail-link" href="/search">Search builders & projects <span>↗</span></a>
-          <a className="st-rail-link" href="/explore">Browse projects <span>↗</span></a>
-          <a className="st-rail-link" href="/leaderboard">Community leaderboard <span>↗</span></a>
-        </section>
-      </aside>}
+      </aside>
       {error && <div className="st-toast" role="alert">{error}<button type="button" aria-label="Dismiss" onClick={() => setError("")}>×</button></div>}
     </div>
   );

@@ -3767,3 +3767,18 @@ html[data-theme="light"] .phoenix-voice-duration { color: #667087; }
 @media (max-width:1279px) and (min-width:1024px) { .pin-chat .pin-chat-grid.has-side { grid-template-columns:minmax(230px,260px) minmax(0,1fr); } }
 @media (max-width:1023px) { .pin-chat .pin-chat-wrap { padding:0; } .pin-chat .pin-chat-grid { height:calc(100dvh - var(--chat-top,0px)); min-height:0; border-radius:0; border-left:0;border-right:0; } }
 @media (max-width:640px) { .pin-chat .pin-chat-grid { border-radius:0; } .pin-chat .pin-chat-col > div:has(> .dc-hash) { min-height:62px; padding:10px 12px; } .pin-chat .pin-chat-log > .dc-msg { grid-template-columns:52px minmax(0,1fr); padding-right:10px; } .pin-chat .dc-face { width:34px;height:34px;margin-left:10px; } }
+
+/* Compact project cards (home feed and profiles). */
+.bl-project-grid .bl-project-card, .bl-project-card { grid-template-columns:104px minmax(0,1fr); min-height:118px; }
+.bl-project-card .bl-project-thumb { min-height:118px; }
+.bl-project-card .bl-project-info { padding:10px 12px 9px; }
+.bl-project-card .bl-project-title { font-size:14px; }
+.bl-project-card .bl-project-description { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:6px 0 8px; font-size:12px; line-height:1.45; }
+.pin-cards { grid-template-columns:repeat(auto-fill,minmax(185px,1fr)); gap:12px; }
+.pin-cover { aspect-ratio:16/9; }
+.pin-cards article > div { gap:5px; padding:10px; }
+.pin-cards h3 { font-size:13.5px; }
+.pin-cards p { font-size:12px; }
+.pin-cards footer { font-size:12px; }
+.pin-cards footer > * { padding:4px 9px; }
+@media (max-width:390px) { .bl-project-grid .bl-project-card, .bl-project-card { grid-template-columns:88px minmax(0,1fr); } }
