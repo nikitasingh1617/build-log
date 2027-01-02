@@ -56,10 +56,12 @@ export async function loadExplore(db: SupabaseClient): Promise<Data> {
     if (result.error) failed.add(name);
     return (result.data || []) as T[];
   };
+  // Explore is for finding other people: your own projects, posts and goals live on your dashboard.
+  const me = auth.data.user?.id || null;
   return {
-    userId: auth.data.user?.id || null,
-    projects: projects.data || [], people: people.data || [],
-    votes: rows<Vote>("votes", votes), tasks: rows<Task>("tasks", tasks), posts: rows<Post>("posts", posts),
-    goals: rows<Goal>("goals", goals), follows: rows<Follow>("follows", follows), saved: rows<{ project_id: string }>("saved", saved).map((f) => f.project_id), failed,
+    userId: me,
+    projects: (projects.data || []).filter((p) => p.author_id !== me), people: (people.data || []).filter((p) => p.id !== me),
+    votes: rows<Vote>("votes", votes), tasks: rows<Task>("tasks", tasks), posts: rows<Post>("posts", posts).filter((p) => p.author_id !== me),
+    goals: rows<Goal>("goals", goals).filter((g) => g.user_id !== me), follows: rows<Follow>("follows", follows), saved: rows<{ project_id: string }>("saved", saved).map((f) => f.project_id), failed,
   };
 }

@@ -4,7 +4,7 @@ export type Person = { username: string; full_name?: string | null; avatar_url?:
 export type Reply = { id: string; author_id: string; body: string; created_at: string; author: Person };
 export type Post = {
   id: string; author_id: string; project_id: string | null; kind: string; body: string; solution_reply_id: string | null;
-  image_url?: string | null; created_at: string; author: Person; project: { title: string } | null;
+  image_url?: string | null; video_url?: string | null; created_at: string; author: Person; project: { title: string } | null;
   replies: Reply[]; reactions: { user_id: string }[];
 };
 

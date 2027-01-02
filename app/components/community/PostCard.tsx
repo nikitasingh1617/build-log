@@ -44,7 +44,10 @@ export default function PostCard({ db, post, uid, me, open, following, onFollow,
 
   async function removePost() {
     const image = post.image_url?.split("/project-images/")[1];
-    if (await run(db.from("posts").delete().eq("id", post.id)) && image) await db.storage.from("project-images").remove([image]);
+    const video = post.video_url?.split("/post-videos/")[1];
+    if (!await run(db.from("posts").delete().eq("id", post.id))) return;
+    if (image) await db.storage.from("project-images").remove([image]);
+    if (video) await db.storage.from("post-videos").remove([video]);
   }
 
   async function copyLink() {
@@ -79,6 +82,7 @@ export default function PostCard({ db, post, uid, me, open, following, onFollow,
       )}
       <p className="st-body">{post.body}</p>
       {post.image_url && <a href={post.image_url} target="_blank" rel="noreferrer"><img className="st-shot" src={post.image_url} alt="Screenshot" loading="lazy" /></a>}
+      {post.video_url && <video className="st-video" src={post.video_url} controls playsInline preload="metadata" />}
       <footer>
         <button type="button" className="st-action fire" aria-pressed={liked} aria-label="React with fire" disabled={!uid || busy} onClick={() => void run(liked ? db.from("post_reactions").delete().eq("post_id", post.id).eq("user_id", uid!) : db.from("post_reactions").insert({ post_id: post.id, user_id: uid }))}><Flame size={16} /> {post.reactions.length}</button>
         <button type="button" className="st-action" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}><MessageSquare size={16} /> {replies.length} {replies.length === 1 ? "reply" : "replies"}</button>

@@ -90,3 +90,7 @@
 .st-rail-link:hover { border-color:#d45a25; color:var(--dash-text); }
 @media (max-width:1050px) { .st-layout { grid-template-columns:minmax(0,1fr); } .st-rail { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (max-width:600px) { .st-rail { grid-template-columns:minmax(0,1fr); } }
+
+.st-video, .st-preview video { display:block; width:100%; max-height:420px; margin-top:12px; border-radius:12px; background:#000; }
+.st-preview:has(video) { justify-self:stretch; }
+.st-preview video { max-height:240px; margin:0; }

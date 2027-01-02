@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight, ArrowUp, BarChart3, Bookmark, Eye, Info, Flame, LayoutGrid, List, Shuffle, Sparkles, BrainCircuit, CheckCircle2, Circle, Cpu, ExternalLink, Gamepad2, Github,
-  Globe2, HandHelping, MessageCircle, Palette, Plus, Search, Smartphone, Trophy, X,
+  Globe2, HandHelping, MessageCircle, Palette, Search, Smartphone, Trophy, X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { safeUrl } from "@/lib/url";
@@ -240,7 +240,6 @@ export default function Explore() {
   const empty = (title: string, text: string, action?: React.ReactNode) => <div className="xp-empty"><h3>{title}</h3><p>{text}</p>{action}</div>;
   const heading = (title: string, link?: React.ReactNode) => <div className="xp-heading"><h2>{title}</h2>{link}</div>;
   const more = (label: string, onClick: () => void) => <button type="button" className="xp-link" onClick={onClick}>{label} <ArrowRight size={13} /></button>;
-  const submitLink = <Link href="/submit" className="xp-btn is-primary"><Plus size={14} /> Share your project</Link>;
 
   const languages = [...new Set((data?.projects || []).map((p) => p.github_language).filter(Boolean) as string[])].sort();
   const tags = [...new Set((data?.projects || []).flatMap((p) => p.tags || []))].sort();
@@ -267,12 +266,11 @@ export default function Explore() {
           <div>
             <span className="xp-eyebrow"><Sparkles size={12} /> Phoenix community</span>
             <h1>Explore</h1>
-            <p>{data ? `${data.projects.length} ${data.projects.length === 1 ? "project" : "projects"} by ${data.people.length} builders. Find one, back it, join in.` : "Projects, builders and open tasks."}</p>
+            <p>{data ? `${data.projects.length} ${data.projects.length === 1 ? "project" : "projects"} by other builders. Find one, back it, join in.` : "Projects, builders and open tasks."}</p>
           </div>
           <div className="xp-actions">
             <button type="button" className="xp-btn" disabled={!data?.projects.length} onClick={() => { const list = data!.projects; setPeek(list[Math.floor(Math.random() * list.length)].id); }}><Shuffle size={14} /> Surprise me</button>
             <Link href="/leaderboard" className="xp-btn"><Trophy size={14} /> Leaderboard</Link>
-            {submitLink}
           </div>
         </header>
 
@@ -300,7 +298,7 @@ export default function Explore() {
             {matches.tasks.length > 0 && <>{heading("Open tasks")}<div className="xp-list">{matches.tasks.slice(0, 5).map(taskRow)}</div></>}
           </>}
 
-          {view === "discover" && !term && (!data.projects.length ? empty("Nothing has been shared yet", "Publish the first project and it will show up here.", submitLink) : <>
+          {view === "discover" && !term && (!data.projects.length ? empty("No one else has shared a project yet", "Other builders’ projects will show up here. Yours are on your dashboard.") : <>
             {featured && <section className="xp-stage" aria-label="Spotlight">
               <article className="xp-feature">
                 <Cover key={featured.id} project={featured} />
@@ -355,7 +353,7 @@ export default function Explore() {
               <section className="xp-panel">
                 {heading("Help wanted", more("All tasks", () => go({ view: "help" }, true)))}
                 {data.failed.has("tasks") ? <p className="xp-none">Tasks could not load.</p>
-                  : matches.tasks.length ? matches.tasks.slice(0, 4).map(taskRow) : <p className="xp-none">No open tasks. Add one from your project page.</p>}
+                  : matches.tasks.length ? matches.tasks.slice(0, 4).map(taskRow) : <p className="xp-none">No one is asking for help right now.</p>}
               </section>
               <section className="xp-panel">
                 {heading("From the community", <Link className="xp-link" href="/stream">Open feed <ArrowRight size={13} /></Link>)}
@@ -397,7 +395,7 @@ export default function Explore() {
               {filtered && <button type="button" className="xp-link" onClick={() => go({ q: "", category: "", tag: "", language: "", sharing: "", collab: "" })}>Clear filters</button>}
             </div>
             {matches.projects.length ? <div className={layout === "list" ? "xp-grid is-list" : "xp-grid"}>{matches.projects.slice(0, shown).map(card)}</div>
-              : empty("No projects found", filtered ? "Try fewer filters or a different search." : "Publish the first one.", filtered ? <button type="button" className="xp-btn" onClick={() => browse({ q: "" })}>Clear filters</button> : submitLink)}
+              : empty("No projects found", filtered ? "Try fewer filters or a different search." : "Other builders’ projects will show up here.", filtered ? <button type="button" className="xp-btn" onClick={() => browse({ q: "" })}>Clear filters</button> : undefined)}
             {matches.projects.length > shown && <button type="button" className="xp-btn xp-more" onClick={() => setShown((n) => n + PAGE)}>Show more</button>}
           </>}
 
